@@ -673,6 +673,7 @@ export const ClientsView: React.FC = () => {
     // Modal de Edición de Datos del Cliente / Contraseña / Customer Mail
     const [editClientModal, setEditClientModal] = useState<any | null>(null);
     const [editClientForm, setEditClientForm] = useState({
+        Streaming: '',
         Nombre: '',
         apellido: '',
         numero: '',
@@ -692,6 +693,7 @@ export const ClientsView: React.FC = () => {
     const openEditClientModal = (c: any) => {
         setEditClientModal(c);
         setEditClientForm({
+            Streaming: (c.Streaming || c.Plataforma || '').toString(),
             Nombre: (c.Nombre || '').toString(),
             apellido: (c.apellido || c.Apellido || '').toString(),
             numero: (c.numero || c.Numero || c.whatsapp || '').toString(),
@@ -740,6 +742,7 @@ export const ClientsView: React.FC = () => {
             const passwordChanged = editClientForm.contraseña !== originalPassword;
 
             const fields: Record<string, string> = {
+                Streaming: editClientForm.Streaming.trim(),
                 Nombre: editClientForm.Nombre.trim(),
                 apellido: editClientForm.apellido.trim(),
                 numero: editClientForm.numero.trim(),
@@ -805,6 +808,7 @@ export const ClientsView: React.FC = () => {
                     if (rNum === targetRowNum || row === editClientModal) {
                         return {
                             ...row,
+                            Streaming: fields.Streaming || row.Streaming,
                             Nombre: fields.Nombre,
                             apellido: fields.apellido,
                             numero: fields.numero,
@@ -3549,6 +3553,32 @@ export const ClientsView: React.FC = () => {
 
                         <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div className="sm:col-span-2">
+                                    <label className="block text-[10px] font-bold uppercase text-indigo-600 dark:text-indigo-400 mb-1">
+                                        Plataforma / Streaming (Columna Excel)
+                                    </label>
+                                    <input
+                                        type="text"
+                                        list="edit-streaming-excel-options"
+                                        value={editClientForm.Streaming}
+                                        onChange={(e) => setEditClientForm({ ...editClientForm, Streaming: e.target.value })}
+                                        placeholder="Ej. NETFLIX, CLAUDE X2, CLAUDE MAX, APPLE ONE..."
+                                        className="w-full px-3 py-2 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white font-bold uppercase"
+                                    />
+                                    <datalist id="edit-streaming-excel-options">
+                                        {Array.from(
+                                            new Set(
+                                                clients
+                                                    .map((item: any) => String(item.Streaming || item.Plataforma || '').trim())
+                                                    .filter(Boolean)
+                                            )
+                                        )
+                                            .sort((a, b) => a.localeCompare(b))
+                                            .map((platName) => (
+                                                <option key={platName} value={platName} />
+                                            ))}
+                                    </datalist>
+                                </div>
                                 <div>
                                     <label className="block text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400 mb-1">Nombre</label>
                                     <input
