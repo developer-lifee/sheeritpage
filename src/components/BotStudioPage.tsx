@@ -555,7 +555,7 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
           }
         }
       } catch {}
-    }, 1500);
+    }, 2500);
     return () => clearInterval(timer);
   }, [token, session.status]);
 
@@ -1482,7 +1482,21 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
         ].slice(-16)
       );
     } catch (err: any) {
-      notify('err', err.message);
+      const errMsg = err?.message || 'Error al simular el turno. Intenta nuevamente.';
+      notify('err', errMsg);
+      setSimMessages(prev => [
+        ...prev,
+        {
+          id: `sim_err_${Date.now()}`,
+          sender: 'bot',
+          text: '',
+          mode: 'handoff',
+          silentHandoff: true,
+          reason: `Error técnico en este turno: ${errMsg}`,
+          audios: [],
+          timestamp: new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })
+        }
+      ]);
     } finally {
       setBusyAction(null);
     }
@@ -2735,7 +2749,9 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono font-semibold truncate">+{chat.phone}</span>
+                          <span className="font-mono font-semibold truncate">
+                            {(chat as any).isLid ? `ID WA: ${chat.phone}` : `+${chat.phone}`}
+                          </span>
                           <span
                             className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${
                               chat.isPaused
