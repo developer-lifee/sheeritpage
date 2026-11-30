@@ -110,6 +110,14 @@ interface TenantData {
     [key: string]: any;
   };
   enabled_modules?: string[];
+  billingBreakdown?: {
+    planName: string;
+    basePrice: number;
+    includedSlots: number;
+    modules: Array<{ key: string; label: string; unitPrice: number; included: boolean; charge: number }>;
+    addonCost: number;
+    totalMonthly: number;
+  };
   is_bot_active: number | boolean;
   business_description: string | null;
   system_prompt: string | null;
@@ -143,6 +151,7 @@ interface LibraryAudio {
   original_filename: string | null;
   image_filename?: string | null;
   followup_text?: string | null;
+  has_audio?: number | boolean;
   has_image?: number | boolean;
   duration_sec: number;
   is_active: number | boolean;
@@ -344,6 +353,7 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
   // #4 Personalización por cliente: favoritos y filtro en Chats en Vivo
   const [favoriteAudioIds, setFavoriteAudioIds] = useState<number[]>([]);
   const [chatAudioSearch, setChatAudioSearch] = useState('');
+  const [showQuickReplies, setShowQuickReplies] = useState(false);
 
   // Optional ElevenLabs TTS
   const [showElevenLabsTts, setShowElevenLabsTts] = useState(false);
@@ -745,8 +755,12 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
 
   const handleUploadAudio = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!uploadFile || !uploadTitle.trim() || !uploadTrigger.trim()) {
-      notify('err', 'Completa título, cuándo debe enviarlo el bot y selecciona un archivo de audio.');
+    if (!uploadTitle.trim() || !uploadTrigger.trim()) {
+      notify('err', 'Completa el título y cuándo debe enviarlo el bot.');
+      return;
+    }
+    if (!uploadFile && !uploadFollowupText.trim() && !uploadImageFile) {
+      notify('err', 'Adjunta un audio, una imagen o escribe un texto para guardar el flujo.');
       return;
     }
     setBusyAction('upload_audio');
@@ -755,7 +769,7 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
       const form = new FormData();
       form.append('title', uploadTitle.trim());
       form.append('trigger_description', uploadTrigger.trim());
-      form.append('audio', uploadFile);
+      if (uploadFile) form.append('audio', uploadFile);
       if (uploadImageFile) form.append('image', uploadImageFile);
       if (uploadFollowupText.trim()) form.append('followup_text', uploadFollowupText.trim());
 
@@ -765,7 +779,7 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
         body: form
       });
       const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.message || 'No se pudo subir el audio');
+      if (!res.ok || !data.success) throw new Error(data.message || 'No se pudo guardar el flujo');
 
       setAudios(prev => [...prev, data.audio]);
       setUploadTitle('');
@@ -773,7 +787,12 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
       setUploadFile(null);
       setUploadImageFile(null);
       setUploadFollowupText('');
-      notify('ok', `Flujo "${data.audio.title}" guardado (${data.audio.duration_sec}s) sin etiqueta de reenviado.`);
+      notify(
+        'ok',
+        data.audio.duration_sec > 0
+          ? `Flujo "${data.audio.title}" guardado (${data.audio.duration_sec}s) sin etiqueta de reenviado.`
+          : `Flujo de texto "${data.audio.title}" guardado correctamente.`
+      );
     } catch (err: any) {
       notify('err', err.message);
     } finally {
@@ -1324,6 +1343,29 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
       setSelectedChatPaused(Boolean(data.pauseState?.isPaused));
       setLiveChats(prev => prev.map(c => (c.chatId === chatId ? { ...c, isPaused: Boolean(data.pauseState?.isPaused) } : c)));
       notify('ok', nextPaused ? 'Bot pausado en este chat (control manual activo).' : 'Bot reactivado en modo automático para este chat.');
+    } catch (err: any) {
+      notify('err', err.message);
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleResetChatContext = async (chatId: string) => {
+    if (!window.confirm('¿Reiniciar este chat de prueba desde cero? Se borrará su historial y memoria temporal en el bot.')) {
+      return;
+    }
+    setBusyAction('reset_chat');
+    try {
+      const res = await fetch(`${apiBase}/api/saas-bot/chats/${encodeURIComponent(chatId)}/reset`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.message || 'No se pudo reiniciar el chat');
+      setChatMessages([]);
+      setSelectedChatPaused(false);
+      await fetchLiveChats();
+      notify('ok', 'Historial y memoria del chat reiniciados desde cero.');
     } catch (err: any) {
       notify('err', err.message);
     } finally {
@@ -2213,7 +2255,7 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Archivo de audio (.mp3, .ogg, .wav, .m4a)</label>
+                    <label className="block text-xs text-slate-400 mb-1">Archivo de audio (.mp3, .ogg, .wav, .m4a) — opcional si agregas texto o imagen</label>
                     <input
                       type="file"
                       accept="audio/*,.mp3,.ogg,.wav,.m4a,.opus"
@@ -2234,7 +2276,7 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Texto complementario después del audio (opcional)</label>
+                    <label className="block text-xs text-slate-400 mb-1">Texto del flujo o complementario (opcional si subes audio)</label>
                     <input
                       value={uploadFollowupText}
                       onChange={e => setUploadFollowupText(e.target.value)}
@@ -2248,7 +2290,7 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                     className="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 font-semibold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
                   >
                     <Upload className="w-3.5 h-3.5" />
-                    {busyAction === 'upload_audio' ? 'Procesando y normalizando...' : 'Subir Audio / Flujo'}
+                    {busyAction === 'upload_audio' ? 'Procesando y guardando...' : 'Guardar Audio / Flujo'}
                   </button>
                 </div>
               </form>
@@ -2300,7 +2342,7 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                                 {audio.title}
                               </span>
                               <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-mono">
-                                {audio.duration_sec}s
+                                {audio.duration_sec > 0 || audio.has_audio ? `${audio.duration_sec}s` : '💬 Texto/Img'}
                               </span>
                             </label>
 
@@ -2783,18 +2825,30 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                             {selectedChatPaused ? '👤 En control manual (bot pausado en este chat)' : '🤖 Atención automática activa'}
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          disabled={busyAction === 'pause_chat'}
-                          onClick={() => handleToggleChatPause(selectedChatId, !selectedChatPaused)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
-                            selectedChatPaused
-                              ? 'bg-emerald-600/20 border-emerald-500/40 text-emerald-300 hover:bg-emerald-600/30'
-                              : 'bg-amber-500/15 border-amber-500/30 text-amber-300 hover:bg-amber-500/25'
-                          }`}
-                        >
-                          {selectedChatPaused ? 'Reactivar Bot Automático' : 'Pausar Bot (Tomar Control)'}
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={busyAction === 'reset_chat'}
+                            onClick={() => handleResetChatContext(selectedChatId)}
+                            title="Borra historial y contexto de memoria para iniciar una prueba limpia"
+                            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300 hover:text-white hover:border-slate-500 flex items-center gap-1"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            Reiniciar prueba
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyAction === 'pause_chat'}
+                            onClick={() => handleToggleChatPause(selectedChatId, !selectedChatPaused)}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
+                              selectedChatPaused
+                                ? 'bg-emerald-600/20 border-emerald-500/40 text-emerald-300 hover:bg-emerald-600/30'
+                                : 'bg-amber-500/15 border-amber-500/30 text-amber-300 hover:bg-amber-500/25'
+                            }`}
+                          >
+                            {selectedChatPaused ? 'Reactivar Bot Automático' : 'Pausar Bot (Tomar Control)'}
+                          </button>
+                        </div>
                       </div>
 
                       <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
@@ -2816,7 +2870,7 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                         ))}
                       </div>
 
-                      {/* Botones rápidos de 1 clic para flujos (favoritos fijados arriba) */}
+                      {/* Botones rápidos plegables de 1 clic para flujos (favoritos fijados arriba) */}
                       {audios.length > 0 && (() => {
                         const term = chatAudioSearch.trim().toLowerCase();
                         const sortedAudios = [...audios]
@@ -2831,52 +2885,67 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                         return (
                           <div className="pt-2 border-t border-slate-800 space-y-2">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="text-[11px] font-semibold text-teal-300">
-                                ⚡ Disparo rápido con 1 clic (⭐ Favoritos aparecen primero):
+                              <button
+                                type="button"
+                                onClick={() => setShowQuickReplies(prev => !prev)}
+                                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-semibold text-teal-300 cursor-pointer"
+                              >
+                                <span>⚡ Respuestas rápidas ({audios.length})</span>
+                                {favoriteAudioIds.length > 0 && (
+                                  <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px]">
+                                    ⭐ {favoriteAudioIds.length}
+                                  </span>
+                                )}
+                                {showQuickReplies ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                              </button>
+                              {showQuickReplies && (
+                                <input
+                                  value={chatAudioSearch}
+                                  onChange={e => setChatAudioSearch(e.target.value)}
+                                  placeholder="Buscar respuesta rápida..."
+                                  className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] w-full sm:w-60 outline-none focus:border-teal-500"
+                                />
+                              )}
+                            </div>
+                            {showQuickReplies && (
+                              <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
+                                {sortedAudios.map(a => {
+                                  const isFav = favoriteAudioIds.includes(a.id);
+                                  const isTextOnly = !a.has_audio && Number(a.duration_sec || 0) === 0;
+                                  return (
+                                    <div
+                                      key={a.id}
+                                      className={`inline-flex items-center rounded-lg border overflow-hidden ${
+                                        isFav
+                                          ? 'bg-amber-500/15 border-amber-400/50 text-amber-200'
+                                          : a.is_active
+                                            ? 'bg-indigo-600/20 border-indigo-500/30 text-indigo-200'
+                                            : 'bg-slate-800/80 border-slate-700 text-slate-300'
+                                      }`}
+                                    >
+                                      <button
+                                        type="button"
+                                        onClick={() => handleToggleFavoriteAudio(a.id)}
+                                        title={isFav ? 'Quitar favorito' : 'Fijar como favorito'}
+                                        className="px-1.5 py-1.5 hover:bg-black/20 cursor-pointer"
+                                      >
+                                        <Star className={`w-3 h-3 ${isFav ? 'text-amber-300 fill-amber-300' : 'text-slate-500 hover:text-amber-300'}`} />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={session.status !== 'CONNECTED' || busyAction === `manual_flow_${a.id}`}
+                                        onClick={() => handleSendManualFlow({ audioIds: [a.id] })}
+                                        className="pr-2.5 pl-1 py-1.5 hover:bg-black/15 disabled:opacity-40 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                                      >
+                                        {isTextOnly ? <MessageSquare className="w-3 h-3" /> : <Volume2 className="w-3 h-3" />}
+                                        {busyAction === `manual_flow_${a.id}` ? 'Enviando...' : a.title}
+                                        {Boolean(a.has_image) && <span>🖼️</span>}
+                                      </button>
+                                    </div>
+                                  );
+                                })}
                               </div>
-                              <input
-                                value={chatAudioSearch}
-                                onChange={e => setChatAudioSearch(e.target.value)}
-                                placeholder="Buscar audio rápido (ej: precio, cobertura)..."
-                                className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] w-full sm:w-60 outline-none focus:border-teal-500"
-                              />
-                            </div>
-                            <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
-                              {sortedAudios.map(a => {
-                                const isFav = favoriteAudioIds.includes(a.id);
-                                return (
-                                  <div
-                                    key={a.id}
-                                    className={`inline-flex items-center rounded-lg border overflow-hidden ${
-                                      isFav
-                                        ? 'bg-amber-500/15 border-amber-400/50 text-amber-200'
-                                        : a.is_active
-                                          ? 'bg-indigo-600/20 border-indigo-500/30 text-indigo-200'
-                                          : 'bg-slate-800/80 border-slate-700 text-slate-300'
-                                    }`}
-                                  >
-                                    <button
-                                      type="button"
-                                      onClick={() => handleToggleFavoriteAudio(a.id)}
-                                      title={isFav ? 'Quitar favorito' : 'Fijar como favorito'}
-                                      className="px-1.5 py-1.5 hover:bg-black/20 cursor-pointer"
-                                    >
-                                      <Star className={`w-3 h-3 ${isFav ? 'text-amber-300 fill-amber-300' : 'text-slate-500 hover:text-amber-300'}`} />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      disabled={session.status !== 'CONNECTED' || busyAction === `manual_flow_${a.id}`}
-                                      onClick={() => handleSendManualFlow({ audioIds: [a.id] })}
-                                      className="pr-2.5 pl-1 py-1.5 hover:bg-black/15 disabled:opacity-40 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
-                                    >
-                                      <Volume2 className="w-3 h-3" />
-                                      {busyAction === `manual_flow_${a.id}` ? 'Enviando...' : a.title}
-                                      {Boolean(a.has_image) && <span>🖼️</span>}
-                                    </button>
-                                  </div>
-                                );
-                              })}
-                            </div>
+                            )}
                           </div>
                         );
                       })()}
@@ -3726,10 +3795,35 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
               </div>
               {dataModuleEnabled && (
                 <span className="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-semibold self-start">
-                  ✓ Módulo Activo
+                  ✓ Módulo Incluido / Activo
                 </span>
               )}
             </div>
+
+            {tenant?.billingBreakdown && (
+              <div className="bg-slate-950/90 border border-slate-800 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="space-y-1">
+                  <div className="font-bold text-slate-200">
+                    📦 Resumen de tu plan ({tenant.billingBreakdown.planName}):{' '}
+                    <span className="text-emerald-300">
+                      ${tenant.billingBreakdown.totalMonthly.toLocaleString('es-CO')} COP / mes
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    {tenant.billingBreakdown.modules.length === 0
+                      ? 'Incluye 1 módulo conectado sin costo adicional (Datos & Sheets en Vivo).'
+                      : tenant.billingBreakdown.modules
+                          .map(m => (m.included ? `${m.label} (Incluido $0)` : `${m.label} (+$${m.charge.toLocaleString('es-CO')})`))
+                          .join(' · ')}
+                  </div>
+                </div>
+                {tenant.billingBreakdown.addonCost > 0 && (
+                  <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 font-semibold text-[11px]">
+                    Adicionales próxima factura: +${tenant.billingBreakdown.addonCost.toLocaleString('es-CO')} COP
+                  </span>
+                )}
+              </div>
+            )}
 
             {!dataModuleEnabled ? (
               <div className="bg-gradient-to-br from-slate-950 via-[#07111F] to-slate-900 border border-sky-500/35 rounded-2xl p-6 space-y-5 shadow-xl">

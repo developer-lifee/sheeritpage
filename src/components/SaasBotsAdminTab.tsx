@@ -32,6 +32,14 @@ interface SaasTenantAdminItem {
   wa_status: string;
   wa_phone?: string | null;
   enabled_modules?: string[];
+  billingBreakdown?: {
+    planName: string;
+    basePrice: number;
+    includedSlots: number;
+    modules: Array<{ key: string; label: string; unitPrice: number; included: boolean; charge: number }>;
+    addonCost: number;
+    totalMonthly: number;
+  };
   store_slug?: string | null;
   liveSession?: {
     status: string;
@@ -126,7 +134,17 @@ export const SaasBotsAdminTab: React.FC<SaasBotsAdminTabProps> = ({ adminPasswor
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.message || 'Error actualizando módulo');
-      setTenants(prev => prev.map(t => (t.id === tenant.id ? { ...t, enabled_modules: data.enabled_modules } : t)));
+      setTenants(prev =>
+        prev.map(t =>
+          t.id === tenant.id
+            ? {
+                ...t,
+                enabled_modules: data.enabled_modules,
+                ...(data.billingBreakdown ? { billingBreakdown: data.billingBreakdown } : {})
+              }
+            : t
+        )
+      );
       setBanner({
         type: 'ok',
         text: `Módulo "${modKey}" ${next.includes(modKey) ? 'activado' : 'bloqueado'} para ${tenant.business_name}.`
@@ -233,85 +251,116 @@ export const SaasBotsAdminTab: React.FC<SaasBotsAdminTabProps> = ({ adminPasswor
           <div className="space-y-3">
             {tenants.map(t => {
               const mods = Array.isArray(t.enabled_modules) ? t.enabled_modules : [];
-              const hasCrm = mods.includes('crm_sheets');
               const expDate = t.expires_at ? new Date(t.expires_at) : null;
               const isExpired = expDate ? expDate.getTime() < Date.now() : false;
               const liveStatus = t.liveSession?.status || t.wa_status;
               const phoneShown = t.liveSession?.phone || t.wa_phone;
+              const nextTotal = t.billingBreakdown?.totalMonthly ?? (Number(t.amount_paid) > 0 ? Number(t.amount_paid) : 30000);
+              const addonCatalogList = [
+                { key: 'crm_sheets', label: 'Datos & Sheets', priceLabel: '1 incluido en 30K' },
+                { key: 'voice_stt', label: 'Transcripción STT', priceLabel: '+$15k' },
+                { key: 'lead_crm', label: 'Leads CRM IA', priceLabel: '+$20k' },
+                { key: 'scheduled_followups', label: 'Seguimientos', priceLabel: '+$20k' },
+                { key: 'custom_debounce', label: 'Debounce 30s', priceLabel: '+$10k' }
+              ];
 
               return (
                 <div
                   key={t.id}
-                  className="p-4 rounded-xl bg-gray-50 dark:bg-gray-900/70 border border-gray-200 dark:border-gray-700 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                  className="p-4 rounded-xl bg-gray-50 dark:bg-gray-900/70 border border-gray-200 dark:border-gray-700 flex flex-col gap-3"
                 >
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-extrabold text-sm text-gray-900 dark:text-white">
-                        #{t.id} · {t.business_name}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/15 text-teal-600 dark:text-teal-300 border border-teal-500/30">
-                        {t.plan_name}
-                      </span>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          liveStatus === 'CONNECTED'
-                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
-                            : 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300'
-                        }`}
-                      >
-                        {liveStatus} {phoneShown ? `(+${phoneShown})` : ''}
-                      </span>
-                      {t.store_slug && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-indigo-500/15 text-indigo-500">
-                          /tienda/{t.store_slug}
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-extrabold text-sm text-gray-900 dark:text-white">
+                          #{t.id} · {t.business_name}
                         </span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/15 text-teal-600 dark:text-teal-300 border border-teal-500/30">
+                          {t.plan_name}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                          Próxima factura: ${nextTotal.toLocaleString('es-CO')} COP
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            liveStatus === 'CONNECTED'
+                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                              : 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300'
+                          }`}
+                        >
+                          {liveStatus} {phoneShown ? `(+${phoneShown})` : ''}
+                        </span>
+                        {t.store_slug && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-indigo-500/15 text-indigo-500">
+                            /tienda/{t.store_slug}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-gray-500 dark:text-gray-400">
+                        {t.owner_name} · {t.email} · Mensajes mes: <strong>{t.messages_used_month}/{t.monthly_message_limit}</strong>
+                      </div>
+                      {expDate && (
+                        <div className={`text-[11px] font-semibold ${isExpired ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                          {isExpired ? '⚠️ Vencido el ' : 'Vigente hasta '}
+                          {expDate.toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' })}
+                          {t.billingBreakdown && t.billingBreakdown.modules.length > 0 && (
+                            <span className="ml-2 text-gray-500 dark:text-gray-400 font-normal">
+                              ({t.billingBreakdown.modules.map(m => (m.included ? `${m.label}: $0` : `${m.label}: +$${m.charge.toLocaleString('es-CO')}`)).join(' · ')})
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400">
-                      {t.owner_name} · {t.email} · Mensajes mes: <strong>{t.messages_used_month}/{t.monthly_message_limit}</strong>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={busyKey === `bill_${t.id}`}
+                        onClick={() => handleSendBilling(t)}
+                        className="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-700 dark:text-amber-300 text-xs font-bold flex items-center gap-1.5"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        Enviar Cobro WA
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={busyKey === `renew_${t.id}`}
+                        onClick={() => handleRenewTenant(t)}
+                        className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center gap-1.5"
+                      >
+                        <CalendarPlus className="w-3.5 h-3.5" />
+                        Renovar +30 días
+                      </button>
                     </div>
-                    {expDate && (
-                      <div className={`text-[11px] font-semibold ${isExpired ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                        {isExpired ? '⚠️ Vencido el ' : 'Vigente hasta '}
-                        {expDate.toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' })}
-                      </div>
-                    )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      disabled={busyKey === `mod_${t.id}_crm_sheets`}
-                      onClick={() => handleToggleModule(t, 'crm_sheets')}
-                      className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition ${
-                        hasCrm
-                          ? 'bg-sky-500/15 border-sky-500/40 text-sky-600 dark:text-sky-300'
-                          : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-500'
-                      }`}
-                    >
-                      <Database className="w-3.5 h-3.5" />
-                      {hasCrm ? 'Datos & Sheets: Activo' : 'Activar Datos & Sheets'}
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={busyKey === `bill_${t.id}`}
-                      onClick={() => handleSendBilling(t)}
-                      className="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-700 dark:text-amber-300 text-xs font-bold flex items-center gap-1.5"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      Enviar Cobro WA
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={busyKey === `renew_${t.id}`}
-                      onClick={() => handleRenewTenant(t)}
-                      className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center gap-1.5"
-                    >
-                      <CalendarPlus className="w-3.5 h-3.5" />
-                      Renovar +30 días
-                    </button>
+                  {/* Módulos cobrables / incluidos para la factura del siguiente mes */}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-gray-200 dark:border-gray-800">
+                    <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400 mr-1 flex items-center gap-1">
+                      <Database className="w-3 h-3 text-sky-500" /> Módulos:
+                    </span>
+                    {addonCatalogList.map(mod => {
+                      const active = mods.includes(mod.key);
+                      const billedMod = t.billingBreakdown?.modules.find(m => m.key === mod.key);
+                      const badge = billedMod ? (billedMod.included ? 'Incluido $0' : `+$${billedMod.charge.toLocaleString('es-CO')}`) : mod.priceLabel;
+                      return (
+                        <button
+                          key={mod.key}
+                          type="button"
+                          disabled={busyKey === `mod_${t.id}_${mod.key}`}
+                          onClick={() => handleToggleModule(t, mod.key)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition flex items-center gap-1.5 ${
+                            active
+                              ? 'bg-sky-500/15 border-sky-500/40 text-sky-700 dark:text-sky-300'
+                              : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'
+                          }`}
+                        >
+                          <span>{active ? '✓' : '+'} {mod.label}</span>
+                          <span className="text-[10px] opacity-80">({badge})</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               );
