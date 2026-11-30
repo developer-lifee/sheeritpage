@@ -106,9 +106,21 @@ interface AccountRenewal {
   created_at: string;
 }
 
-export function AccountingView() {
+export function AccountingView({
+  initialViewMode,
+  viewModeTrigger
+}: {
+  initialViewMode?: 'excel' | 'projections' | 'real' | 'payments' | 'refunds' | 'saas';
+  viewModeTrigger?: number;
+} = {}) {
   const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState<'excel' | 'projections' | 'real' | 'payments' | 'refunds' | 'saas'>('excel');
+  const [viewMode, setViewMode] = useState<'excel' | 'projections' | 'real' | 'payments' | 'refunds' | 'saas'>(initialViewMode || 'excel');
+
+  useEffect(() => {
+    if (initialViewMode) {
+      setViewMode(initialViewMode);
+    }
+  }, [initialViewMode, viewModeTrigger]);
   const [rows, setRows] = useState<AccountingRow[]>([]);
   const [families, setFamilies] = useState<any[]>([]);
   const [excelGrouping, setExcelGrouping] = useState<'families' | 'platforms'>('families');

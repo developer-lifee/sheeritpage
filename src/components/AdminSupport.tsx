@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Save, Plus, Trash2, LogOut, Database, Tv, LifeBuoy, TrendingUp, Calculator, MessageSquare, Key, Mail, Shield, AlertCircle, Clock, Send, CreditCard, Radio, FileText, Smartphone, Settings, Cpu, ShoppingBag, Globe, Bot, Moon, Sun, Power, Layers, Bell, Award, UserCheck, ShieldAlert, CheckCircle2, XCircle, Brain, Eye, Activity, Sparkles } from 'lucide-react';
+import { useState, useEffect, useRef, useMemo } from 'react';
+import { Save, Plus, Trash2, LogOut, Database, Tv, LifeBuoy, TrendingUp, Calculator, MessageSquare, Key, Mail, Shield, AlertCircle, Clock, Send, CreditCard, Radio, FileText, Smartphone, Settings, Cpu, ShoppingBag, Globe, Bot, Moon, Sun, Power, Layers, Bell, Award, UserCheck, ShieldAlert, CheckCircle2, XCircle, Brain, Eye, Activity, Sparkles, Search, Command, X, ExternalLink } from 'lucide-react';
 import { ClientsView } from './ClientsView';
 import { DataStudioView } from './DataStudioView';
 import { NetflixMatchView } from './NetflixMatchView';
@@ -22,6 +22,7 @@ import PromptsConfigView from './PromptsConfigView';
 import RpaAutomatorView from './RpaAutomatorView';
 import { WebSalesView } from './WebSalesView';
 import { AccountingView } from './AccountingView';
+import { SaasBotsAdminTab } from './SaasBotsAdminTab';
 import { RemindersView } from './RemindersView';
 import { AIPanelAssistant } from './AIPanelAssistant';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -79,8 +80,48 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
       console.error("Failed to write frontend audit log:", e);
     }
   };
-  const [activeTab, setActiveTab] = useState<'support' | 'db' | 'studio' | 'netflix' | 'stats' | 'sales' | 'tickets' | 'gpt' | 'emails' | 'inventory' | 'availability' | 'alerts' | 'schedule' | 'payments' | 'streaming' | 'policies' | 'whatsapp' | 'prompts' | 'rpa' | 'web_sales' | 'accounting' | 'reminders'>('tickets');
+  type AdminTabId = 'support' | 'db' | 'studio' | 'netflix' | 'stats' | 'sales' | 'tickets' | 'gpt' | 'emails' | 'inventory' | 'availability' | 'alerts' | 'schedule' | 'payments' | 'streaming' | 'policies' | 'whatsapp' | 'prompts' | 'rpa' | 'web_sales' | 'accounting' | 'reminders' | 'saas_bots';
+  type AccountingSubView = 'excel' | 'projections' | 'real' | 'payments' | 'refunds' | 'saas';
+  type NavGroupId = 'operacion' | 'stock' | 'finanzas' | 'bots' | 'equipo' | 'datos';
+
+  interface NavItem {
+    id: string;
+    label: string;
+    groupId: NavGroupId;
+    keywords: string[];
+    icon: any;
+    adminOnly?: boolean;
+    kind: 'tab' | 'modal_otp' | 'modal_evals' | 'external' | 'accounting_subview';
+    tabId?: AdminTabId;
+    accountingView?: AccountingSubView;
+    href?: string;
+    accentClass?: string;
+  }
+
+  interface NavGroup {
+    id: NavGroupId;
+    label: string;
+    icon: any;
+    items: NavItem[];
+  }
+
+  const [activeTab, setActiveTab] = useState<AdminTabId>('tickets');
   const [visitedTabs, setVisitedTabs] = useState<Set<string>>(new Set(['tickets']));
+  const [accountingTargetView, setAccountingTargetView] = useState<AccountingSubView | undefined>(undefined);
+  const [accountingViewTrigger, setAccountingViewTrigger] = useState(0);
+  const [isQuickSearchOpen, setIsQuickSearchOpen] = useState(false);
+  const [quickSearchQuery, setQuickSearchQuery] = useState('');
+  const [quickSearchIndex, setQuickSearchIndex] = useState(0);
+  const quickSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const [recentNavIds, setRecentNavIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('admin_recent_nav_v1');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.slice(0, 4) : [];
+    } catch {
+      return [];
+    }
+  });
 
   useEffect(() => {
     setVisitedTabs(prev => {
@@ -336,6 +377,176 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
 
   const isDemoActive = isDemoMode();
 
+  const NAV_GROUPS: NavGroup[] = useMemo(() => [
+    {
+      id: 'operacion',
+      label: 'Operación',
+      icon: MessageSquare,
+      items: [
+        { id: 'tickets', label: 'Tickets', groupId: 'operacion', kind: 'tab', tabId: 'tickets', icon: MessageSquare, keywords: ['chat', 'soporte', 'cola', 'asesores', 'mensajes'] },
+        { id: 'db', label: 'Base de Datos', groupId: 'operacion', kind: 'tab', tabId: 'db', icon: Database, keywords: ['clientes', 'excel', 'cuentas', 'buscar', 'cortar'] },
+        { id: 'web_sales', label: 'Ventas Web', groupId: 'operacion', kind: 'tab', tabId: 'web_sales', icon: ShoppingBag, keywords: ['ordenes', 'pedidos', 'tienda', 'pagos', 'checkout'] },
+        { id: 'activity_modal', label: 'Actividad Clientes', groupId: 'operacion', kind: 'modal_otp', icon: Activity, accentClass: 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30', keywords: ['otp', '2fa', 'logs', 'portal', 'en vivo', 'entregas'] }
+      ]
+    },
+    {
+      id: 'stock',
+      label: 'Stock & Cuentas',
+      icon: Shield,
+      items: [
+        { id: 'availability', label: 'Disponibilidad Stock', groupId: 'stock', kind: 'tab', tabId: 'availability', icon: Shield, keywords: ['cupos', 'libres', 'inventario', 'plataformas'] },
+        { id: 'inventory', label: 'Agregar Stock', groupId: 'stock', kind: 'tab', tabId: 'inventory', icon: Plus, keywords: ['nueva cuenta', 'cargar', 'inventario', 'perfiles'] },
+        { id: 'alerts', label: 'Alertas Cuentas', groupId: 'stock', kind: 'tab', tabId: 'alerts', icon: AlertCircle, keywords: ['vencidas', 'caidas', 'reportes', 'incidentes'] },
+        { id: 'gpt', label: '2FA y Correos', groupId: 'stock', kind: 'tab', tabId: 'gpt', icon: Key, keywords: ['totp', 'codigos', 'proveedores', 'gmail', 'chatgpt', 'claude'] },
+        { id: 'netflix', label: 'Predictor Netflix', groupId: 'stock', kind: 'tab', tabId: 'netflix', icon: Tv, accentClass: 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30', keywords: ['hogar', 'emparejador', 'match', 'cuentas'] }
+      ]
+    },
+    {
+      id: 'finanzas',
+      label: 'Finanzas & Analítica',
+      icon: Calculator,
+      items: [
+        { id: 'accounting', label: 'Contabilidad', groupId: 'finanzas', kind: 'tab', tabId: 'accounting', icon: Calculator, keywords: ['caja', 'egresos', 'ingresos', 'costos', 'balance', 'renovaciones'] },
+        { id: 'stats', label: 'Analítica', groupId: 'finanzas', kind: 'tab', tabId: 'stats', icon: TrendingUp, keywords: ['metricas', 'graficas', 'perfiles libres', 'dinamica', 'stock'] },
+        { id: 'payments', label: 'Pagos y Horarios', groupId: 'finanzas', kind: 'tab', tabId: 'payments', icon: CreditCard, keywords: ['nomina', 'calendario', 'turnos', 'nequi', 'bancolombia', 'qr'] }
+      ]
+    },
+    {
+      id: 'bots',
+      label: 'Bots & Automatización',
+      icon: Bot,
+      items: [
+        { id: 'saas_bots', label: 'Bots SaaS (/mi-bot)', groupId: 'bots', kind: 'tab', tabId: 'saas_bots', icon: Bot, accentClass: 'text-teal-700 dark:text-teal-300 bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/30', keywords: ['saas', 'kromex', 'mi-bot', 'tickets saas', 'bugs', 'clientes saas', 'bot studio'] },
+        { id: 'whatsapp', label: 'Conexión WhatsApp', groupId: 'bots', kind: 'tab', tabId: 'whatsapp', icon: Smartphone, adminOnly: true, keywords: ['qr', 'sesion', 'wwebjs', 'reconectar'] },
+        { id: 'prompts', label: 'Prompts IA', groupId: 'bots', kind: 'tab', tabId: 'prompts', icon: Settings, adminOnly: true, keywords: ['ia', 'system prompt', 'gemini', 'deepseek', 'reglas'] },
+        { id: 'rpa', label: 'RPA Automator', groupId: 'bots', kind: 'tab', tabId: 'rpa', icon: Cpu, keywords: ['scribe', 'puppeteer', 'recetas', 'automatizacion'] },
+        { id: 'reminders', label: 'Recordatorios', groupId: 'bots', kind: 'tab', tabId: 'reminders', icon: Bell, keywords: ['cobros', 'mensajes programados', 'alertas'] }
+      ]
+    },
+    {
+      id: 'equipo',
+      label: 'Equipo & Contenido',
+      icon: LifeBuoy,
+      items: [
+        { id: 'support', label: 'Guías', groupId: 'equipo', kind: 'tab', tabId: 'support', icon: LifeBuoy, keywords: ['soporte', 'tutoriales', 'problemas', 'ayuda'] },
+        { id: 'policies', label: 'Políticas y PDFs', groupId: 'equipo', kind: 'tab', tabId: 'policies', icon: FileText, keywords: ['terminos', 'garantia', 'documentos', 'wiki'] },
+        { id: 'advisor_test', label: 'Test Asesores', groupId: 'equipo', kind: 'external', href: '/evaluacion', icon: Award, accentClass: 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-sm', keywords: ['simulador', 'evaluacion', 'examen', 'contratacion'] },
+        { id: 'evaluations_modal', label: 'Resultados & Filtro', groupId: 'equipo', kind: 'modal_evals', icon: UserCheck, accentClass: 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 shadow-sm', keywords: ['candidatos', 'puntaje', 'entrevista', 'evaluaciones'] }
+      ]
+    },
+    {
+      id: 'datos',
+      label: 'Datos & Extras',
+      icon: Layers,
+      items: [
+        { id: 'studio', label: 'Data Studio (ER & SQL)', groupId: 'datos', kind: 'tab', tabId: 'studio', icon: Layers, accentClass: 'text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/30', keywords: ['sql', 'tablas', 'mariadb', 'base de datos', 'diagrama'] },
+        { id: 'streaming', label: 'Transmisión TV', groupId: 'datos', kind: 'tab', tabId: 'streaming', icon: Radio, keywords: ['tv', 'en vivo', 'mediamtx', 'canales'] }
+      ]
+    }
+  ], []);
+
+  const QUICK_SHORTCUTS: NavItem[] = useMemo(() => [
+    { id: 'acc_payments', label: 'Contabilidad → Pagos Validados', groupId: 'finanzas', kind: 'accounting_subview', accountingView: 'payments', icon: CheckCircle2, keywords: ['comprobantes', 'ocr', 'pagos validados'] },
+    { id: 'acc_refunds', label: 'Contabilidad → Reembolsos', groupId: 'finanzas', kind: 'accounting_subview', accountingView: 'refunds', icon: XCircle, keywords: ['devoluciones', 'reembolsos', 'garantia'] },
+    { id: 'acc_real', label: 'Contabilidad → Flujo de Caja Real', groupId: 'finanzas', kind: 'accounting_subview', accountingView: 'real', icon: TrendingUp, keywords: ['flujo real', 'caja', 'gastos', 'salidas'] }
+  ], []);
+
+  const visibleGroups = useMemo(
+    () => NAV_GROUPS.map(g => ({
+      ...g,
+      items: g.items.filter(item => !item.adminOnly || role === 'admin')
+    })).filter(g => g.items.length > 0),
+    [NAV_GROUPS, role]
+  );
+
+  const allQuickItems = useMemo(
+    () => [...visibleGroups.flatMap(g => g.items), ...QUICK_SHORTCUTS],
+    [visibleGroups, QUICK_SHORTCUTS]
+  );
+
+  const activeGroupId: NavGroupId = useMemo(() => {
+    const found = visibleGroups.find(g => g.items.some(i => i.kind === 'tab' && i.tabId === activeTab));
+    return found ? found.id : 'operacion';
+  }, [visibleGroups, activeTab]);
+
+  const activeGroup = useMemo(
+    () => visibleGroups.find(g => g.id === activeGroupId) || visibleGroups[0],
+    [visibleGroups, activeGroupId]
+  );
+
+  const handleSelectNavItem = (item: NavItem) => {
+    setRecentNavIds(prev => {
+      const next = [item.id, ...prev.filter(id => id !== item.id)].slice(0, 4);
+      try {
+        localStorage.setItem('admin_recent_nav_v1', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+    setIsQuickSearchOpen(false);
+    setQuickSearchQuery('');
+    setQuickSearchIndex(0);
+
+    if (item.kind === 'tab' && item.tabId) {
+      if (item.tabId === 'accounting') {
+        setAccountingTargetView(undefined);
+      }
+      setActiveTab(item.tabId);
+    } else if (item.kind === 'accounting_subview' && item.accountingView) {
+      setAccountingTargetView(item.accountingView);
+      setAccountingViewTrigger(prev => prev + 1);
+      setActiveTab('accounting');
+    } else if (item.kind === 'modal_otp') {
+      setIsOtpLogsModalOpen(true);
+    } else if (item.kind === 'modal_evals') {
+      fetchEvaluations();
+      setIsEvaluationsModalOpen(true);
+    } else if (item.kind === 'external' && item.href) {
+      window.open(item.href, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsQuickSearchOpen(prev => !prev);
+        setQuickSearchQuery('');
+        setQuickSearchIndex(0);
+      } else if (e.key === 'Escape') {
+        setIsQuickSearchOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (isQuickSearchOpen) {
+      setTimeout(() => quickSearchInputRef.current?.focus(), 20);
+    }
+  }, [isQuickSearchOpen]);
+
+  const filteredQuickItems = useMemo(() => {
+    const q = quickSearchQuery.trim().toLowerCase();
+    if (!q) {
+      const recentItems = recentNavIds
+        .map(id => allQuickItems.find(it => it.id === id))
+        .filter((it): it is NavItem => Boolean(it));
+      const recentSet = new Set(recentItems.map(i => i.id));
+      const rest = allQuickItems.filter(it => !recentSet.has(it.id));
+      return { recentItems, matches: [...recentItems, ...rest] };
+    }
+    const matches = allQuickItems.filter(it => {
+      const groupLabel = NAV_GROUPS.find(g => g.id === it.groupId)?.label.toLowerCase() || '';
+      return (
+        it.label.toLowerCase().includes(q) ||
+        groupLabel.includes(q) ||
+        it.keywords.some(k => k.toLowerCase().includes(q))
+      );
+    });
+    return { recentItems: [] as NavItem[], matches };
+  }, [quickSearchQuery, recentNavIds, allQuickItems, NAV_GROUPS]);
+
   return (
     <div className="max-w-[96%] mx-auto px-4 py-8 animate-fadeIn">
 
@@ -432,172 +643,94 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
         </button>
       </div>
 
-      {/* Tabs Navigation */}
-      <div className="flex space-x-2 mb-8 border-b border-gray-200 dark:border-gray-700 pb-4 overflow-x-auto whitespace-nowrap scrollbar-none">
-        {/* GRUPO 1: Operaciones Diarias */}
-        <button 
-          onClick={() => setActiveTab('tickets')}
-          className={`flex-shrink-0 flex items-center px-4 py-2 rounded-lg font-bold transition-colors ${activeTab === 'tickets' ? 'bg-brand-primary text-white' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'}`}
-        >
-          <MessageSquare className="w-5 h-5 mr-2" /> Tickets
-        </button>
-        <button 
-          onClick={() => setActiveTab('db')}
-          className={`flex-shrink-0 flex items-center px-4 py-2 rounded-lg font-bold transition-colors ${activeTab === 'db' ? 'bg-brand-primary text-white' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'}`}
-        >
-          <Database className="w-5 h-5 mr-2" /> Base de Datos
-        </button>
-        <button 
-          onClick={() => setActiveTab('studio')}
-          className={`flex-shrink-0 flex items-center px-4 py-2 rounded-lg font-bold transition-colors ${activeTab === 'studio' ? 'bg-indigo-600 text-white shadow-md' : 'text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/30'}`}
-        >
-          <Layers className="w-5 h-5 mr-2" /> Data Studio (ER & SQL)
-        </button>
-        <button 
-          onClick={() => setActiveTab('stats')}
-          className={`flex-shrink-0 flex items-center px-4 py-2 rounded-lg font-bold transition-colors ${activeTab === 'stats' ? 'bg-brand-primary text-white' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'}`}
-        >
-          <TrendingUp className="w-5 h-5 mr-2" /> Analítica
-        </button>
-        <button 
-          onClick={() => setActiveTab('web_sales')}
-          className={`flex-shrink-0 flex items-center px-4 py-2 rounded-lg font-bold transition-colors ${activeTab === 'web_sales' ? 'bg-brand-primary text-white' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'}`}
-        >
-          <ShoppingBag className="w-5 h-5 mr-2" /> Ventas Web
-        </button>
-        <button 
-          onClick={() => setActiveTab('accounting')}
-          className={`flex-shrink-0 flex items-center px-4 py-2 rounded-lg font-bold transition-colors ${activeTab === 'accounting' ? 'bg-brand-primary text-white' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'}`}
-        >
-          <Calculator className="w-5 h-5 mr-2" /> Contabilidad
-        </button>
+      {/* Navegación por Categorías + Sub-secciones + Buscador Rápido */}
+      <div className="mb-8 bg-white dark:bg-gray-800/70 border border-gray-200 dark:border-gray-700 rounded-2xl p-3 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {visibleGroups.map((group) => {
+              const GroupIcon = group.icon;
+              const isGroupActive = group.id === activeGroupId;
+              return (
+                <button
+                  key={group.id}
+                  onClick={() => {
+                    if (!isGroupActive) {
+                      const firstTab = group.items.find(i => i.kind === 'tab') || group.items[0];
+                      if (firstTab) handleSelectNavItem(firstTab);
+                    }
+                  }}
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                    isGroupActive
+                      ? 'bg-brand-primary text-white shadow-sm'
+                      : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/70'
+                  }`}
+                >
+                  <GroupIcon className="w-4 h-4" />
+                  <span>{group.label}</span>
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-extrabold ${
+                    isGroupActive
+                      ? 'bg-white/20 text-white'
+                      : 'bg-gray-200/80 dark:bg-gray-700 text-gray-600 dark:text-gray-300'
+                  }`}>
+                    {group.items.length}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
-        {/* Separador visual */}
-        <div className="h-6 w-px bg-gray-250 dark:bg-gray-700 self-center mx-1"></div>
+          <button
+            onClick={() => {
+              setIsQuickSearchOpen(true);
+              setQuickSearchQuery('');
+              setQuickSearchIndex(0);
+            }}
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-gray-100 hover:bg-gray-200 dark:bg-gray-900 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-600 transition-all"
+            title="Buscar cualquier sección o sub-vista rápidamente (⌘K / Ctrl+K)"
+          >
+            <Search className="w-3.5 h-3.5 text-brand-primary" />
+            <span>Buscar sección...</span>
+            <kbd className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-mono bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded text-gray-500 dark:text-gray-400">
+              <Command className="w-2.5 h-2.5" />K
+            </kbd>
+          </button>
+        </div>
 
-        {/* GRUPO 2: Stock, Disponibilidad e Incidentes */}
-        <button 
-          onClick={() => setActiveTab('availability')}
-          className={`flex-shrink-0 flex items-center px-4 py-2 rounded-lg font-bold transition-colors ${activeTab === 'availability' ? 'bg-brand-primary text-white' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'}`}
-        >
-          <Shield className="w-5 h-5 mr-2" /> Disponibilidad Stock
-        </button>
-        <button 
-          onClick={() => setActiveTab('alerts')}
-          className={`flex-shrink-0 flex items-center px-4 py-2 rounded-lg font-bold transition-colors ${activeTab === 'alerts' ? 'bg-brand-primary text-white' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'}`}
-        >
-          <AlertCircle className="w-5 h-5 mr-2" /> Alertas Cuentas
-        </button>
-        <button 
-          onClick={() => setActiveTab('inventory')}
-          className={`flex-shrink-0 flex items-center px-4 py-2 rounded-lg font-bold transition-colors ${activeTab === 'inventory' ? 'bg-brand-primary text-white' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'}`}
-        >
-          <Plus className="w-5 h-5 mr-2" /> Agregar Stock
-        </button>
-        <button 
-          onClick={() => setActiveTab('gpt')}
-          className={`flex-shrink-0 flex items-center px-4 py-2 rounded-lg font-bold transition-colors ${activeTab === 'gpt' ? 'bg-brand-primary text-white' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'}`}
-        >
-          <Key className="w-5 h-5 mr-2" /> 2FA y Correos
-        </button>
+        {/* Sub-secciones de la categoría activa */}
+        {activeGroup && (
+          <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-gray-100 dark:border-gray-700/80">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 mr-1">
+              {activeGroup.label}:
+            </span>
+            {activeGroup.items.map((item) => {
+              const ItemIcon = item.icon;
+              const isItemActive = item.kind === 'tab' && item.tabId === activeTab;
+              const activeClass = item.tabId === 'netflix'
+                ? 'bg-red-600 text-white shadow-sm'
+                : item.tabId === 'studio'
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : item.tabId === 'saas_bots'
+                    ? 'bg-teal-600 text-white shadow-sm'
+                    : 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 shadow-sm';
+              const idleClass = item.accentClass
+                ? item.accentClass
+                : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700/60';
 
-        {/* Separador visual */}
-        <div className="h-6 w-px bg-gray-250 dark:bg-gray-700 self-center mx-1"></div>
-
-        {/* GRUPO 3: Herramientas del Sistema */}
-        <button 
-          onClick={() => setActiveTab('payments')}
-          className={`flex-shrink-0 flex items-center px-4 py-2 rounded-lg font-bold transition-colors ${activeTab === 'payments' ? 'bg-brand-primary text-white' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'}`}
-        >
-          <CreditCard className="w-5 h-5 mr-2" /> Pagos y Horarios
-        </button>
-        <button 
-          onClick={() => setActiveTab('streaming')}
-          className={`flex-shrink-0 flex items-center px-4 py-2 rounded-lg font-bold transition-colors ${activeTab === 'streaming' ? 'bg-brand-primary text-white' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'}`}
-        >
-          <Radio className="w-5 h-5 mr-2" /> Transmisión TV
-        </button>
-        <button 
-          onClick={() => setActiveTab('policies')}
-          className={`flex-shrink-0 flex items-center px-4 py-2 rounded-lg font-bold transition-colors ${activeTab === 'policies' ? 'bg-brand-primary text-white' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'}`}
-        >
-          <FileText className="w-5 h-5 mr-2" /> Políticas y PDFs
-        </button>
-        <button 
-          onClick={() => setActiveTab('netflix')}
-          className={`flex-shrink-0 flex items-center px-4 py-2 rounded-lg font-bold transition-colors ${activeTab === 'netflix' ? 'bg-red-600 text-white' : 'text-gray-500 hover:bg-red-50 dark:text-gray-400 dark:hover:bg-red-900/30'}`}
-        >
-          <Tv className="w-5 h-5 mr-2" /> Predictor Netflix
-        </button>
-        <button 
-          onClick={() => setActiveTab('support')}
-          className={`flex-shrink-0 flex items-center px-4 py-2 rounded-lg font-bold transition-colors ${activeTab === 'support' ? 'bg-brand-primary text-white' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'}`}
-        >
-          <LifeBuoy className="w-5 h-5 mr-2" /> Guías
-        </button>
-
-        <button 
-          onClick={() => setActiveTab('rpa')}
-          className={`flex-shrink-0 flex items-center px-4 py-2 rounded-lg font-bold transition-colors ${activeTab === 'rpa' ? 'bg-brand-primary text-white' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'}`}
-        >
-          <Cpu className="w-5 h-5 mr-2" /> RPA Automator
-        </button>
-
-        <button 
-          onClick={() => setActiveTab('reminders')}
-          className={`flex-shrink-0 flex items-center px-4 py-2 rounded-lg font-bold transition-colors ${activeTab === 'reminders' ? 'bg-brand-primary text-white' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'}`}
-        >
-          <Bell className="w-5 h-5 mr-2" /> Recordatorios
-        </button>
-
-        <button 
-          onClick={() => setIsOtpLogsModalOpen(true)}
-          className="flex-shrink-0 flex items-center px-4 py-2 rounded-lg font-bold transition-all bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 shadow-xs"
-          title="Ver registro en vivo de actividad de clientes en el portal, entrega de cuentas y códigos 2FA"
-        >
-          <Activity className="w-5 h-5 mr-2 text-emerald-500" /> Actividad Clientes
-        </button>
-
-        <a 
-          href="/evaluacion" 
-          target="_blank" 
-          rel="noopener noreferrer"
-          className="flex-shrink-0 flex items-center px-4 py-2 rounded-lg font-bold transition-all bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-sm"
-          title="Abrir Simulador y Evaluación de Habilidades con tiempo y casos reales"
-        >
-          <Award className="w-5 h-5 mr-2" /> Test Asesores (Simulador)
-        </a>
-
-        <button 
-          onClick={() => {
-            fetchEvaluations();
-            setIsEvaluationsModalOpen(true);
-          }}
-          className="flex-shrink-0 flex items-center px-4 py-2 rounded-lg font-bold transition-all bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 shadow-sm"
-          title="Ver candidatos evaluados, tiempos, condiciones y filtro de contratación"
-        >
-          <UserCheck className="w-5 h-5 mr-2 text-indigo-400" /> Resultados & Filtro
-        </button>
-
-        {role === 'admin' && (
-          <>
-            {/* Separador visual */}
-            <div className="h-6 w-px bg-gray-250 dark:bg-gray-700 self-center mx-1"></div>
-
-            {/* GRUPO 4: SaaS y Configuración Exclusiva Admin */}
-            <button 
-              onClick={() => setActiveTab('whatsapp')}
-              className={`flex-shrink-0 flex items-center px-4 py-2 rounded-lg font-bold transition-colors ${activeTab === 'whatsapp' ? 'bg-brand-primary text-white' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'}`}
-            >
-              <Smartphone className="w-5 h-5 mr-2" /> Conexión WhatsApp
-            </button>
-            <button 
-              onClick={() => setActiveTab('prompts')}
-              className={`flex-shrink-0 flex items-center px-4 py-2 rounded-lg font-bold transition-colors ${activeTab === 'prompts' ? 'bg-brand-primary text-white' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'}`}
-            >
-              <Settings className="w-5 h-5 mr-2" /> Prompts IA
-            </button>
-          </>
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => handleSelectNavItem(item)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                    isItemActive ? activeClass : idleClass
+                  }`}
+                >
+                  <ItemIcon className="w-4 h-4" />
+                  <span>{item.label}</span>
+                  {item.kind === 'external' && <ExternalLink className="w-3 h-3 opacity-75" />}
+                </button>
+              );
+            })}
+          </div>
         )}
       </div>
 
@@ -658,7 +791,15 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
       {visitedTabs.has('accounting') && (
         <div className={activeTab === 'accounting' ? '' : 'hidden'}>
           <ErrorBoundary fallbackTitle="Contabilidad y Flujo de Caja">
-            <AccountingView />
+            <AccountingView initialViewMode={accountingTargetView} viewModeTrigger={accountingViewTrigger} />
+          </ErrorBoundary>
+        </div>
+      )}
+
+      {visitedTabs.has('saas_bots') && (
+        <div className={activeTab === 'saas_bots' ? '' : 'hidden'}>
+          <ErrorBoundary fallbackTitle="Clientes SaaS (/mi-bot)">
+            <SaasBotsAdminTab adminPassword={adminPassword} />
           </ErrorBoundary>
         </div>
       )}
@@ -1378,6 +1519,115 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
         isOpen={isOtpLogsModalOpen}
         onClose={() => setIsOtpLogsModalOpen(false)}
       />
+
+      {/* MODAL BUSCADOR RÁPIDO (⌘K / Ctrl+K) */}
+      {isQuickSearchOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start justify-center pt-20 px-4 animate-fadeIn"
+          onClick={() => setIsQuickSearchOpen(false)}
+        >
+          <div
+            className="w-full max-w-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3 px-4 py-3.5 border-b border-gray-200 dark:border-gray-700">
+              <Search className="w-4 h-4 text-brand-primary flex-shrink-0" />
+              <input
+                ref={quickSearchInputRef}
+                type="text"
+                value={quickSearchQuery}
+                onChange={(e) => {
+                  setQuickSearchQuery(e.target.value);
+                  setQuickSearchIndex(0);
+                }}
+                onKeyDown={(e) => {
+                  const total = filteredQuickItems.matches.length;
+                  if (total === 0) return;
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    setQuickSearchIndex((prev) => (prev + 1) % total);
+                  } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    setQuickSearchIndex((prev) => (prev - 1 + total) % total);
+                  } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const picked = filteredQuickItems.matches[quickSearchIndex] || filteredQuickItems.matches[0];
+                    if (picked) handleSelectNavItem(picked);
+                  }
+                }}
+                placeholder="Buscar sección (ej. saas, 2fa, netflix, reembolsos, stock, prompts)..."
+                className="w-full bg-transparent text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none"
+              />
+              <button
+                onClick={() => setIsQuickSearchOpen(false)}
+                className="p-1 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="max-h-96 overflow-y-auto p-2 space-y-1">
+              {!quickSearchQuery.trim() && filteredQuickItems.recentItems.length > 0 && (
+                <div className="px-2.5 pt-1 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-gray-400">
+                  Recientes
+                </div>
+              )}
+
+              {filteredQuickItems.matches.length === 0 ? (
+                <div className="py-10 text-center text-xs text-gray-500 dark:text-gray-400">
+                  No se encontraron secciones para "{quickSearchQuery}".
+                </div>
+              ) : (
+                filteredQuickItems.matches.map((item, idx) => {
+                  const ItemIcon = item.icon;
+                  const groupLabel = NAV_GROUPS.find(g => g.id === item.groupId)?.label || '';
+                  const isHighlighted = idx === quickSearchIndex;
+                  const isRecentBoundary =
+                    !quickSearchQuery.trim() &&
+                    filteredQuickItems.recentItems.length > 0 &&
+                    idx === filteredQuickItems.recentItems.length;
+
+                  return (
+                    <div key={item.id}>
+                      {isRecentBoundary && (
+                        <div className="px-2.5 pt-2.5 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-gray-400 border-t border-gray-100 dark:border-gray-800 mt-1">
+                          Todas las secciones
+                        </div>
+                      )}
+                      <button
+                        onClick={() => handleSelectNavItem(item)}
+                        onMouseEnter={() => setQuickSearchIndex(idx)}
+                        className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left text-xs font-semibold transition-colors ${
+                          isHighlighted
+                            ? 'bg-brand-primary text-white'
+                            : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <ItemIcon className={`w-4 h-4 flex-shrink-0 ${isHighlighted ? 'text-white' : 'text-brand-primary'}`} />
+                          <span className="truncate">{item.label}</span>
+                        </div>
+                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold flex-shrink-0 ${
+                          isHighlighted
+                            ? 'bg-white/20 text-white'
+                            : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400'
+                        }`}>
+                          {groupLabel}
+                        </span>
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="px-4 py-2 bg-gray-50 dark:bg-gray-800/60 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between text-[11px] text-gray-500 dark:text-gray-400">
+              <span>↑↓ navegar · Enter abrir</span>
+              <span>Esc cerrar</span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
