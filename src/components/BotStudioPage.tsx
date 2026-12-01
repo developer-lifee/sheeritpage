@@ -1388,8 +1388,22 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
         },
         body: JSON.stringify({ audioIds, text })
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.message || 'No se pudo enviar al chat');
+      const rawBody = await res.text();
+      let data: any = null;
+      try {
+        data = rawBody ? JSON.parse(rawBody) : null;
+      } catch {
+        data = null;
+      }
+      if (!res.ok || !data?.success) {
+        const isHtmlOrTimeout = res.status === 504 || res.status === 502 || rawBody.trim().startsWith('<');
+        const fallbackMsg = data?.message || (
+          isHtmlOrTimeout
+            ? `El servidor tardó demasiado en responder (HTTP ${res.status}). Verifica en WhatsApp si el mensaje salió e intenta de nuevo.`
+            : `No se pudo enviar al chat (HTTP ${res.status})`
+        );
+        throw new Error(fallbackMsg);
+      }
 
       if (text) setManualChatText('');
       setSelectedChatPaused(Boolean(data.pauseState?.isPaused));
