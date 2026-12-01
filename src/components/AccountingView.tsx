@@ -35,6 +35,7 @@ interface SalariesBreakdownItem {
   weekly_hours: number;
   monthly_hours: number;
   monthly_total: number;
+  is_settled?: boolean;
 }
 
 interface SalariesProjection {
@@ -59,6 +60,8 @@ interface AccountingTotals {
   salaries_projection?: SalariesProjection;
   fixed_infra_monthly?: number;
   fixed_infra_breakdown?: { vps: number; deepseek: number };
+  monthly_refunds?: number;
+  monthly_refunds_count?: number;
   mensual_utilidad_post_salarios?: number;
   diario_utilidad_post_salarios?: number;
 }
@@ -469,7 +472,8 @@ export function AccountingView({
       : customSalaryAmount;
 
   const fixedInfraMonthly = Number(totals?.fixed_infra_monthly ?? 46000);
-  const netProfitPostSalaries = (totals?.mensual_utilidad || 0) - fixedInfraMonthly - (deductSalaries ? activeSalaryAmount : 0);
+  const monthlyRefunds = Number(totals?.monthly_refunds ?? 0);
+  const netProfitPostSalaries = (totals?.mensual_utilidad || 0) - fixedInfraMonthly - monthlyRefunds - (deductSalaries ? activeSalaryAmount : 0);
   const dailyProfitPostSalaries = netProfitPostSalaries / 30;
   const netMarginPostSalaries = (totals?.mensual_ingreso || 0) > 0 
     ? (netProfitPostSalaries / totals!.mensual_ingreso) * 100 
@@ -670,6 +674,11 @@ export function AccountingView({
                 {deductSalaries ? (
                   <>
                     Margen Líquido: <strong className="text-emerald-600 dark:text-emerald-400">{netMarginPostSalaries.toFixed(1)}%</strong> | Diario Libre: <strong>${Math.round(dailyProfitPostSalaries).toLocaleString()} / día</strong>
+                    {monthlyRefunds > 0 && (
+                      <div className="text-[11px] text-rose-500 dark:text-rose-400 mt-0.5 font-medium">
+                        Incluye -${Math.round(monthlyRefunds).toLocaleString()} de reembolsos del mes ({totals.monthly_refunds_count || 1})
+                      </div>
+                    )}
                   </>
                 ) : (
                   <>
@@ -704,7 +713,7 @@ export function AccountingView({
                         <span className="text-amber-600 dark:text-amber-400">${Math.round(ag.monthly_total).toLocaleString()}</span>
                       </div>
                       <div className="text-[11px] text-gray-500 mt-1 flex justify-between">
-                        <span>~{ag.weekly_hours} hrs/sem</span>
+                        <span>{ag.is_settled ? 'Liquidado / Adelantos' : `~${ag.weekly_hours} hrs/sem`}</span>
                         <span>~{ag.monthly_hours} hrs/mes</span>
                       </div>
                     </div>
