@@ -75,6 +75,15 @@ interface WinbackConfig {
   last_sent_at: string | null;
 }
 
+type WinbackOutcome =
+  | 'sin_respuesta'
+  | 'visto'
+  | 'interesado'
+  | 'compro'
+  | 'no_interesado'
+  | 'trato_mal'
+  | 'bloqueado';
+
 interface WinbackQueueItem {
   id: number;
   phone: string;
@@ -82,6 +91,12 @@ interface WinbackQueueItem {
   last_platform: string | null;
   last_seen_month: string | null;
   status: 'pending' | 'sent' | 'skipped_active' | 'skipped_invalid_wa' | 'failed' | 'opted_out';
+  outcome?: WinbackOutcome;
+  reply_text?: string | null;
+  replied_at?: string | null;
+  read_at?: string | null;
+  outcome_notes?: string | null;
+  outcome_updated_by?: string | null;
   sent_message: string | null;
   error_message: string | null;
   processed_at: string | null;
@@ -98,6 +113,7 @@ interface WinbackStatusData {
     failed: number;
     opted_out: number;
   };
+  outcomeCounts?: Record<WinbackOutcome, number>;
   sentToday: number;
   effectiveDailyRate: number;
   estimatedDaysRemaining: number;
@@ -137,6 +153,12 @@ export function HistoricalRescueView() {
   const [wbDailyCap, setWbDailyCap] = useState(35);
   const [wbTemplate, setWbTemplate] = useState('');
   const [wbTestPhone, setWbTestPhone] = useState('');
+  const [winbackResults, setWinbackResults] = useState<WinbackQueueItem[]>([]);
+  const [loadingWbResults, setLoadingWbResults] = useState(false);
+  const [wbOutcomeFilter, setWbOutcomeFilter] = useState<'all' | WinbackOutcome>('all');
+  const [wbStatusFilter, setWbStatusFilter] = useState<'sent_or_opted' | 'all' | 'pending'>('sent_or_opted');
+  const [wbSearch, setWbSearch] = useState('');
+  const [updatingOutcomeId, setUpdatingOutcomeId] = useState<number | null>(null);
 
   const getApiUrl = () =>
     typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
@@ -206,6 +228,26 @@ export function HistoricalRescueView() {
     }
   };
 
+  const fetchWinbackResults = async (
+    outcome = wbOutcomeFilter,
+    status = wbStatusFilter,
+    search = wbSearch
+  ) => {
+    setLoadingWbResults(true);
+    try {
+      const params = new URLSearchParams({ outcome, status, search, limit: '200' });
+      const res = await fetch(`${getApiUrl()}/api/admin/winback/results?${params.toString()}`);
+      const json = await res.json();
+      if (res.ok && json.success && Array.isArray(json.results)) {
+        setWinbackResults(json.results);
+      }
+    } catch (e) {
+      console.error('Error fetching winback results:', e);
+    } finally {
+      setLoadingWbResults(false);
+    }
+  };
+
   useEffect(() => {
     fetchBlocks(false);
     fetchWinbackStatus(true);
@@ -213,11 +255,35 @@ export function HistoricalRescueView() {
 
   useEffect(() => {
     if (rescueSubTab !== 'winback') return;
+    fetchWinbackResults(wbOutcomeFilter, wbStatusFilter, wbSearch);
     const id = setInterval(() => {
       fetchWinbackStatus(false);
+      fetchWinbackResults(wbOutcomeFilter, wbStatusFilter, wbSearch);
     }, 20000);
     return () => clearInterval(id);
-  }, [rescueSubTab]);
+  }, [rescueSubTab, wbOutcomeFilter, wbStatusFilter]);
+
+  const handleUpdateWinbackOutcome = async (id: number, outcome: WinbackOutcome, outcomeNotes?: string) => {
+    setUpdatingOutcomeId(id);
+    try {
+      const agentName = localStorage.getItem('ticket_agent_name') || 'Admin';
+      const res = await fetch(`${getApiUrl()}/api/admin/winback/outcome`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, outcome, outcome_notes: outcomeNotes, agentName })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || 'Error guardando resultado');
+      setWinbackResults(prev =>
+        prev.map(row => (row.id === id ? { ...row, outcome, outcome_notes: outcomeNotes ?? row.outcome_notes, outcome_updated_by: agentName } : row))
+      );
+      fetchWinbackStatus(false);
+    } catch (e: any) {
+      setFeedback({ type: 'err', text: e?.message || 'Error actualizando resultado' });
+    } finally {
+      setUpdatingOutcomeId(null);
+    }
+  };
 
   const handlePopulateWinback = async () => {
     setPopulatingWinback(true);
@@ -1042,11 +1108,76 @@ export function HistoricalRescueView() {
             </div>
           </div>
 
-          {/* Queue & History Table */}
-          <div className="bg-white dark:bg-gray-800 rounded-2xl border dark:border-gray-700 p-5 space-y-3">
-            <h4 className="text-sm font-bold dark:text-white">
-              Actividad Reciente y Próximos en Cola (últimos 30)
-            </h4>
+          {/* Resultados de Reactivación (Tabla Interactiva) */}
+          <div className="bg-white dark:bg-gray-800 rounded-2xl border dark:border-gray-700 p-5 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div>
+                <h4 className="text-sm font-bold dark:text-white flex items-center gap-2">
+                  Tabla de Resultados de Ex-Clientes
+                </h4>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                  Registra automáticamente quién te deja en <strong>Visto</strong> (chulito azul), quién <strong>Se interesó</strong>, quién pidió no escribirle o quién <strong>Trató mal</strong>. También puedes reclasificarlo manualmente.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={wbStatusFilter}
+                  onChange={e => setWbStatusFilter(e.target.value as 'sent_or_opted' | 'all' | 'pending')}
+                  className="px-2.5 py-1.5 rounded-xl border dark:border-gray-600 dark:bg-gray-900 dark:text-white text-xs font-semibold"
+                >
+                  <option value="sent_or_opted">Contactados (Enviados / Bajas)</option>
+                  <option value="pending">Pendientes en Cola</option>
+                  <option value="all">Todos los estados</option>
+                </select>
+                <div className="relative">
+                  <input
+                    type="text"
+                    placeholder="Buscar tel, nombre o respuesta..."
+                    value={wbSearch}
+                    onChange={e => setWbSearch(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') fetchWinbackResults(wbOutcomeFilter, wbStatusFilter, wbSearch);
+                    }}
+                    className="px-3 py-1.5 rounded-xl border dark:border-gray-600 dark:bg-gray-900 dark:text-white text-xs w-56"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => fetchWinbackResults(wbOutcomeFilter, wbStatusFilter, wbSearch)}
+                  className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer"
+                >
+                  {loadingWbResults ? 'Buscando...' : 'Filtrar'}
+                </button>
+              </div>
+            </div>
+
+            {/* Filter Chips with Counts */}
+            <div className="flex flex-wrap gap-2">
+              {([
+                { key: 'all', label: 'Todos', count: Object.values(winbackData?.outcomeCounts || {}).reduce((a, b) => a + b, 0) },
+                { key: 'visto', label: '👀 Visto', count: winbackData?.outcomeCounts?.visto || 0 },
+                { key: 'interesado', label: '🔥 Se interesó', count: winbackData?.outcomeCounts?.interesado || 0 },
+                { key: 'compro', label: '💰 Compró', count: winbackData?.outcomeCounts?.compro || 0 },
+                { key: 'no_interesado', label: '🙅 No interesado', count: winbackData?.outcomeCounts?.no_interesado || 0 },
+                { key: 'trato_mal', label: '😡 Trató mal', count: winbackData?.outcomeCounts?.trato_mal || 0 },
+                { key: 'bloqueado', label: '🚫 Bloqueado', count: winbackData?.outcomeCounts?.bloqueado || 0 },
+                { key: 'sin_respuesta', label: '⏳ Sin respuesta', count: winbackData?.outcomeCounts?.sin_respuesta || 0 }
+              ] as const).map(chip => (
+                <button
+                  key={chip.key}
+                  type="button"
+                  onClick={() => setWbOutcomeFilter(chip.key)}
+                  className={`px-3 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer transition-colors border ${
+                    wbOutcomeFilter === chip.key
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-gray-50 dark:bg-gray-900/60 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+                  }`}
+                >
+                  {chip.label} <span className="opacity-75 font-mono">({chip.count})</span>
+                </button>
+              ))}
+            </div>
+
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
@@ -1054,26 +1185,31 @@ export function HistoricalRescueView() {
                     <th className="py-2 pr-3">Teléfono</th>
                     <th className="py-2 pr-3">Nombre</th>
                     <th className="py-2 pr-3">Última Plataforma</th>
-                    <th className="py-2 pr-3">Último Mes</th>
-                    <th className="py-2 pr-3">Estado</th>
-                    <th className="py-2 pr-3">Procesado</th>
+                    <th className="py-2 pr-3">Envío</th>
+                    <th className="py-2 pr-3">Resultado</th>
+                    <th className="py-2 pr-3">Respuesta / Visto</th>
+                    <th className="py-2 pr-3">Nota</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y dark:divide-gray-700">
-                  {(!winbackData || winbackData.recent.length === 0) ? (
+                  {winbackResults.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-6 text-center text-gray-400">
-                        Cola vacía. Haz clic en <strong>Cargar / Actualizar Cola de Ex-Clientes</strong> para detectar los clientes inactivos.
+                      <td colSpan={7} className="py-6 text-center text-gray-400">
+                        No hay registros en este filtro todavía. Si la cola está vacía, haz clic en <strong>Cargar / Actualizar Cola de Ex-Clientes</strong> arriba.
                       </td>
                     </tr>
                   ) : (
-                    winbackData.recent.map(item => (
-                      <tr key={item.id} className="text-[11px]">
-                        <td className="py-2 pr-3 font-mono dark:text-gray-200">{item.phone}</td>
-                        <td className="py-2 pr-3 dark:text-gray-300">{item.fullname || '-'}</td>
-                        <td className="py-2 pr-3 font-bold text-indigo-600 dark:text-indigo-400">{item.last_platform || '-'}</td>
-                        <td className="py-2 pr-3 font-mono text-gray-500">{item.last_seen_month || '-'}</td>
-                        <td className="py-2 pr-3">
+                    winbackResults.map(item => (
+                      <tr key={item.id} className="text-[11px] align-top">
+                        <td className="py-2.5 pr-3 font-mono dark:text-gray-200 whitespace-nowrap">{item.phone}</td>
+                        <td className="py-2.5 pr-3 dark:text-gray-300">
+                          <div>{item.fullname || '-'}</div>
+                          {item.last_seen_month && (
+                            <span className="text-[10px] text-gray-400 font-mono">Últ. mes: {item.last_seen_month}</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 pr-3 font-bold text-indigo-600 dark:text-indigo-400">{item.last_platform || '-'}</td>
+                        <td className="py-2.5 pr-3">
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             item.status === 'sent' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' :
                             item.status === 'pending' ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400' :
@@ -1083,12 +1219,60 @@ export function HistoricalRescueView() {
                           }`}>
                             {item.status}
                           </span>
-                          {item.error_message && (
-                            <span className="block text-[10px] text-gray-400 truncate max-w-[180px]">{item.error_message}</span>
+                          <div className="text-[10px] text-gray-400 mt-0.5">
+                            {item.processed_at ? new Date(item.processed_at).toLocaleString('es-CO') : 'En cola'}
+                          </div>
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          <select
+                            disabled={updatingOutcomeId === item.id}
+                            value={item.outcome || 'sin_respuesta'}
+                            onChange={e => handleUpdateWinbackOutcome(item.id, e.target.value as WinbackOutcome, item.outcome_notes || undefined)}
+                            className="px-2 py-1 rounded-lg border dark:border-gray-600 dark:bg-gray-900 dark:text-white text-[11px] font-semibold"
+                          >
+                            <option value="sin_respuesta">⏳ Sin respuesta</option>
+                            <option value="visto">👀 Nos dejó en visto</option>
+                            <option value="interesado">🔥 Se interesó</option>
+                            <option value="compro">💰 Compró</option>
+                            <option value="no_interesado">🙅 No interesado</option>
+                            <option value="trato_mal">😡 Nos trató mal</option>
+                            <option value="bloqueado">🚫 Bloqueado</option>
+                          </select>
+                          {item.outcome_updated_by && (
+                            <span className="block text-[9px] text-gray-400 mt-0.5">Por: {item.outcome_updated_by}</span>
                           )}
                         </td>
-                        <td className="py-2 pr-3 text-gray-500">
-                          {item.processed_at ? new Date(item.processed_at).toLocaleString('es-CO') : 'En cola'}
+                        <td className="py-2.5 pr-3 max-w-[260px]">
+                          {item.reply_text ? (
+                            <div className="p-2 rounded-lg bg-gray-50 dark:bg-gray-900/70 border dark:border-gray-700 text-gray-700 dark:text-gray-200 whitespace-pre-wrap break-words">
+                              “{item.reply_text}”
+                              {item.replied_at && (
+                                <span className="block text-[9px] text-gray-400 mt-1">
+                                  Resp: {new Date(item.replied_at).toLocaleString('es-CO')}
+                                </span>
+                              )}
+                            </div>
+                          ) : item.read_at ? (
+                            <span className="text-[10px] text-sky-600 dark:text-sky-400 font-semibold">
+                              👀 Leído {new Date(item.read_at).toLocaleString('es-CO')}
+                            </span>
+                          ) : (
+                            <span className="text-gray-400">—</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          <input
+                            type="text"
+                            defaultValue={item.outcome_notes || ''}
+                            placeholder="Nota..."
+                            onBlur={e => {
+                              const nextVal = e.target.value.trim();
+                              if (nextVal !== (item.outcome_notes || '').trim()) {
+                                handleUpdateWinbackOutcome(item.id, item.outcome || 'sin_respuesta', nextVal);
+                              }
+                            }}
+                            className="w-36 px-2 py-1 rounded-lg border dark:border-gray-600 dark:bg-gray-900 dark:text-white text-[11px]"
+                          />
                         </td>
                       </tr>
                     ))
