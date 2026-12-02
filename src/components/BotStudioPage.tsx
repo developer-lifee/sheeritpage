@@ -83,6 +83,8 @@ interface SimChatMessage {
   reason?: string;
   pausedByHuman?: boolean;
   silentHandoff?: boolean;
+  technicalError?: boolean;
+  failedBurst?: string[];
   audios?: SimAudioItem[];
   timestamp: string;
 }
@@ -1449,26 +1451,30 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
     );
   };
 
-  const handleRunSimulation = async (overrideMessages?: string[]) => {
+  const handleRunSimulation = async (overrideMessages?: string[], retryErrorId?: string) => {
     const burst = (overrideMessages ?? simBurstDrafts).map(m => m.trim()).filter(Boolean);
     if (burst.length === 0) {
       notify('err', 'Escribe al menos un mensaje de cliente para probar.');
       return;
     }
 
-    const nowLabel = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
-    const customerBubbleId = `sim_c_${Date.now()}`;
-    setSimMessages(prev => [
-      ...prev,
-      {
-        id: customerBubbleId,
-        sender: 'customer',
-        text: burst.join('\n'),
-        burst: burst.length > 1 ? burst : undefined,
-        timestamp: nowLabel
-      }
-    ]);
-    if (!overrideMessages) setSimBurstDrafts(['']);
+    if (retryErrorId) {
+      setSimMessages(prev => prev.filter(m => m.id !== retryErrorId));
+    } else {
+      const nowLabel = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+      const customerBubbleId = `sim_c_${Date.now()}`;
+      setSimMessages(prev => [
+        ...prev,
+        {
+          id: customerBubbleId,
+          sender: 'customer',
+          text: burst.join('\n'),
+          burst: burst.length > 1 ? burst : undefined,
+          timestamp: nowLabel
+        }
+      ]);
+      if (!overrideMessages) setSimBurstDrafts(['']);
+    }
     setBusyAction('simulate_chat');
 
     try {
@@ -1484,8 +1490,16 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
           humanPaused: simHumanPaused
         })
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.message || 'No se pudo simular el turno');
+      const rawBody = await res.text();
+      let data: any = null;
+      try {
+        data = rawBody ? JSON.parse(rawBody) : null;
+      } catch {
+        data = null;
+      }
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || `Error del servidor (HTTP ${res.status})`);
+      }
 
       const sim = data.simulation;
       const botBubbleId = `sim_b_${Date.now()}`;
@@ -1546,9 +1560,10 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
           id: `sim_err_${Date.now()}`,
           sender: 'bot',
           text: '',
-          mode: 'handoff',
-          silentHandoff: true,
-          reason: `Error técnico en este turno: ${errMsg}`,
+          mode: 'error',
+          technicalError: true,
+          failedBurst: burst,
+          reason: `Error técnico de conexión en este turno: ${errMsg}`,
           audios: [],
           timestamp: new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })
         }
@@ -3128,6 +3143,34 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                       <div key={msg.id} className="flex justify-center">
                         <div className="px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 max-w-lg text-center">
                           ⏸️ <strong>Bot en silencio:</strong> {msg.reason}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  if (msg.technicalError) {
+                    return (
+                      <div key={msg.id} className="flex justify-center">
+                        <div className="px-4 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/35 text-[11px] text-rose-200 max-w-lg text-center space-y-2">
+                          <div>
+                            ⚠️ <strong>Error técnico de conexión</strong> — no es una pausa manual; el turno no se completó.
+                          </div>
+                          {msg.reason && (
+                            <div className="p-2 rounded-lg bg-slate-950/80 border border-rose-500/20 text-[11px] text-rose-200/90 text-left">
+                              {msg.reason}
+                            </div>
+                          )}
+                          {msg.failedBurst && msg.failedBurst.length > 0 && (
+                            <button
+                              type="button"
+                              disabled={busyAction === 'simulate_chat'}
+                              onClick={() => handleRunSimulation(msg.failedBurst, msg.id)}
+                              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <RefreshCw className="w-3 h-3" />
+                              Reintentar este turno
+                            </button>
+                          )}
                         </div>
                       </div>
                     );
