@@ -429,6 +429,35 @@ export const ClientsView: React.FC = () => {
     const [editingDateClient, setEditingDateClient] = useState<{ rowKey: string; rowNumber?: number; phone: string; streaming: string; date: string } | null>(null);
     const [isSavingDate, setIsSavingDate] = useState(false);
 
+    // Auditoría de cambios ("Historial de Cambios")
+    const [showAuditModal, setShowAuditModal] = useState(false);
+    const [auditLogs, setAuditLogs] = useState<any[]>([]);
+    const [auditSearch, setAuditSearch] = useState('');
+    const [loadingAudit, setLoadingAudit] = useState(false);
+
+    const getCurrentActor = () => ({
+        agentName: localStorage.getItem('ticket_agent_name') || localStorage.getItem('ticket_agent_email') || 'Admin',
+        agentEmail: localStorage.getItem('ticket_agent_email') || 'admin@sheerit.co'
+    });
+
+    const fetchAuditLogs = async (searchTerm = auditSearch) => {
+        setLoadingAudit(true);
+        try {
+            const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
+            const qs = new URLSearchParams({ limit: '100' });
+            if (searchTerm.trim()) qs.set('search', searchTerm.trim());
+            const res = await fetch(`${apiUrl}/api/admin/audit-logs?${qs.toString()}`);
+            const data = await res.json();
+            if (data.success && Array.isArray(data.logs)) {
+                setAuditLogs(data.logs);
+            }
+        } catch (err) {
+            console.error('Error cargando auditoría:', err);
+        } finally {
+            setLoadingAudit(false);
+        }
+    };
+
     const saveNewExpirationDate = async (clientRow: any) => {
         if (!editingDateClient || !editingDateClient.date) return;
         setIsSavingDate(true);
@@ -442,6 +471,7 @@ export const ClientsView: React.FC = () => {
                     phone: editingDateClient.phone,
                     streaming: editingDateClient.streaming,
                     newDate: editingDateClient.date,
+                    ...getCurrentActor(),
                     password: 'admin123'
                 })
             });
@@ -764,6 +794,7 @@ export const ClientsView: React.FC = () => {
                     originalCorreo,
                     applyPasswordToAccount: passwordChanged && editClientForm.applyPasswordToAccount,
                     fields,
+                    ...getCurrentActor(),
                     password: 'admin123',
                 }),
             });
@@ -1106,6 +1137,7 @@ export const ClientsView: React.FC = () => {
                     resetDevices: isAiLimited ? resetDevices : false,
                     leaveSlotVirgin: true,
                     saveOverdueDebt,
+                    ...getCurrentActor(),
                     password: 'admin123'
                 })
             });
@@ -1813,6 +1845,18 @@ export const ClientsView: React.FC = () => {
                     >
                         <Database className="w-4 h-4" />
                         <span>+ Cuenta Matriz</span>
+                    </button>
+
+                    <button
+                        onClick={() => {
+                            setShowAuditModal(true);
+                            fetchAuditLogs('');
+                        }}
+                        className="px-3.5 py-2 rounded-xl text-sm font-bold flex items-center gap-2 bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 transition-all cursor-pointer"
+                        title="Ver historial de auditoría: quién editó, cortó o modificó cada registro y a qué hora"
+                    >
+                        <Clock className="w-4 h-4" />
+                        <span>Historial Cambios</span>
                     </button>
 
                     <button
@@ -3986,6 +4030,103 @@ export const ClientsView: React.FC = () => {
                                     </div>
                                 )}
                             </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal Auditoría / Historial de Cambios */}
+            {showAuditModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                    <div className="bg-white dark:bg-gray-900 border dark:border-gray-700 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[85vh] flex flex-col overflow-hidden">
+                        <div className="p-4 border-b dark:border-gray-700 flex items-center justify-between gap-3">
+                            <div>
+                                <h3 className="text-base font-bold dark:text-white flex items-center gap-2">
+                                    <Clock className="w-4 h-4 text-amber-500" />
+                                    Historial de Cambios en Base de Datos
+                                </h3>
+                                <p className="text-xs text-gray-500 dark:text-gray-400">
+                                    Auditoría en tiempo real de qué asesor modificó, cortó o actualizó cada registro y a qué hora.
+                                </p>
+                            </div>
+                            <button
+                                onClick={() => setShowAuditModal(false)}
+                                className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 cursor-pointer"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        <div className="p-3 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 flex items-center gap-2">
+                            <div className="relative flex-1">
+                                <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                                <input
+                                    type="text"
+                                    value={auditSearch}
+                                    onChange={(e) => setAuditSearch(e.target.value)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter') fetchAuditLogs(auditSearch);
+                                    }}
+                                    placeholder="Buscar por teléfono, correo, fila (#123), asesor o plataforma..."
+                                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border dark:border-gray-600 bg-white dark:bg-gray-900 dark:text-white"
+                                />
+                            </div>
+                            <button
+                                onClick={() => fetchAuditLogs(auditSearch)}
+                                className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                            >
+                                <RefreshCw className={`w-3.5 h-3.5 ${loadingAudit ? 'animate-spin' : ''}`} />
+                                Buscar
+                            </button>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto p-4">
+                            {loadingAudit ? (
+                                <div className="py-10 text-center text-xs text-gray-500">Cargando auditoría...</div>
+                            ) : auditLogs.length === 0 ? (
+                                <div className="py-10 text-center text-xs text-gray-500">No hay registros de cambios que coincidan con la búsqueda.</div>
+                            ) : (
+                                <table className="w-full text-left text-xs">
+                                    <thead>
+                                        <tr className="border-b dark:border-gray-700 text-[10px] uppercase text-gray-400">
+                                            <th className="py-2 pr-3">Fecha / Hora</th>
+                                            <th className="py-2 pr-3">Asesor</th>
+                                            <th className="py-2 pr-3">Acción</th>
+                                            <th className="py-2">Detalle</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y dark:divide-gray-800">
+                                        {auditLogs.map((log) => (
+                                            <tr key={log.id} className="align-top">
+                                                <td className="py-2.5 pr-3 font-mono text-[11px] text-gray-500 whitespace-nowrap">
+                                                    {log.created_at
+                                                        ? new Date(log.created_at).toLocaleString('es-CO', {
+                                                              timeZone: 'America/Bogota',
+                                                              year: 'numeric',
+                                                              month: '2-digit',
+                                                              day: '2-digit',
+                                                              hour: '2-digit',
+                                                              minute: '2-digit'
+                                                          })
+                                                        : '-'}
+                                                </td>
+                                                <td className="py-2.5 pr-3 font-semibold dark:text-gray-200 whitespace-nowrap">
+                                                    {log.agent_name || log.agent_email}
+                                                    {log.agent_name && log.agent_email && log.agent_name !== log.agent_email && (
+                                                        <span className="block text-[10px] font-normal text-gray-400">{log.agent_email}</span>
+                                                    )}
+                                                </td>
+                                                <td className="py-2.5 pr-3 whitespace-nowrap">
+                                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                                                        {log.action_type}
+                                                    </span>
+                                                </td>
+                                                <td className="py-2.5 dark:text-gray-300 leading-snug">{log.description}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            )}
                         </div>
                     </div>
                 </div>
