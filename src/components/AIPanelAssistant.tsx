@@ -41,7 +41,7 @@ export const AIPanelAssistant: React.FC<AIPanelAssistantProps> = ({
       sender: 'assistant',
       text: isDemo
         ? `🌐 ¡Bienvenido al **Modo Demo Comercial de Sheerit**!\n\nSoy tu **Asistente Virtual Sheerit**. En este entorno de presentación puedes probar:\n- ⚡ **Asistencia Conversacional Inteligente**.\n- 📅 **Consulta de Horarios Históricos & Nómina**.\n- 🤖 **Supervisión de Automatizaciones RPA**.\n- 📊 **Balances y Métricas Contables**.\n- 🖼️ **Generación de Contenido Gráfico con Gemini**.\n\nPrueba los atajos rápidos de presentación a continuación:`
-        : `👋 ¡Hola **${agentName || 'Asesor'}**! Soy tu **Asistente Sheerit**.\n\nEstoy conectado en tiempo real a la plataforma para ayudarte con:\n- 📅 **Consultar quién estuvo trabajando en una fecha específica** (ej: 15 de julio, incluyendo contratos terminados).\n- 💰 **Reportes de Nómina y Horarios**.\n- 🎫 **Resumen de Tickets de Soporte**.\n- 📊 **Caja y Contabilidad**.\n- 🖼️ **Generación de imágenes y banners con Gemini**.\n\n¿En qué puedo ayudarte?`,
+        : `👋 ¡Hola **${agentName || 'Asesor'}**! Soy tu **Asistente Sheerit**.\n\nEstoy conectado en tiempo real a la plataforma para ayudarte con:\n- 📅 **Consultar quién estuvo trabajando en una fecha específica** (ej: 15 de julio, incluyendo contratos terminados).\n- 💰 **Reportes de Nómina y Horarios**.\n- 🎫 **Resumen de Tickets de Soporte**.\n- 📊 **Caja y Contabilidad**.\n- 🔐 **Bóveda Privada de Correos** (contraseñas de buzones y servidores IMAP/SMTP, uso exclusivo del equipo).\n- 🖼️ **Generación de imágenes y banners con Gemini**.\n\n¿En qué puedo ayudarte?`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
   ]);
@@ -89,7 +89,10 @@ export const AIPanelAssistant: React.FC<AIPanelAssistantProps> = ({
 
       const res = await fetch(`${apiUrl}/api/admin/ai-assistant/query`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${localStorage.getItem('ticket_agent_token') || ''}`
+        },
         body: JSON.stringify({
           query: queryText,
           activeTab,

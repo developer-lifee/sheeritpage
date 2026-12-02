@@ -8,6 +8,7 @@ import { AnalyticsDashboard } from './AnalyticsDashboard';
 import { AddSaleForm } from './AddSaleForm';
 import { TicketsView } from './TicketsView';
 import { GptAccountsView } from './GptAccountsView';
+import { EmailVaultView } from './EmailVaultView';
 import { ManagedEmailsView } from './ManagedEmailsView';
 import { ProviderEmailsView } from './ProviderEmailsView';
 import { InventoryAccountsView } from './InventoryAccountsView';
@@ -817,6 +818,7 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
       {visitedTabs.has('gpt') && (
         <div className={activeTab === 'gpt' ? 'space-y-8' : 'hidden'}>
           <ErrorBoundary fallbackTitle="Gestión de Cuentas GPT y Proveedores">
+            <EmailVaultView />
             <GptAccountsView />
             <ManagedEmailsView />
             <ProviderEmailsView />
