@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
   PieChart, Pie, Cell, LineChart, Line, Legend 
@@ -216,6 +216,51 @@ export const AnalyticsDashboard: React.FC = () => {
   const [funnelData, setFunnelData] = useState<{ funnel: Array<{ step: string; count: number; pct: number }>; conversionRate: string } | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const cleanDeviceBreakdown = useMemo(() => {
+    const raw = trafficStats?.deviceBreakdown || [];
+    const grouped = new Map<string, { key: 'mobile' | 'desktop' | 'tablet'; name: string; value: number }>();
+    for (const item of raw) {
+      const normalized = String(item?.name || '').trim().toLowerCase();
+      if (!['mobile', 'tablet', 'desktop', 'móvil', 'escritorio'].includes(normalized)) continue;
+      let key: 'mobile' | 'desktop' | 'tablet' = 'desktop';
+      let label = 'Escritorio';
+      if (normalized === 'mobile' || normalized === 'móvil') {
+        key = 'mobile';
+        label = 'Móvil';
+      } else if (normalized === 'tablet') {
+        key = 'tablet';
+        label = 'Tablet';
+      }
+      const existing = grouped.get(key);
+      grouped.set(key, { key, name: label, value: (existing?.value || 0) + Number(item?.value || 0) });
+    }
+    return Array.from(grouped.values()).sort((a, b) => b.value - a.value);
+  }, [trafficStats?.deviceBreakdown]);
+
+  const cleanReferrers = useMemo(() => {
+    const raw = trafficStats?.topReferrers || [];
+    const grouped = new Map<string, number>();
+    for (const item of raw) {
+      const name = String(item?.name || '').trim();
+      const lower = name.toLowerCase();
+      if (
+        name.length < 3 ||
+        lower === 'about' ||
+        lower.includes('response.write') ||
+        name.includes("'") ||
+        name.includes('"') ||
+        name.includes('<') ||
+        name.includes('>')
+      ) {
+        continue;
+      }
+      grouped.set(name, (grouped.get(name) || 0) + Number(item?.value || 0));
+    }
+    return Array.from(grouped.entries())
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value);
+  }, [trafficStats?.topReferrers]);
 
   const fetchStats = async () => {
     setLoading(true);
@@ -1999,7 +2044,7 @@ export const AnalyticsDashboard: React.FC = () => {
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
                         <Pie
-                          data={trafficStats.deviceBreakdown}
+                          data={cleanDeviceBreakdown}
                           cx="50%"
                           cy="50%"
                           innerRadius={45}
@@ -2007,8 +2052,8 @@ export const AnalyticsDashboard: React.FC = () => {
                           paddingAngle={3}
                           dataKey="value"
                         >
-                          {trafficStats.deviceBreakdown.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                          {cleanDeviceBreakdown.map((entry, index) => (
+                            <Cell key={`cell-${entry.key}-${index}`} fill={COLORS[index % COLORS.length]} />
                           ))}
                         </Pie>
                         <Tooltip />
@@ -2016,15 +2061,21 @@ export const AnalyticsDashboard: React.FC = () => {
                     </ResponsiveContainer>
                   </div>
                   <div className="flex justify-around items-center text-xs mt-3 pt-3 border-t dark:border-gray-750">
-                    {trafficStats.deviceBreakdown.map((d, i) => (
-                      <div key={i} className="text-center">
-                        <span className="flex items-center justify-center gap-1 font-semibold text-gray-700 dark:text-gray-300">
-                          {d.name === 'mobile' ? <Smartphone className="w-3 h-3 text-indigo-500" /> : d.name === 'tablet' ? <Tablet className="w-3 h-3 text-emerald-500" /> : <Monitor className="w-3 h-3 text-orange-500" />}
-                          {d.name}
-                        </span>
-                        <span className="text-[10px] text-gray-400">{d.value}</span>
-                      </div>
-                    ))}
+                    {(() => {
+                      const totalDevices = cleanDeviceBreakdown.reduce((sum, item) => sum + item.value, 0) || 1;
+                      return cleanDeviceBreakdown.map((d) => {
+                        const pct = ((d.value / totalDevices) * 100).toFixed(1);
+                        return (
+                          <div key={d.key} className="text-center">
+                            <span className="flex items-center justify-center gap-1 font-semibold text-gray-700 dark:text-gray-300">
+                              {d.key === 'mobile' ? <Smartphone className="w-3 h-3 text-indigo-500" /> : d.key === 'tablet' ? <Tablet className="w-3 h-3 text-emerald-500" /> : <Monitor className="w-3 h-3 text-orange-500" />}
+                              {d.name}
+                            </span>
+                            <span className="text-[10px] text-gray-400">{d.value.toLocaleString()} ({pct}%)</span>
+                          </div>
+                        );
+                      });
+                    })()}
                   </div>
                 </div>
               </div>
@@ -2061,10 +2112,10 @@ export const AnalyticsDashboard: React.FC = () => {
                       <Share2 className="w-4 h-4 text-emerald-500" /> Origen / Referrers
                     </h3>
                     <div className="space-y-2">
-                      {trafficStats.topReferrers.length === 0 ? (
+                      {cleanReferrers.length === 0 ? (
                         <p className="text-xs text-gray-400 italic">Tráfico directo (sin referrer).</p>
                       ) : (
-                        trafficStats.topReferrers.map((r) => (
+                        cleanReferrers.map((r) => (
                           <div key={r.name} className="flex justify-between items-center text-xs">
                             <span className="text-gray-600 dark:text-gray-400 truncate max-w-[200px]">{r.name}</span>
                             <span className="font-bold text-gray-700 dark:text-gray-300">{r.value} visitas</span>
