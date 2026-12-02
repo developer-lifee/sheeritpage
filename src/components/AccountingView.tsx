@@ -751,11 +751,13 @@ export function AccountingView({
                 )}
                 <div className="bg-amber-100/60 dark:bg-amber-900/30 p-3 rounded-xl border border-amber-200 dark:border-amber-800/40 flex flex-col justify-between">
                   <div className="font-bold text-amber-900 dark:text-amber-200 flex justify-between">
-                    <span>Ajustes & Adelantos</span>
-                    <span>~$180.000</span>
+                    <span>Total Nómina Proyectada</span>
+                    <span>
+                      ${Math.round(totals.salaries_projection?.projected_monthly || 0).toLocaleString()}
+                    </span>
                   </div>
                   <span className="text-[10px] text-amber-700 dark:text-amber-300">
-                    Incluye turnos dominicales / horas extras y variaciones habituales de quincena.
+                    Calculado en vivo desde MariaDB (turnos, liquidaciones y adelantos reales del mes).
                   </span>
                 </div>
               </div>
