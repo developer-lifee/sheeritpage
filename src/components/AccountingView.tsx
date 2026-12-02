@@ -42,6 +42,7 @@ interface SalariesProjection {
   projected_monthly: number;
   by_hours_rules: number;
   last_month_actual: number;
+  last_month_label?: string;
   hourly_rate: number;
   avg_weekly_hours: number;
   projected_monthly_hours: number;
@@ -462,8 +463,14 @@ export function AccountingView({
   }
 
   // Cálculos reactivos de deducción de salarios de asesores
-  const defaultLastMonth = totals?.salaries_projection?.last_month_actual || 2600000;
-  const defaultByRules = totals?.salaries_projection?.by_hours_rules || 2450000;
+  const defaultLastMonth = totals?.salaries_projection?.last_month_actual ?? 0;
+  const defaultByRules = totals?.salaries_projection?.by_hours_rules ?? 0;
+  const formatCompactCOP = (val: number) => {
+    if (!val) return '$0';
+    if (val >= 1000000) return `$${(val / 1000000).toFixed(1)}M`;
+    if (val >= 1000) return `$${Math.round(val / 1000)}k`;
+    return `$${Math.round(val)}`;
+  };
   
   const activeSalaryAmount = salariesMode === 'last_month' 
     ? defaultLastMonth 
@@ -632,9 +639,9 @@ export function AccountingView({
                         ? 'bg-amber-500 text-white shadow-xs'
                         : 'bg-gray-100 dark:bg-gray-700 text-gray-500 hover:text-gray-700'
                     }`}
-                    title="Mes Anterior pagado con adelantos ($2.600.000 COP)"
+                    title={`Mes Anterior (${totals.salaries_projection?.last_month_label || 'prev'}) real en BD: $${Math.round(defaultLastMonth).toLocaleString('es-CO')} COP`}
                   >
-                    Mes Ant. ($2.6M)
+                    Mes Ant. ({formatCompactCOP(defaultLastMonth)})
                   </button>
                   <button
                     onClick={() => setSalariesMode('rules')}
@@ -643,9 +650,9 @@ export function AccountingView({
                         ? 'bg-amber-500 text-white shadow-xs'
                         : 'bg-gray-100 dark:bg-gray-700 text-gray-500 hover:text-gray-700'
                     }`}
-                    title={`Predicción según turnos semanales: ~$${Math.round((totals.salaries_projection?.by_hours_rules || 2450000)/1000)}k COP`}
+                    title={`Proyección mes actual según turnos de asesores activos: ~$${Math.round(defaultByRules).toLocaleString('es-CO')} COP`}
                   >
-                    Regla Horas (~${Math.round((totals.salaries_projection?.by_hours_rules || 2450000)/1000000 * 10)/10}M)
+                    Regla Horas (~{formatCompactCOP(defaultByRules)})
                   </button>
                 </div>
               </div>
