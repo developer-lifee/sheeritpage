@@ -11,7 +11,13 @@ import {
   DollarSign,
   FileText,
   Sparkles,
-  Database
+  Database,
+  Send,
+  Play,
+  Pause,
+  Clock,
+  MessageSquare,
+  ShieldCheck
 } from 'lucide-react';
 
 interface SampleRow {
@@ -57,7 +63,49 @@ interface RescueSummary {
   committedCount: number;
 }
 
+interface WinbackConfig {
+  is_active: boolean;
+  interval_minutes: number;
+  jitter_minutes: number;
+  window_start_hour: number;
+  window_end_hour: number;
+  daily_cap: number;
+  message_template: string;
+  next_run_at: string | null;
+  last_sent_at: string | null;
+}
+
+interface WinbackQueueItem {
+  id: number;
+  phone: string;
+  fullname: string | null;
+  last_platform: string | null;
+  last_seen_month: string | null;
+  status: 'pending' | 'sent' | 'skipped_active' | 'skipped_invalid_wa' | 'failed' | 'opted_out';
+  sent_message: string | null;
+  error_message: string | null;
+  processed_at: string | null;
+  created_at: string;
+}
+
+interface WinbackStatusData {
+  config: WinbackConfig;
+  counts: {
+    pending: number;
+    sent: number;
+    skipped_active: number;
+    skipped_invalid_wa: number;
+    failed: number;
+    opted_out: number;
+  };
+  sentToday: number;
+  effectiveDailyRate: number;
+  estimatedDaysRemaining: number;
+  recent: WinbackQueueItem[];
+}
+
 export function HistoricalRescueView() {
+  const [rescueSubTab, setRescueSubTab] = useState<'blocks' | 'winback'>('blocks');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [rescuingPhones, setRescuingPhones] = useState(false);
@@ -75,6 +123,20 @@ export function HistoricalRescueView() {
   const [includeNoPhone, setIncludeNoPhone] = useState(true);
   const [cascadedPrices, setCascadedPrices] = useState<Record<string, number> | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // Winback Campaign State
+  const [winbackData, setWinbackData] = useState<WinbackStatusData | null>(null);
+  const [loadingWinback, setLoadingWinback] = useState(false);
+  const [populatingWinback, setPopulatingWinback] = useState(false);
+  const [savingWinback, setSavingWinback] = useState(false);
+  const [testingWinback, setTestingWinback] = useState(false);
+  const [wbInterval, setWbInterval] = useState(20);
+  const [wbJitter, setWbJitter] = useState(4);
+  const [wbStartHour, setWbStartHour] = useState(9);
+  const [wbEndHour, setWbEndHour] = useState(20);
+  const [wbDailyCap, setWbDailyCap] = useState(35);
+  const [wbTemplate, setWbTemplate] = useState('');
+  const [wbTestPhone, setWbTestPhone] = useState('');
 
   const getApiUrl = () =>
     typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
@@ -122,9 +184,146 @@ export function HistoricalRescueView() {
     setEditPrices(mergedPrices);
   };
 
+  const fetchWinbackStatus = async (syncFields = true) => {
+    setLoadingWinback(true);
+    try {
+      const res = await fetch(`${getApiUrl()}/api/admin/winback/status`);
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || 'No se pudo cargar campaña');
+      setWinbackData(json);
+      if (syncFields && json.config) {
+        setWbInterval(json.config.interval_minutes);
+        setWbJitter(json.config.jitter_minutes);
+        setWbStartHour(json.config.window_start_hour);
+        setWbEndHour(json.config.window_end_hour);
+        setWbDailyCap(json.config.daily_cap);
+        setWbTemplate(json.config.message_template);
+      }
+    } catch (e: any) {
+      setFeedback({ type: 'err', text: e?.message || 'Error consultando campaña de reactivación' });
+    } finally {
+      setLoadingWinback(false);
+    }
+  };
+
   useEffect(() => {
     fetchBlocks(false);
+    fetchWinbackStatus(true);
   }, []);
+
+  useEffect(() => {
+    if (rescueSubTab !== 'winback') return;
+    const id = setInterval(() => {
+      fetchWinbackStatus(false);
+    }, 20000);
+    return () => clearInterval(id);
+  }, [rescueSubTab]);
+
+  const handlePopulateWinback = async () => {
+    setPopulatingWinback(true);
+    setFeedback(null);
+    try {
+      const res = await fetch(`${getApiUrl()}/api/admin/winback/populate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || 'Error poblando cola');
+      setFeedback({
+        type: 'ok',
+        text: `✅ Cola actualizada: ${json.newlyQueued} ex-clientes agregados (${json.activeExcluded} clientes activos excluidos, ${json.rescuedCustomers} nuevos en BD). Pendientes totales: ${json.totalPending}.`
+      });
+      await fetchWinbackStatus(false);
+    } catch (e: any) {
+      setFeedback({ type: 'err', text: e?.message || 'Error poblando cola de ex-clientes' });
+    } finally {
+      setPopulatingWinback(false);
+    }
+  };
+
+  const handleToggleWinback = async (nextActive: boolean) => {
+    setSavingWinback(true);
+    setFeedback(null);
+    try {
+      const res = await fetch(`${getApiUrl()}/api/admin/winback/config`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          is_active: nextActive,
+          interval_minutes: wbInterval,
+          jitter_minutes: wbJitter,
+          window_start_hour: wbStartHour,
+          window_end_hour: wbEndHour,
+          daily_cap: wbDailyCap,
+          message_template: wbTemplate
+        })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || 'Error actualizando campaña');
+      setWinbackData(json);
+      setFeedback({
+        type: 'ok',
+        text: nextActive
+          ? '▶️ Campaña de reactivación paulatina INICIADA. Se enviará 1 ex-cliente cada ~' + wbInterval + ' min en horario permitido.'
+          : '⏸️ Campaña de reactivación PAUSADA.'
+      });
+    } catch (e: any) {
+      setFeedback({ type: 'err', text: e?.message || 'Error cambiando estado de campaña' });
+    } finally {
+      setSavingWinback(false);
+    }
+  };
+
+  const handleSaveWinbackConfig = async () => {
+    setSavingWinback(true);
+    setFeedback(null);
+    try {
+      const res = await fetch(`${getApiUrl()}/api/admin/winback/config`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          interval_minutes: wbInterval,
+          jitter_minutes: wbJitter,
+          window_start_hour: wbStartHour,
+          window_end_hour: wbEndHour,
+          daily_cap: wbDailyCap,
+          message_template: wbTemplate
+        })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || 'Error guardando configuración');
+      setWinbackData(json);
+      setFeedback({ type: 'ok', text: '💾 Configuración de campaña paulatina guardada.' });
+    } catch (e: any) {
+      setFeedback({ type: 'err', text: e?.message || 'Error guardando configuración' });
+    } finally {
+      setSavingWinback(false);
+    }
+  };
+
+  const handleSendWinbackTest = async () => {
+    if (!wbTestPhone.trim()) {
+      setFeedback({ type: 'err', text: 'Ingresa un número de WhatsApp para enviar el mensaje de prueba.' });
+      return;
+    }
+    setTestingWinback(true);
+    setFeedback(null);
+    try {
+      const res = await fetch(`${getApiUrl()}/api/admin/winback/test`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: wbTestPhone.trim(), message_template: wbTemplate })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || 'No se pudo enviar la prueba');
+      setFeedback({ type: 'ok', text: `📩 Mensaje de prueba enviado a ${json.sentTo}.` });
+    } catch (e: any) {
+      setFeedback({ type: 'err', text: e?.message || 'Error enviando mensaje de prueba' });
+    } finally {
+      setTestingWinback(false);
+    }
+  };
 
   const filteredBlocks = useMemo(() => {
     return blocks.filter(b => {
@@ -278,7 +477,46 @@ export function HistoricalRescueView() {
         </div>
       )}
 
-      {/* KPIs */}
+      {/* Sub-tabs selector */}
+      <div className="flex flex-wrap items-center gap-2 border-b dark:border-gray-700 pb-3">
+        <button
+          type="button"
+          onClick={() => setRescueSubTab('blocks')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition-colors ${
+            rescueSubTab === 'blocks'
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+          }`}
+        >
+          <Archive className="w-3.5 h-3.5" />
+          Rescate Contable (45 Bloques)
+        </button>
+        <button
+          type="button"
+          onClick={() => { setRescueSubTab('winback'); fetchWinbackStatus(false); }}
+          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition-colors ${
+            rescueSubTab === 'winback'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+          }`}
+        >
+          <MessageSquare className="w-3.5 h-3.5" />
+          Reactivación Paulatina (WhatsApp)
+          {winbackData && (
+            <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${
+              winbackData.config.is_active
+                ? 'bg-white/20 text-white'
+                : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
+            }`}>
+              {winbackData.config.is_active ? 'ACTIVA' : `${winbackData.counts.pending} pend.`}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {rescueSubTab === 'blocks' && (
+        <>
+          {/* KPIs */}
       {summary && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl border dark:border-gray-700">
@@ -564,6 +802,303 @@ export function HistoricalRescueView() {
           )}
         </div>
       </div>
+        </>
+      )}
+
+      {rescueSubTab === 'winback' && (
+        <div className="space-y-6">
+          {/* Control Banner */}
+          <div className="bg-white dark:bg-gray-800 rounded-2xl border dark:border-gray-700 p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2.5">
+                <span className={`px-2.5 py-1 rounded-full text-[11px] font-black uppercase ${
+                  winbackData?.config.is_active
+                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                    : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                }`}>
+                  {winbackData?.config.is_active ? '● Campaña Activa' : '⏸ Pausada'}
+                </span>
+                <span className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                  <ShieldCheck className="w-3.5 h-3.5 text-indigo-500" />
+                  Modo anti-ban: 1 ex-cliente cada ~{wbInterval}±{wbJitter} min ({wbStartHour}:00–{wbEndHour}:00 Bogotá)
+                </span>
+              </div>
+              <div className="text-xs text-gray-500 dark:text-gray-400 flex flex-wrap gap-4 pt-1">
+                <span>
+                  Próximo envío:{' '}
+                  <strong className="dark:text-gray-200">
+                    {winbackData?.config.is_active && winbackData?.config.next_run_at
+                      ? new Date(winbackData.config.next_run_at).toLocaleString('es-CO')
+                      : 'En pausa'}
+                  </strong>
+                </span>
+                {winbackData?.config.last_sent_at && (
+                  <span>
+                    Último enviado:{' '}
+                    <strong className="dark:text-gray-200">
+                      {new Date(winbackData.config.last_sent_at).toLocaleString('es-CO')}
+                    </strong>
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={populatingWinback}
+                onClick={handlePopulateWinback}
+                className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Users className="w-4 h-4" />
+                {populatingWinback ? 'Analizando ex-clientes...' : 'Cargar / Actualizar Cola de Ex-Clientes'}
+              </button>
+              <button
+                type="button"
+                disabled={savingWinback}
+                onClick={() => handleToggleWinback(!(winbackData?.config.is_active))}
+                className={`px-4 py-2 rounded-xl text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                  winbackData?.config.is_active
+                    ? 'bg-amber-600 hover:bg-amber-500'
+                    : 'bg-emerald-600 hover:bg-emerald-500'
+                }`}
+              >
+                {winbackData?.config.is_active ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                {winbackData?.config.is_active ? 'Pausar Campaña' : 'Iniciar Campaña'}
+              </button>
+              <button
+                type="button"
+                disabled={loadingWinback}
+                onClick={() => fetchWinbackStatus(false)}
+                className="px-3 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-xs font-bold dark:text-gray-200 flex items-center gap-1 cursor-pointer"
+              >
+                <RefreshCcw className={`w-3.5 h-3.5 ${loadingWinback ? 'animate-spin' : ''}`} />
+                Actualizar
+              </button>
+            </div>
+          </div>
+
+          {/* KPIs */}
+          {winbackData && (
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+              <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl border dark:border-gray-700">
+                <span className="text-[11px] font-bold uppercase text-gray-400">Pendientes en Cola</span>
+                <div className="text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1">{winbackData.counts.pending}</div>
+                <div className="text-xs text-gray-500 mt-0.5">Ex-clientes por contactar</div>
+              </div>
+              <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl border border-emerald-300 dark:border-emerald-800/60">
+                <span className="text-[11px] font-bold uppercase text-emerald-600 dark:text-emerald-400">Enviados</span>
+                <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">{winbackData.counts.sent}</div>
+                <div className="text-xs text-gray-500 mt-0.5">Mensajes entregados</div>
+              </div>
+              <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl border dark:border-gray-700">
+                <span className="text-[11px] font-bold uppercase text-gray-400">Hoy / Tope Diario</span>
+                <div className="text-2xl font-black dark:text-white mt-1">
+                  {winbackData.sentToday} / {winbackData.config.daily_cap}
+                </div>
+                <div className="text-xs text-gray-500 mt-0.5">Tasa ~{winbackData.effectiveDailyRate}/día</div>
+              </div>
+              <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl border dark:border-gray-700">
+                <span className="text-[11px] font-bold uppercase text-gray-400">Omitidos Autom.</span>
+                <div className="text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">
+                  {winbackData.counts.skipped_active + winbackData.counts.skipped_invalid_wa}
+                </div>
+                <div className="text-xs text-gray-500 mt-0.5">
+                  {winbackData.counts.skipped_active} activos · {winbackData.counts.skipped_invalid_wa} sin WA
+                </div>
+              </div>
+              <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl border dark:border-gray-700">
+                <span className="text-[11px] font-bold uppercase text-gray-400">Duración Estimada</span>
+                <div className="text-2xl font-black dark:text-white mt-1 flex items-center gap-1.5">
+                  <Clock className="w-5 h-5 text-indigo-500" />
+                  {winbackData.estimatedDaysRemaining} d
+                </div>
+                <div className="text-xs text-gray-500 mt-0.5">Al ritmo configurado</div>
+              </div>
+            </div>
+          )}
+
+          {/* Settings + Test */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-7 bg-white dark:bg-gray-800 rounded-2xl border dark:border-gray-700 p-5 space-y-4">
+              <h4 className="text-sm font-bold dark:text-white flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-emerald-500" />
+                Plantilla y Ritmo Anti-Ban
+              </h4>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-gray-400 mb-1">Cada (min)</label>
+                  <input
+                    type="number"
+                    min={5}
+                    max={180}
+                    value={wbInterval}
+                    onChange={e => setWbInterval(Number(e.target.value))}
+                    className="w-full px-2.5 py-1.5 rounded-lg border dark:border-gray-600 dark:bg-gray-900 dark:text-white text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-gray-400 mb-1">Jitter (±min)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={15}
+                    value={wbJitter}
+                    onChange={e => setWbJitter(Number(e.target.value))}
+                    className="w-full px-2.5 py-1.5 rounded-lg border dark:border-gray-600 dark:bg-gray-900 dark:text-white text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-gray-400 mb-1">Inicio (h)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={23}
+                    value={wbStartHour}
+                    onChange={e => setWbStartHour(Number(e.target.value))}
+                    className="w-full px-2.5 py-1.5 rounded-lg border dark:border-gray-600 dark:bg-gray-900 dark:text-white text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-gray-400 mb-1">Fin (h)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={24}
+                    value={wbEndHour}
+                    onChange={e => setWbEndHour(Number(e.target.value))}
+                    className="w-full px-2.5 py-1.5 rounded-lg border dark:border-gray-600 dark:bg-gray-900 dark:text-white text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-gray-400 mb-1">Tope Diario</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={150}
+                    value={wbDailyCap}
+                    onChange={e => setWbDailyCap(Number(e.target.value))}
+                    className="w-full px-2.5 py-1.5 rounded-lg border dark:border-gray-600 dark:bg-gray-900 dark:text-white text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-gray-400 mb-1">
+                  Mensaje personalizado (variables: <code className="text-indigo-500">{'{nombre}'}</code> y <code className="text-indigo-500">{'{plataforma}'}</code>)
+                </label>
+                <textarea
+                  rows={6}
+                  value={wbTemplate}
+                  onChange={e => setWbTemplate(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border dark:border-gray-600 dark:bg-gray-900 dark:text-white text-xs leading-relaxed"
+                />
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={savingWinback}
+                  onClick={handleSaveWinbackConfig}
+                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  Guardar Configuración
+                </button>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 bg-white dark:bg-gray-800 rounded-2xl border dark:border-gray-700 p-5 space-y-4">
+              <h4 className="text-sm font-bold dark:text-white flex items-center gap-2">
+                <Send className="w-4 h-4 text-indigo-500" />
+                Probar Mensaje Antes de Iniciar
+              </h4>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                Envía un mensaje de prueba a tu propio WhatsApp con datos simulados (<code className="text-indigo-500">Cliente Prueba / Netflix</code>) para revisar cómo llega el texto.
+              </p>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Ej. 3001234567"
+                  value={wbTestPhone}
+                  onChange={e => setWbTestPhone(e.target.value)}
+                  className="flex-1 px-3 py-2 rounded-xl border dark:border-gray-600 dark:bg-gray-900 dark:text-white text-xs font-mono"
+                />
+                <button
+                  type="button"
+                  disabled={testingWinback}
+                  onClick={handleSendWinbackTest}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  {testingWinback ? 'Enviando...' : 'Enviar Prueba'}
+                </button>
+              </div>
+              <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-900/60 border dark:border-gray-700 text-[11px] whitespace-pre-wrap dark:text-gray-300">
+                {(wbTemplate || '')
+                  .replace(/\{nombre\}/gi, 'Carlos')
+                  .replace(/\{plataforma\}/gi, 'Netflix')}
+              </div>
+            </div>
+          </div>
+
+          {/* Queue & History Table */}
+          <div className="bg-white dark:bg-gray-800 rounded-2xl border dark:border-gray-700 p-5 space-y-3">
+            <h4 className="text-sm font-bold dark:text-white">
+              Actividad Reciente y Próximos en Cola (últimos 30)
+            </h4>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b dark:border-gray-700 text-[10px] uppercase text-gray-400">
+                    <th className="py-2 pr-3">Teléfono</th>
+                    <th className="py-2 pr-3">Nombre</th>
+                    <th className="py-2 pr-3">Última Plataforma</th>
+                    <th className="py-2 pr-3">Último Mes</th>
+                    <th className="py-2 pr-3">Estado</th>
+                    <th className="py-2 pr-3">Procesado</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y dark:divide-gray-700">
+                  {(!winbackData || winbackData.recent.length === 0) ? (
+                    <tr>
+                      <td colSpan={6} className="py-6 text-center text-gray-400">
+                        Cola vacía. Haz clic en <strong>Cargar / Actualizar Cola de Ex-Clientes</strong> para detectar los clientes inactivos.
+                      </td>
+                    </tr>
+                  ) : (
+                    winbackData.recent.map(item => (
+                      <tr key={item.id} className="text-[11px]">
+                        <td className="py-2 pr-3 font-mono dark:text-gray-200">{item.phone}</td>
+                        <td className="py-2 pr-3 dark:text-gray-300">{item.fullname || '-'}</td>
+                        <td className="py-2 pr-3 font-bold text-indigo-600 dark:text-indigo-400">{item.last_platform || '-'}</td>
+                        <td className="py-2 pr-3 font-mono text-gray-500">{item.last_seen_month || '-'}</td>
+                        <td className="py-2 pr-3">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            item.status === 'sent' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' :
+                            item.status === 'pending' ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400' :
+                            item.status === 'skipped_active' ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400' :
+                            item.status === 'skipped_invalid_wa' ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' :
+                            'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                          }`}>
+                            {item.status}
+                          </span>
+                          {item.error_message && (
+                            <span className="block text-[10px] text-gray-400 truncate max-w-[180px]">{item.error_message}</span>
+                          )}
+                        </td>
+                        <td className="py-2 pr-3 text-gray-500">
+                          {item.processed_at ? new Date(item.processed_at).toLocaleString('es-CO') : 'En cola'}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
