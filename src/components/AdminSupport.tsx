@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { Save, Plus, Trash2, LogOut, Database, Tv, LifeBuoy, TrendingUp, Calculator, MessageSquare, Key, Mail, Shield, AlertCircle, Clock, Send, CreditCard, Radio, FileText, Smartphone, Settings, Cpu, ShoppingBag, Globe, Bot, Moon, Sun, Power, Layers, Bell, Award, UserCheck, ShieldAlert, CheckCircle2, XCircle, Brain, Eye, Activity, Sparkles, Search, Command, X, ExternalLink } from 'lucide-react';
+import { Save, Plus, Trash2, LogOut, Database, Tv, LifeBuoy, TrendingUp, Calculator, MessageSquare, Key, Mail, Shield, AlertCircle, Clock, Send, CreditCard, Radio, FileText, Smartphone, Settings, Cpu, ShoppingBag, Globe, Bot, Moon, Sun, Power, Layers, Bell, Award, UserCheck, ShieldAlert, CheckCircle2, XCircle, Brain, Eye, Activity, Sparkles, Search, Command, X, ExternalLink, Archive } from 'lucide-react';
 import { ClientsView } from './ClientsView';
 import { DataStudioView } from './DataStudioView';
+import { HistoricalRescueView } from './HistoricalRescueView';
 import { NetflixMatchView } from './NetflixMatchView';
 import { AnalyticsDashboard } from './AnalyticsDashboard';
 import { AddSaleForm } from './AddSaleForm';
@@ -80,7 +81,7 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
       console.error("Failed to write frontend audit log:", e);
     }
   };
-  type AdminTabId = 'support' | 'db' | 'studio' | 'netflix' | 'stats' | 'sales' | 'tickets' | 'gpt' | 'emails' | 'inventory' | 'availability' | 'alerts' | 'schedule' | 'payments' | 'streaming' | 'policies' | 'whatsapp' | 'prompts' | 'rpa' | 'web_sales' | 'accounting' | 'reminders' | 'saas_bots';
+  type AdminTabId = 'support' | 'db' | 'studio' | 'historical_rescue' | 'netflix' | 'stats' | 'sales' | 'tickets' | 'gpt' | 'emails' | 'inventory' | 'availability' | 'alerts' | 'schedule' | 'payments' | 'streaming' | 'policies' | 'whatsapp' | 'prompts' | 'rpa' | 'web_sales' | 'accounting' | 'reminders' | 'saas_bots';
   type AccountingSubView = 'excel' | 'projections' | 'real' | 'payments' | 'refunds' | 'saas';
   type NavGroupId = 'operacion' | 'stock' | 'finanzas' | 'bots' | 'equipo' | 'datos';
 
@@ -440,6 +441,7 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
       icon: Layers,
       items: [
         { id: 'studio', label: 'Data Studio (ER & SQL)', groupId: 'datos', kind: 'tab', tabId: 'studio', icon: Layers, accentClass: 'text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/30', keywords: ['sql', 'tablas', 'mariadb', 'base de datos', 'diagrama'] },
+        { id: 'historical_rescue', label: 'Rescate Histórico (2022–2026)', groupId: 'datos', kind: 'tab', tabId: 'historical_rescue', icon: Archive, adminOnly: true, accentClass: 'text-amber-600 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/30', keywords: ['historico', 'rescate', 'excel', '2023', 'clientes antiguos', 'precios'] },
         { id: 'streaming', label: 'Transmisión TV', groupId: 'datos', kind: 'tab', tabId: 'streaming', icon: Radio, keywords: ['tv', 'en vivo', 'mediamtx', 'canales'] }
       ]
     }
@@ -752,6 +754,14 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
         <div className={activeTab === 'studio' ? '' : 'hidden'}>
           <ErrorBoundary fallbackTitle="Data Studio (ER & SQL)">
             <DataStudioView />
+          </ErrorBoundary>
+        </div>
+      )}
+
+      {visitedTabs.has('historical_rescue') && (
+        <div className={activeTab === 'historical_rescue' ? '' : 'hidden'}>
+          <ErrorBoundary fallbackTitle="Rescate Histórico (2022–2026)">
+            <HistoricalRescueView />
           </ErrorBoundary>
         </div>
       )}
