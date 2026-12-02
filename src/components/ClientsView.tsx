@@ -2628,23 +2628,65 @@ export const ClientsView: React.FC = () => {
                                                                         {!clientHistory.excelHistory || clientHistory.excelHistory.length === 0 ? (
                                                                             <span className="text-xxs text-gray-400 italic font-light">No tiene registros históricos en el Excel.</span>
                                                                         ) : (
-                                                                            <div className="max-h-[180px] overflow-y-auto space-y-2.5 pr-1 font-mono text-xxs">
-                                                                                {clientHistory.excelHistory.map((hist: any, hIdx: number) => (
-                                                                                    <div key={hIdx} className="flex flex-col p-2.5 bg-gray-50 dark:bg-gray-850 rounded-xl border dark:border-gray-750 gap-1">
-                                                                                        <div className="flex justify-between items-center font-bold">
-                                                                                            <span className="text-brand-primary uppercase">{hist.streaming}</span>
-                                                                                            <span className="text-gray-700 dark:text-gray-300">Corte: {hist.fecha_corte || 'N/A'}</span>
+                                                                            <div className="max-h-[300px] overflow-y-auto space-y-2.5 pr-1 font-mono text-xxs">
+                                                                                {clientHistory.excelHistory.map((hist: any, hIdx: number) => {
+                                                                                    const rowDetails = hist.rowDetails && typeof hist.rowDetails === 'object' ? hist.rowDetails : null;
+                                                                                    const detailEntries = rowDetails
+                                                                                        ? Object.entries(rowDetails).filter(([, val]) => val !== null && val !== undefined && String(val).trim() !== '')
+                                                                                        : ([
+                                                                                            ['ID Registro', hist.id],
+                                                                                            ['Plataforma', hist.streaming],
+                                                                                            ['Correo', hist.correo],
+                                                                                            ['Perfil / Nombre', hist.profile_name],
+                                                                                            ['PIN Perfil', hist.profile_pin],
+                                                                                            ['Método Pago', hist.metodo_pago || hist.payment_method],
+                                                                                            ['Fecha Corte', hist.fecha_corte],
+                                                                                            ['Vencimiento', hist.vencimiento ? String(hist.vencimiento).slice(0, 10) : null],
+                                                                                            ['Valor', hist.deben ? `$${Number(hist.deben).toLocaleString('es-CO')}` : null]
+                                                                                        ] as [string, any][]).filter(([, val]) => val !== null && val !== undefined && String(val).trim() !== '');
+                                                                                    const custMail = rowDetails?.customer_mail ? String(rowDetails.customer_mail).trim() : '';
+                                                                                    const matrizMail = rowDetails?.correo_matriz ? String(rowDetails.correo_matriz).trim() : '';
+                                                                                    const showBothEmails = Boolean(custMail && matrizMail && custMail.toLowerCase() !== matrizMail.toLowerCase());
+                                                                                    const vencLabel = hist.vencimiento ? String(hist.vencimiento).slice(0, 10) : 'N/A';
+                                                                                    return (
+                                                                                        <div key={hIdx} className="flex flex-col p-2.5 bg-gray-50 dark:bg-gray-850 rounded-xl border dark:border-gray-750 gap-1">
+                                                                                            <div className="flex justify-between items-center font-bold">
+                                                                                                <span className="text-brand-primary uppercase">{hist.streaming}</span>
+                                                                                                <span className="text-gray-700 dark:text-gray-300">Corte: {hist.fecha_corte || 'N/A'}</span>
+                                                                                            </div>
+                                                                                            <div className="text-[10px] text-gray-550 dark:text-gray-400 font-sans flex flex-col gap-0.5 mt-0.5">
+                                                                                                {showBothEmails ? (
+                                                                                                    <>
+                                                                                                        <span>📧 Correo cliente: {custMail}</span>
+                                                                                                        <span>🔑 Matriz: {matrizMail}</span>
+                                                                                                    </>
+                                                                                                ) : (
+                                                                                                    <span>📧 Correo: {hist.correo || 'N/A'}</span>
+                                                                                                )}
+                                                                                                <span>💳 Pago: {hist.metodo_pago || hist.payment_method || 'N/A'}</span>
+                                                                                            </div>
+                                                                                            <div className="flex justify-between items-center text-[10px] font-sans mt-1 pt-1 border-t border-gray-100 dark:border-gray-800">
+                                                                                                <span className="text-gray-450 dark:text-gray-500">Vence: {vencLabel}</span>
+                                                                                                <span className="font-bold text-emerald-600 dark:text-emerald-450">${Number(hist.deben || 0).toLocaleString('es-CO')}</span>
+                                                                                            </div>
+                                                                                            {detailEntries.length > 0 && (
+                                                                                                <details className="mt-1 pt-1 border-t border-dashed border-gray-200 dark:border-gray-750 font-sans">
+                                                                                                    <summary className="cursor-pointer text-[10px] font-semibold text-brand-primary hover:underline select-none">
+                                                                                                        Ver fila completa ({detailEntries.length} campos)
+                                                                                                    </summary>
+                                                                                                    <div className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-1.5 bg-white dark:bg-gray-900/60 p-2 rounded-lg border border-gray-100 dark:border-gray-800 text-[10px]">
+                                                                                                        {detailEntries.map(([k, v], eIdx) => (
+                                                                                                            <div key={eIdx} className="flex flex-col min-w-0">
+                                                                                                                <span className="text-[9px] uppercase tracking-wide text-gray-400 font-semibold truncate">{k}</span>
+                                                                                                                <span className="font-mono text-gray-700 dark:text-gray-200 break-all">{String(v)}</span>
+                                                                                                            </div>
+                                                                                                        ))}
+                                                                                                    </div>
+                                                                                                </details>
+                                                                                            )}
                                                                                         </div>
-                                                                                        <div className="text-[10px] text-gray-550 dark:text-gray-400 font-sans flex flex-col gap-0.5 mt-0.5">
-                                                                                            <span>📧 Correo: {hist.correo || 'N/A'}</span>
-                                                                                            <span>💳 Pago: {hist.metodo_pago || 'N/A'}</span>
-                                                                                        </div>
-                                                                                        <div className="flex justify-between items-center text-[10px] font-sans mt-1 pt-1 border-t border-gray-100 dark:border-gray-800">
-                                                                                            <span className="text-gray-450 dark:text-gray-500">Vence: {hist.vencimiento || 'N/A'}</span>
-                                                                                            <span className="font-bold text-emerald-600 dark:text-emerald-450">${Number(hist.deben || 0).toLocaleString('es-CO')}</span>
-                                                                                        </div>
-                                                                                    </div>
-                                                                                ))}
+                                                                                    );
+                                                                                })}
                                                                             </div>
                                                                         )}
                                                                     </div>

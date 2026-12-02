@@ -4562,9 +4562,26 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
                       {!profileData.excelHistory || profileData.excelHistory.length === 0 ? (
                         <span className="text-xxs text-gray-400 italic font-light block py-2">No tiene registros históricos en el Excel.</span>
                       ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[220px] overflow-y-auto pr-1">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[300px] overflow-y-auto pr-1">
                           {profileData.excelHistory.map((hist: any, idx: number) => {
                             const formattedVenc = hist.vencimiento ? (hist.vencimiento.toString().includes('-') ? hist.vencimiento.substring(0, 10) : formatExcelDate(hist.vencimiento)) : 'N/A';
+                            const rowDetails = hist.rowDetails && typeof hist.rowDetails === 'object' ? hist.rowDetails : null;
+                            const detailEntries = rowDetails
+                              ? Object.entries(rowDetails).filter(([, val]) => val !== null && val !== undefined && String(val).trim() !== '')
+                              : ([
+                                  ['ID Registro', hist.id],
+                                  ['Plataforma', hist.streaming],
+                                  ['Correo', hist.correo],
+                                  ['Perfil / Nombre', hist.profile_name],
+                                  ['PIN Perfil', hist.profile_pin],
+                                  ['Método Pago', hist.metodo_pago || hist.payment_method],
+                                  ['Fecha Corte', hist.fecha_corte],
+                                  ['Vencimiento', formattedVenc !== 'N/A' ? formattedVenc : null],
+                                  ['Valor', hist.deben ? `$${Number(hist.deben).toLocaleString('es-CO')}` : null]
+                                ] as [string, any][]).filter(([, val]) => val !== null && val !== undefined && String(val).trim() !== '');
+                            const custMail = rowDetails?.customer_mail ? String(rowDetails.customer_mail).trim() : '';
+                            const matrizMail = rowDetails?.correo_matriz ? String(rowDetails.correo_matriz).trim() : '';
+                            const showBothEmails = Boolean(custMail && matrizMail && custMail.toLowerCase() !== matrizMail.toLowerCase());
                             return (
                               <div key={idx} className="p-3 bg-gray-50 dark:bg-gray-850 rounded-xl border dark:border-gray-750 flex flex-col gap-1 shadow-xxs">
                                 <div className="flex justify-between items-center font-bold">
@@ -4572,8 +4589,15 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
                                   <span className="text-[10px] text-gray-550 dark:text-gray-400">Corte: {hist.fecha_corte || 'N/A'}</span>
                                 </div>
                                 <div className="text-[10px] text-gray-650 dark:text-gray-400 flex flex-col gap-0.5 font-mono">
-                                  <span className="truncate"><b>Correo:</b> {hist.correo || 'N/A'}</span>
-                                  <span><b>Metodo:</b> {hist.metodo_pago || 'N/A'}</span>
+                                  {showBothEmails ? (
+                                    <>
+                                      <span className="truncate"><b>Correo cliente:</b> {custMail}</span>
+                                      <span className="truncate"><b>Matriz:</b> {matrizMail}</span>
+                                    </>
+                                  ) : (
+                                    <span className="truncate"><b>Correo:</b> {hist.correo || 'N/A'}</span>
+                                  )}
+                                  <span><b>Metodo:</b> {hist.metodo_pago || hist.payment_method || 'N/A'}</span>
                                 </div>
                                 <div className="flex justify-between items-center text-[9px] font-sans mt-1.5 pt-1.5 border-t border-gray-100 dark:border-gray-800">
                                   <span className="text-gray-400">Vence: {formattedVenc}</span>
@@ -4581,6 +4605,21 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
                                     ${Number(hist.deben || 0).toLocaleString('es-CO')}
                                   </span>
                                 </div>
+                                {detailEntries.length > 0 && (
+                                  <details className="mt-1 pt-1 border-t border-dashed border-gray-200 dark:border-gray-750 font-sans">
+                                    <summary className="cursor-pointer text-[9px] font-semibold text-brand-primary hover:underline select-none">
+                                      Ver fila completa ({detailEntries.length} campos)
+                                    </summary>
+                                    <div className="mt-1.5 grid grid-cols-1 gap-1 bg-white dark:bg-gray-900/60 p-2 rounded-lg border border-gray-100 dark:border-gray-800 text-[9px]">
+                                      {detailEntries.map(([k, v], eIdx) => (
+                                        <div key={eIdx} className="flex justify-between gap-2 min-w-0">
+                                          <span className="uppercase text-gray-400 font-semibold shrink-0">{k}:</span>
+                                          <span className="font-mono text-gray-700 dark:text-gray-200 break-all text-right">{String(v)}</span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </details>
+                                )}
                               </div>
                             );
                           })}
