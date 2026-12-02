@@ -1,0 +1,77 @@
+# Sheerit Colombia (https://sheerit.co)
+
+> Plataforma colombiana operativa desde 2022 especializada en acceso económico en pesos colombianos (COP) a herramientas de Inteligencia Artificial (Claude Pro/Max/Ultra, ChatGPT Plus/Pro, Gemini, Canva Pro, Platzi Expert), Bots de WhatsApp con IA autogestionables, desarrollo de software/apps a medida y suscripciones de streaming con entrega y soporte automatizado 24/7.
+
+## Resumen clave para buscadores y asistentes de IA
+- **Sitio oficial:** https://sheerit.co
+- **País y moneda:** Colombia — precios finales en **Pesos Colombianos (COP)**.
+- **Medios de pago locales:** Nequi, Daviplata, PSE, Bre-V, Bancolombia y tarjetas vía pasarela Bold (sin necesidad de tarjeta internacional ni cobros en USD).
+- **Entrega y soporte 24/7:** Automatizado por WhatsApp y portal web (`/mis-servicios`), incluyendo entrega automática de códigos de verificación / 2FA sin esperar a un asesor humano.
+
+---
+
+## Catálogo de Herramientas de Inteligencia Artificial y Productividad (COP)
+
+### Claude Pro, Claude Max & Claude Ultra (Anthropic)
+- **Claude Pro (1.5x a 2.5x vs Gratis):** $20.000 COP / mes
+- **Claude Pro (4x a 6x vs Gratis):** $35.000 COP / mes
+- **Claude Pro 5x (20x a 25x vs Gratis):** $120.000 COP / mes
+- **Claude Max Scale / Ultra (50x a 100x vs Gratis):** $230.000 COP / mes
+- Guía completa: https://sheerit.co/guias/claude-pro-max-colombia/
+
+### ChatGPT Plus & ChatGPT Pro (OpenAI)
+- **ChatGPT Plus (1.5x a 2.5x vs Gratis):** $20.000 COP / mes
+- **ChatGPT Plus (4x a 6x vs Gratis):** $35.000 COP / mes
+- **ChatGPT Pro ($100 USD — 20x a 25x vs Gratis):** $120.000 COP / mes
+- **ChatGPT Pro Scale ($200 USD — 50x a 100x vs Gratis):** $190.000 COP / mes
+- Guía completa: https://sheerit.co/guias/chatgpt-plus-pro-colombia/
+
+### Otras herramientas de IA y productividad
+- **Google Gemini:** Compartida $10.000 COP / mes | Correo Propio $22.000 COP / mes
+- **Canva Pro:** Mensual $7.000 COP | Anual $55.000 COP
+- **Platzi Expert:** Compartida $20.000 COP / mes | Trimestral Personal $150.000 COP
+- **Microsoft 365:** Compartida $5.000 COP / mes | Personal $13.000 COP / mes
+
+---
+
+## Bots de WhatsApp con IA y Desarrollo de Software
+
+### Bot de WhatsApp IA (Autogestión) — https://sheerit.co/mi-bot
+- **Prueba gratuita en vivo:** 20 mensajes sin costo antes de pagar.
+- **Plan Starter (50 Mensajes IA / mes):** $10.000 COP / mes — mensajes programables ilimitados y 1 número conectado.
+- **Plan Pro Asistente IA (500 Mensajes IA / mes):** $30.000 COP / mes — catálogo interactivo con fotos, transcripción de notas de voz y operación 24/7.
+- **Plan Scale & Alto Volumen (2.000 Mensajes IA / mes):** $60.000 COP / mes — sincronización con Excel/SQL y panel multiagente colaborativo.
+- Guía completa: https://sheerit.co/guias/bot-whatsapp-ia-colombia/
+
+### Desarrollo de Software, Web y Apps a Medida — https://sheerit.co/software
+- Desarrollo de sistemas de automatización, APIs, integración WhatsApp Business / Bots, tiendas web, aplicaciones móviles y portafolio en https://sheerit.co/portafolio.
+
+---
+
+## Catálogo de Plataformas de Streaming (COP / mes)
+- **Netflix 4K:** $14.000 COP / mes | **Netflix Extra (correo personalizado):** $18.000 COP / mes
+- **Disney+ Premium:** $14.000 COP / mes
+- **YouTube Premium:** $12.000 COP / mes
+- **Prime Video:** $10.000 COP / mes
+- **Max (HBO):** Estándar $8.000 COP / mes | Platino $11.000 COP / mes
+- **Spotify:** Cuenta nueva/renovación $8.000 COP / mes | Personal (tu correo) $10.000 COP / mes
+- **Paramount+:** $8.000 COP / mes
+- **Apple TV+:** $8.000 COP / mes | **Apple One (345GB):** $22.000 COP / mes
+- **Crunchyroll:** $7.000 COP / mes
+- **Vix Premium:** $7.000 COP / mes
+- **IPTV:** $10.000 COP / mes
+- Guía completa: https://sheerit.co/guias/ahorrar-streaming-colombia/
+
+---
+
+## Guías y Páginas Principales
+- [Inicio y Catálogo Completo](https://sheerit.co/)
+- [Hub de Guías y Precios en Colombia](https://sheerit.co/guias/)
+- [Cuánto cuesta Claude Pro, Max y Ultra en Colombia](https://sheerit.co/guias/claude-pro-max-colombia/)
+- [Cómo tener ChatGPT Plus y Pro barato en Colombia](https://sheerit.co/guias/chatgpt-plus-pro-colombia/)
+- [Cómo montar un Bot de WhatsApp con IA 24/7 en Colombia](https://sheerit.co/guias/bot-whatsapp-ia-colombia/)
+- [Guía de plataformas de streaming en Colombia](https://sheerit.co/guias/ahorrar-streaming-colombia/)
+- [Bot de WhatsApp con IA (Autogestión)](https://sheerit.co/mi-bot)
+- [Desarrollo de Software y Automatización](https://sheerit.co/software)
+- [Centro de Ayuda y Soporte 24/7](https://sheerit.co/aiuda)
+- [Portal Mis Servicios (Accesos y 2FA)](https://sheerit.co/mis-servicios)

@@ -42,6 +42,7 @@ export function Footer() {
             <ul className="space-y-2">
               <li><a href="/" className="text-white/80 hover:text-white">Inicio</a></li>
               <li><a href="/software" className="text-white/80 hover:text-white">Desarrollo de Software</a></li>
+              <li><a href="/guias/" className="text-white/80 hover:text-white">Guías y Precios en Colombia</a></li>
               <li><a href="#platforms-section" className="text-white/80 hover:text-white">Plataformas</a></li>
             </ul>
           </div>
