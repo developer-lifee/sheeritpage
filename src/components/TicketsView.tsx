@@ -162,6 +162,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
   const [newHeavyAgent, setNewHeavyAgent] = useState(agentName || '');
   const [newHeavyInitialComment, setNewHeavyInitialComment] = useState('');
   const [creatingHeavyTicket, setCreatingHeavyTicket] = useState(false);
+  const [activeAgents, setActiveAgents] = useState<string[]>([]);
   
   // Metrics state
   const [showMetricsModal, setShowMetricsModal] = useState(false);
@@ -510,10 +511,29 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
     setChatMessages([]); // Limpiar mensajes del chat anterior de inmediato sin afectar la renderizacion
   }, [activeChatTicket?.userId, activeChatTicket?.phone]);
 
+  const fetchActiveAgents = async () => {
+    try {
+      const res = await fetch(`${getApiUrl()}/api/admin/agents`);
+      if (res.ok) {
+        const data = await res.json();
+        const names: string[] = Array.isArray(data?.agents)
+          ? data.agents
+              .filter((a: any) => String(a.status || '').toLowerCase() === 'active')
+              .map((a: any) => String(a.fullname || a.username || '').trim())
+              .filter(Boolean)
+          : [];
+        setActiveAgents(names);
+      }
+    } catch (e) {
+      console.error('[Agents] Error cargando asesores activos:', e);
+    }
+  };
+
   // Poll for tickets and load overrides
   useEffect(() => {
     if (agentEmail) {
       fetchAvailabilityOverrides();
+      fetchActiveAgents();
     }
   }, [agentEmail, activeChatTicket?.phone]);
 
@@ -3208,14 +3228,11 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
                         className="text-xs font-semibold rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-1.5 focus:outline-none focus:ring-1 focus:ring-brand-primary text-gray-800 dark:text-white cursor-pointer"
                       >
                         <option value="">👤 Sin asignar (Equipo)</option>
-                        <option value="Esteban">👤 Esteban</option>
-                        <option value="Esclepiades">👤 Esclepiades</option>
-                        <option value="Camilo">👤 Camilo</option>
-                        <option value="Carol">👤 Carol</option>
-                        <option value="Juliana">👤 Juliana</option>
-                        <option value="Katherine">👤 Katherine</option>
-                        {activeHeavyTicket.assigned_agent && !['Esteban', 'Esclepiades', 'Camilo', 'Carol', 'Juliana', 'Katherine'].includes(activeHeavyTicket.assigned_agent) && (
-                          <option value={activeHeavyTicket.assigned_agent}>👤 {activeHeavyTicket.assigned_agent}</option>
+                        {activeAgents.map(name => (
+                          <option key={name} value={name}>👤 {name}</option>
+                        ))}
+                        {activeHeavyTicket.assigned_agent && !activeAgents.includes(activeHeavyTicket.assigned_agent) && (
+                          <option value={activeHeavyTicket.assigned_agent}>👤 {activeHeavyTicket.assigned_agent} (Inactivo)</option>
                         )}
                       </select>
                     </div>
@@ -4283,12 +4300,9 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
                     className="w-full p-2.5 text-xs rounded-xl bg-gray-50 dark:bg-gray-800 border dark:border-gray-750 text-gray-950 dark:text-white outline-none focus:ring-1 focus:ring-brand-primary font-semibold cursor-pointer"
                   >
                     <option value="">👤 Sin asignar (General del Equipo)</option>
-                    <option value="Esteban">👤 Esteban</option>
-                    <option value="Esclepiades">👤 Esclepiades</option>
-                    <option value="Camilo">👤 Camilo</option>
-                    <option value="Carol">👤 Carol</option>
-                    <option value="Juliana">👤 Juliana</option>
-                    <option value="Katherine">👤 Katherine</option>
+                    {activeAgents.map(name => (
+                      <option key={name} value={name}>👤 {name}</option>
+                    ))}
                   </select>
                 </div>
               </div>
