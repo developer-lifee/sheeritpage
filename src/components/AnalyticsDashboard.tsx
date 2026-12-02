@@ -102,6 +102,87 @@ interface ClickPoint {
   screen_height?: number;
 }
 
+interface ExecutiveAnalyticsData {
+  generatedAt: string;
+  queryMs: number;
+  summary: {
+    mrrProjected: number;
+    monthlyCost: number;
+    projectedNet: number;
+    projectedNetMargin: number;
+    totalSlots: number;
+    occupiedSlots: number;
+    freeSlots: number;
+    occupancyRate: number;
+    uniqueActiveCustomers: number;
+    overdueCount: number;
+    overdueAmount: number;
+    next7Count: number;
+    next7Amount: number;
+    next15Count: number;
+    next15Amount: number;
+    next30Count: number;
+    next30Amount: number;
+  };
+  monthlyPnL: Array<{
+    month: string;
+    ingresos: number;
+    egresos: number;
+    nomina: number;
+    utilidadNeta: number;
+    margenPct: number;
+  }>;
+  platformProfitability: Array<{
+    platform: string;
+    totalCupos: number;
+    ocupados: number;
+    libres: number;
+    ocupacionPct: number;
+    ingresoMensual: number;
+    egresoMensual: number;
+    gananciaMensual: number;
+    margenPct: number;
+    stockAlert: 'agotada' | 'critica' | 'ok';
+  }>;
+  overdueClients: Array<{
+    rowNumber: number;
+    nombre: string;
+    phone: string;
+    platform: string;
+    dueDate: string;
+    daysOverdue: number;
+    monthlyValue: number;
+  }>;
+  upcomingClients: Array<{
+    rowNumber: number;
+    nombre: string;
+    phone: string;
+    platform: string;
+    dueDate: string;
+    daysLeft: number;
+    monthlyValue: number;
+  }>;
+  teamPerformance: Array<{
+    agent: string;
+    ticketsResueltos: number;
+    clientesUnicos: number;
+    avgDurationSec: number;
+    dbEdits: number;
+    hoursThisMonth: number;
+    payrollThisMonth: number;
+    costPerTicket: number;
+  }>;
+  expiringMasterAccounts: Array<{
+    platform: string;
+    accountEmail: string;
+    provider: string;
+    expirationDate: string;
+    daysLeft: number | null;
+    amountPaid: number;
+    activeClientsCount: number;
+  }>;
+}
+
 const COLORS = ['#6366f1', '#10b981', '#FFBB28', '#FF8042', '#8884d8', '#82ca9d', '#ec4899', '#f43f5e', '#3b82f6'];
 
 export const AnalyticsDashboard: React.FC = () => {
@@ -110,7 +191,12 @@ export const AnalyticsDashboard: React.FC = () => {
   const [timeframe, setTimeframe] = useState<string>('all_time');
 
   // Sub-tabs State
-  const [subTab, setSubTab] = useState<'financial' | 'free_profiles' | 'traffic'>('financial');
+  const [subTab, setSubTab] = useState<'intelligence' | 'financial' | 'free_profiles' | 'traffic'>('intelligence');
+  const [execData, setExecData] = useState<ExecutiveAnalyticsData | null>(null);
+  const [loadingExec, setLoadingExec] = useState(false);
+  const [execMonths, setExecMonths] = useState<number>(6);
+  const [actionListTab, setActionListTab] = useState<'overdue' | 'upcoming'>('overdue');
+  const [execPlatSearch, setExecPlatSearch] = useState('');
   const [profilesData, setProfilesData] = useState<FreeProfilesData | null>(null);
   const [loadingProfiles, setLoadingProfiles] = useState(false);
   const [searchProfilesTerm, setSearchProfilesTerm] = useState('');
@@ -316,10 +402,32 @@ export const AnalyticsDashboard: React.FC = () => {
     }));
   };
 
+  const fetchExecutiveAnalytics = async (monthsParam = execMonths) => {
+    setLoadingExec(true);
+    const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
+    try {
+      const res = await fetch(`${apiUrl}/api/admin/analytics/executive?months=${monthsParam}`);
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setExecData(json);
+      }
+    } catch (err) {
+      console.error('Error fetching executive analytics:', err);
+    } finally {
+      setLoadingExec(false);
+    }
+  };
+
   useEffect(() => {
     fetchStats();
     fetchFreeProfiles();
   }, [timeframe]);
+
+  useEffect(() => {
+    if (subTab === 'intelligence') {
+      fetchExecutiveAnalytics(execMonths);
+    }
+  }, [subTab, execMonths]);
 
   useEffect(() => {
     if (subTab === 'free_profiles' && !profilesData) {
@@ -574,6 +682,12 @@ export const AnalyticsDashboard: React.FC = () => {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white dark:bg-gray-800 p-2 rounded-2xl shadow-sm border dark:border-gray-700 gap-4">
         <div className="flex flex-wrap gap-2 w-full sm:w-auto p-1 bg-gray-100 dark:bg-gray-900 rounded-xl">
           <button
+            onClick={() => setSubTab('intelligence')}
+            className={`px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${subTab === 'intelligence' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'}`}
+          >
+            <Sparkles className="w-3.5 h-3.5" /> Inteligencia MariaDB
+          </button>
+          <button
             onClick={() => setSubTab('financial')}
             className={`px-4 py-2 text-xs font-bold rounded-lg transition-all ${subTab === 'financial' ? 'bg-white dark:bg-gray-800 text-gray-800 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'}`}
           >
@@ -601,6 +715,28 @@ export const AnalyticsDashboard: React.FC = () => {
           </button>
         </div>
         
+        {subTab === 'intelligence' && (
+          <div className="flex items-center gap-3 w-full sm:w-auto px-2">
+            <select
+              value={execMonths}
+              onChange={(e) => setExecMonths(Number(e.target.value))}
+              className="w-full sm:w-44 px-3 py-1.5 border rounded-xl dark:bg-gray-700 dark:border-gray-600 dark:text-white text-xs font-semibold"
+            >
+              <option value={3}>Últimos 3 meses</option>
+              <option value={6}>Últimos 6 meses</option>
+              <option value={12}>Últimos 12 meses</option>
+            </select>
+            <button
+              onClick={() => fetchExecutiveAnalytics(execMonths)}
+              disabled={loadingExec}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-all disabled:opacity-50"
+            >
+              <RefreshCcw className={`w-3.5 h-3.5 ${loadingExec ? 'animate-spin' : ''}`} />
+              <span>{execData ? `${execData.queryMs}ms` : 'Refrescar'}</span>
+            </button>
+          </div>
+        )}
+
         {subTab === 'financial' && (
           <div className="flex items-center gap-3 w-full sm:w-auto px-2">
             <select
@@ -638,7 +774,325 @@ export const AnalyticsDashboard: React.FC = () => {
         )}
       </div>
 
-      {subTab === 'financial' ? (
+      {subTab === 'intelligence' && (
+        <div className="space-y-6">
+          {loadingExec && !execData ? (
+            <div className="flex flex-col items-center justify-center p-16 space-y-3 bg-white dark:bg-gray-800 rounded-2xl border dark:border-gray-700">
+              <RefreshCcw className="w-8 h-8 text-indigo-500 animate-spin" />
+              <p className="text-sm text-gray-500 dark:text-gray-400">Calculando analítica ejecutiva directo desde MariaDB...</p>
+            </div>
+          ) : execData ? (
+            <>
+              {/* 5 Executive KPI Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-sm border dark:border-gray-700">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[11px] font-bold uppercase text-gray-400">MRR Proyectado</span>
+                    <DollarSign className="w-4 h-4 text-emerald-500" />
+                  </div>
+                  <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
+                    ${execData.summary.mrrProjected.toLocaleString('es-CO')}
+                  </div>
+                  <div className="text-[11px] text-gray-500 mt-1">
+                    {execData.summary.uniqueActiveCustomers} clientes únicos activos
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-sm border dark:border-gray-700">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[11px] font-bold uppercase text-gray-400">Utilidad Proyectada</span>
+                    <TrendingUp className="w-4 h-4 text-indigo-500" />
+                  </div>
+                  <div className="text-2xl font-black text-indigo-600 dark:text-indigo-400">
+                    ${execData.summary.projectedNet.toLocaleString('es-CO')}
+                  </div>
+                  <div className="text-[11px] text-gray-500 mt-1">
+                    Margen neto: <strong>{execData.summary.projectedNetMargin}%</strong> (costo ${execData.summary.monthlyCost.toLocaleString('es-CO')})
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-sm border dark:border-gray-700">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[11px] font-bold uppercase text-gray-400">Por Cobrar (7 días)</span>
+                    <Calendar className="w-4 h-4 text-amber-500" />
+                  </div>
+                  <div className="text-2xl font-black text-amber-600 dark:text-amber-400">
+                    ${execData.summary.next7Amount.toLocaleString('es-CO')}
+                  </div>
+                  <div className="text-[11px] text-gray-500 mt-1">
+                    {execData.summary.next7Count} cupos (30d: ${execData.summary.next30Amount.toLocaleString('es-CO')})
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-sm border border-rose-200 dark:border-rose-900/50">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[11px] font-bold uppercase text-rose-500">Mora / Vencidos</span>
+                    <AlertTriangle className="w-4 h-4 text-rose-500" />
+                  </div>
+                  <div className="text-2xl font-black text-rose-600 dark:text-rose-400">
+                    ${execData.summary.overdueAmount.toLocaleString('es-CO')}
+                  </div>
+                  <div className="text-[11px] text-gray-500 mt-1">
+                    {execData.summary.overdueCount} cupos vencidos hoy
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-sm border dark:border-gray-700">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[11px] font-bold uppercase text-gray-400">Ocupación Matriz</span>
+                    <Layers className="w-4 h-4 text-sky-500" />
+                  </div>
+                  <div className="text-2xl font-black dark:text-white">
+                    {execData.summary.occupancyRate}%
+                  </div>
+                  <div className="text-[11px] text-gray-500 mt-1">
+                    {execData.summary.occupiedSlots}/{execData.summary.totalSlots} ocupados · <strong>{execData.summary.freeSlots} libres</strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Monthly Real P&L Chart */}
+              <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border dark:border-gray-700">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                  <div>
+                    <h3 className="text-sm font-extrabold dark:text-white">Rentabilidad Neta Real Mensual (Caja vs Egresos vs Nómina)</h3>
+                    <p className="text-[11px] text-gray-500 dark:text-gray-400">Calculado directamente desde `cash_flow_entries` y `monthly_payroll`</p>
+                  </div>
+                </div>
+                <div className="h-72 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={execData.monthlyPnL}>
+                      <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
+                      <XAxis dataKey="month" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => `$${Math.round(v / 1000000)}M`} />
+                      <Tooltip formatter={(val: number) => `$${Number(val || 0).toLocaleString('es-CO')}`} />
+                      <Legend wrapperStyle={{ fontSize: '12px' }} />
+                      <Bar dataKey="ingresos" name="Ingresos Caja" fill="#10b981" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="egresos" name="Egresos Cuentas" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="nomina" name="Nómina" fill="#ec4899" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="utilidadNeta" name="Utilidad Neta" fill="#6366f1" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              {/* Platform Profitability Table + Actionable Expirations */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-7 bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-sm border dark:border-gray-700 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <h3 className="text-sm font-extrabold dark:text-white">Rentabilidad y Stock por Plataforma</h3>
+                    <input
+                      type="text"
+                      placeholder="Filtrar plataforma..."
+                      value={execPlatSearch}
+                      onChange={e => setExecPlatSearch(e.target.value)}
+                      className="px-3 py-1.5 rounded-xl border dark:border-gray-600 dark:bg-gray-900 dark:text-white text-xs w-48"
+                    />
+                  </div>
+                  <div className="overflow-x-auto max-h-[420px]">
+                    <table className="w-full text-left text-xs">
+                      <thead className="sticky top-0 bg-white dark:bg-gray-800 border-b dark:border-gray-700 text-[10px] uppercase text-gray-400">
+                        <tr>
+                          <th className="py-2 pr-2">Plataforma</th>
+                          <th className="py-2 pr-2">Cupos</th>
+                          <th className="py-2 pr-2">Ocupación</th>
+                          <th className="py-2 pr-2 text-right">Ingreso</th>
+                          <th className="py-2 pr-2 text-right">Ganancia</th>
+                          <th className="py-2 pr-2 text-right">Margen</th>
+                          <th className="py-2 text-right">Stock</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y dark:divide-gray-700">
+                        {execData.platformProfitability
+                          .filter(p => !execPlatSearch.trim() || p.platform.toLowerCase().includes(execPlatSearch.trim().toLowerCase()))
+                          .map(p => (
+                            <tr key={p.platform} className="text-[11px]">
+                              <td className="py-2 pr-2 font-bold dark:text-white">{p.platform}</td>
+                              <td className="py-2 pr-2 font-mono text-gray-500">
+                                {p.ocupados}/{p.totalCupos} <span className="text-emerald-600 font-bold">({p.libres} lib.)</span>
+                              </td>
+                              <td className="py-2 pr-2 w-24">
+                                <div className="flex items-center gap-1.5">
+                                  <div className="w-14 bg-gray-200 dark:bg-gray-700 h-1.5 rounded-full overflow-hidden">
+                                    <div className="bg-indigo-500 h-full" style={{ width: `${Math.min(100, p.ocupacionPct)}%` }} />
+                                  </div>
+                                  <span className="text-[10px] font-mono">{p.ocupacionPct}%</span>
+                                </div>
+                              </td>
+                              <td className="py-2 pr-2 text-right font-mono dark:text-gray-200">${p.ingresoMensual.toLocaleString('es-CO')}</td>
+                              <td className={`py-2 pr-2 text-right font-mono font-bold ${p.gananciaMensual >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
+                                ${p.gananciaMensual.toLocaleString('es-CO')}
+                              </td>
+                              <td className="py-2 pr-2 text-right font-mono">{p.margenPct}%</td>
+                              <td className="py-2 text-right">
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  p.stockAlert === 'agotada' ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' :
+                                  p.stockAlert === 'critica' ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' :
+                                  'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                }`}>
+                                  {p.stockAlert === 'agotada' ? 'Agotada' : p.stockAlert === 'critica' ? 'Crítica' : 'OK'}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Actionable Overdue / Upcoming */}
+                <div className="lg:col-span-5 bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-sm border dark:border-gray-700 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-extrabold dark:text-white">Cobros Accionables</h3>
+                    <div className="flex gap-1 bg-gray-100 dark:bg-gray-900 p-1 rounded-xl">
+                      <button
+                        type="button"
+                        onClick={() => setActionListTab('overdue')}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                          actionListTab === 'overdue' ? 'bg-rose-600 text-white' : 'text-gray-500 dark:text-gray-400'
+                        }`}
+                      >
+                        Vencidos ({execData.summary.overdueCount})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActionListTab('upcoming')}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                          actionListTab === 'upcoming' ? 'bg-amber-600 text-white' : 'text-gray-500 dark:text-gray-400'
+                        }`}
+                      >
+                        Próx. 7d ({execData.summary.next7Count})
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="overflow-y-auto max-h-[420px] space-y-2 pr-1">
+                    {actionListTab === 'overdue' ? (
+                      execData.overdueClients.length === 0 ? (
+                        <p className="text-xs text-gray-400 py-8 text-center">Sin clientes vencidos.</p>
+                      ) : (
+                        execData.overdueClients.map((c, idx) => (
+                          <div key={`${c.rowNumber}-${idx}`} className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/60 border dark:border-gray-700 flex items-center justify-between gap-2 text-xs">
+                            <div className="min-w-0">
+                              <div className="font-bold dark:text-white truncate">{c.nombre}</div>
+                              <div className="text-[10px] text-gray-500 font-mono truncate">
+                                {c.platform} · Venció {c.dueDate} ({c.daysOverdue}d)
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="font-mono font-bold text-rose-600 dark:text-rose-400">${c.monthlyValue.toLocaleString('es-CO')}</span>
+                              {c.phone && (
+                                <a
+                                  href={`https://wa.me/${c.phone}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold"
+                                >
+                                  WA
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        ))
+                      )
+                    ) : (
+                      execData.upcomingClients.length === 0 ? (
+                        <p className="text-xs text-gray-400 py-8 text-center">Sin vencimientos en los próximos 7 días.</p>
+                      ) : (
+                        execData.upcomingClients.map((c, idx) => (
+                          <div key={`${c.rowNumber}-${idx}`} className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/60 border dark:border-gray-700 flex items-center justify-between gap-2 text-xs">
+                            <div className="min-w-0">
+                              <div className="font-bold dark:text-white truncate">{c.nombre}</div>
+                              <div className="text-[10px] text-gray-500 font-mono truncate">
+                                {c.platform} · {c.dueDate} (en {c.daysLeft}d)
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="font-mono font-bold text-amber-600 dark:text-amber-400">${c.monthlyValue.toLocaleString('es-CO')}</span>
+                              {c.phone && (
+                                <a
+                                  href={`https://wa.me/${c.phone}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold"
+                                >
+                                  WA
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        ))
+                      )
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Team Performance & Expiring Master Accounts */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-7 bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-sm border dark:border-gray-700 space-y-3">
+                  <h3 className="text-sm font-extrabold dark:text-white">Desempeño del Equipo (Últimos 30 días + Nómina del Mes)</h3>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b dark:border-gray-700 text-[10px] uppercase text-gray-400">
+                          <th className="py-2 pr-2">Asesor</th>
+                          <th className="py-2 pr-2 text-right">Clientes Únicos</th>
+                          <th className="py-2 pr-2 text-right">Ediciones BD</th>
+                          <th className="py-2 pr-2 text-right">Horas Mes</th>
+                          <th className="py-2 pr-2 text-right">Nómina Mes</th>
+                          <th className="py-2 text-right">Costo/Cliente</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y dark:divide-gray-700">
+                        {execData.teamPerformance.map(t => (
+                          <tr key={t.agent} className="text-[11px]">
+                            <td className="py-2 pr-2 font-bold dark:text-white">{t.agent}</td>
+                            <td className="py-2 pr-2 text-right font-mono text-indigo-600 dark:text-indigo-400 font-bold">{t.clientesUnicos}</td>
+                            <td className="py-2 pr-2 text-right font-mono dark:text-gray-200">{t.dbEdits}</td>
+                            <td className="py-2 pr-2 text-right font-mono text-gray-500">{t.hoursThisMonth}h</td>
+                            <td className="py-2 pr-2 text-right font-mono dark:text-gray-200">${t.payrollThisMonth.toLocaleString('es-CO')}</td>
+                            <td className="py-2 text-right font-mono text-emerald-600 dark:text-emerald-400">
+                              {t.costPerTicket > 0 ? `$${t.costPerTicket.toLocaleString('es-CO')}` : '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-5 bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-sm border dark:border-gray-700 space-y-3">
+                  <h3 className="text-sm font-extrabold dark:text-white">Cuentas Matrices por Vencer (Próx. 10d)</h3>
+                  <div className="overflow-y-auto max-h-[280px] space-y-2">
+                    {execData.expiringMasterAccounts.length === 0 ? (
+                      <p className="text-xs text-gray-400 py-6 text-center">No hay cuentas matrices próximas a vencer.</p>
+                    ) : (
+                      execData.expiringMasterAccounts.map((m, idx) => (
+                        <div key={`${m.accountEmail}-${idx}`} className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/60 border dark:border-gray-700 flex items-center justify-between gap-2 text-xs">
+                          <div className="min-w-0">
+                            <div className="font-bold dark:text-white truncate">{m.platform} · {m.accountEmail}</div>
+                            <div className="text-[10px] text-gray-500 font-mono">
+                              Prov: {m.provider} · {m.activeClientsCount} clientes activos encima
+                            </div>
+                          </div>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                            (m.daysLeft ?? 0) < 0 ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                          }`}>
+                            {m.expirationDate} ({(m.daysLeft ?? 0) < 0 ? `${Math.abs(m.daysLeft ?? 0)}d venc.` : `en ${m.daysLeft}d`})
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+            </>
+          ) : null}
+        </div>
+      )}
+
+      {subTab === 'intelligence' ? null : subTab === 'financial' ? (
         <>
           {/* KPI Cards: General & Financial */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
