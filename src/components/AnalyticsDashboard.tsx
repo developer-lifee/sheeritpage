@@ -10,6 +10,7 @@ import {
   Layers, Search, ChevronDown, ChevronRight, Mail, Copy, Check, Filter, Sparkles 
 } from 'lucide-react';
 import { isDemoMode } from '../utils/demoMode';
+import { DeepAnalyticsMinesSection } from './DeepAnalyticsMinesSection';
 
 interface ProfileSlot {
   rowNumber: number;
@@ -191,7 +192,7 @@ export const AnalyticsDashboard: React.FC = () => {
   const [timeframe, setTimeframe] = useState<string>('all_time');
 
   // Sub-tabs State
-  const [subTab, setSubTab] = useState<'intelligence' | 'financial' | 'free_profiles' | 'traffic'>('intelligence');
+  const [subTab, setSubTab] = useState<'intelligence' | 'deep_mines' | 'financial' | 'free_profiles' | 'traffic'>('intelligence');
   const [execData, setExecData] = useState<ExecutiveAnalyticsData | null>(null);
   const [loadingExec, setLoadingExec] = useState(false);
   const [execMonths, setExecMonths] = useState<number>(6);
@@ -733,6 +734,12 @@ export const AnalyticsDashboard: React.FC = () => {
             <Sparkles className="w-3.5 h-3.5" /> Inteligencia MariaDB
           </button>
           <button
+            onClick={() => setSubTab('deep_mines')}
+            className={`px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${subTab === 'deep_mines' ? 'bg-amber-600 text-white shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'}`}
+          >
+            <Activity className="w-3.5 h-3.5" /> Minas de Datos (BI)
+          </button>
+          <button
             onClick={() => setSubTab('financial')}
             className={`px-4 py-2 text-xs font-bold rounded-lg transition-all ${subTab === 'financial' ? 'bg-white dark:bg-gray-800 text-gray-800 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'}`}
           >
@@ -1137,7 +1144,11 @@ export const AnalyticsDashboard: React.FC = () => {
         </div>
       )}
 
-      {subTab === 'intelligence' ? null : subTab === 'financial' ? (
+      {subTab === 'deep_mines' && (
+        <DeepAnalyticsMinesSection />
+      )}
+
+      {(subTab === 'intelligence' || subTab === 'deep_mines') ? null : subTab === 'financial' ? (
         <>
           {/* KPI Cards: General & Financial */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
