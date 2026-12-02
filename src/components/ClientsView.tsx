@@ -478,9 +478,16 @@ export const ClientsView: React.FC = () => {
 
             const data = await res.json();
             if (data.success) {
+                const targetRowNum = Number(data.rowNumber || editingDateClient.rowNumber || clientRow?._rowNumber || clientRow?.rowNumber || 0);
+                const cleanEditingPhone = String(editingDateClient.phone || '').replace(/\D/g, '');
+                const cleanEditingStreaming = String(editingDateClient.streaming || '').trim().toLowerCase();
                 setClients(prev => prev.map(c => {
+                    const cRowNum = Number(c._rowNumber || c.rowNumber || 0);
+                    const matchesRow = targetRowNum > 0 && cRowNum === targetRowNum;
                     const cPhone = (c.numero || c.Numero || '').toString().replace(/\D/g, '');
-                    if (cPhone === editingDateClient.phone && c.Streaming === editingDateClient.streaming) {
+                    const cStreaming = String(c.Streaming || c.Plataforma || '').trim().toLowerCase();
+                    const matchesFallback = cleanEditingPhone !== '' && cPhone === cleanEditingPhone && cStreaming === cleanEditingStreaming;
+                    if (matchesRow || (!targetRowNum && matchesFallback)) {
                         return { ...c, deben: editingDateClient.date, Columna4: editingDateClient.date };
                     }
                     return c;
