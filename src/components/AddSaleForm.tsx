@@ -115,7 +115,7 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
 
     let finalTotal = 0;
     selectedItems.forEach(item => {
-      const plat = platforms.find(p => p.id === item.platformId);
+      const plat = platforms.find(p => String(p.id) === String(item.platformId));
       const plan = plat?.plans.find(p => p.name === item.planName);
       if (!plan || !plat) return;
       
@@ -184,19 +184,39 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
   };
 
   const addItem = () => {
-    setSelectedItems([...selectedItems, { platformId: platforms[0]?.id || '', planName: platforms[0]?.plans[0]?.name || '' }]);
+    setSelectedItems(prev => [...prev, { platformId: String(platforms[0]?.id || ''), planName: platforms[0]?.plans[0]?.name || '' }]);
   };
 
   const removeItem = (index: number) => {
-    const newItems = [...selectedItems];
-    newItems.splice(index, 1);
-    setSelectedItems(newItems);
+    setSelectedItems(prev => {
+      const newItems = [...prev];
+      newItems.splice(index, 1);
+      return newItems;
+    });
+  };
+
+  const updateItemFields = (index: number, patch: Partial<{ platformId: string; planName: string; preferredEmail?: string }>) => {
+    setSelectedItems(prev => {
+      const newItems = [...prev];
+      newItems[index] = { ...newItems[index], ...patch };
+      return newItems;
+    });
   };
 
   const updateItem = (index: number, field: string, value: string) => {
-    const newItems = [...selectedItems];
-    newItems[index] = { ...newItems[index], [field]: value };
-    setSelectedItems(newItems);
+    updateItemFields(index, { [field]: value });
+  };
+
+  const handleSelectPlatform = (e: React.SyntheticEvent, index: number, plat: any) => {
+    e.preventDefault();
+    e.stopPropagation();
+    updateItemFields(index, {
+      platformId: String(plat.id),
+      planName: plat.plans?.[0]?.name || '',
+      preferredEmail: ''
+    });
+    setSearchTerms(prev => ({ ...prev, [index]: '' }));
+    setActiveDropdownIndex(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -475,22 +495,8 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
                                 <button
                                   key={p.id}
                                   type="button"
-                                  onMouseDown={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    updateItem(index, 'platformId', String(p.id));
-                                    updateItem(index, 'planName', p.plans[0]?.name || '');
-                                    updateItem(index, 'preferredEmail', '');
-                                    setActiveDropdownIndex(null);
-                                  }}
-                                  onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    updateItem(index, 'platformId', String(p.id));
-                                    updateItem(index, 'planName', p.plans[0]?.name || '');
-                                    updateItem(index, 'preferredEmail', '');
-                                    setActiveDropdownIndex(null);
-                                  }}
+                                  onMouseDown={(e) => handleSelectPlatform(e, index, p)}
+                                  onClick={(e) => handleSelectPlatform(e, index, p)}
                                   className={`w-full text-left px-3.5 py-2.5 text-sm hover:bg-brand-primary/10 dark:hover:bg-brand-primary/20 flex items-center justify-between transition-colors cursor-pointer ${
                                     String(item.platformId) === String(p.id) ? 'bg-brand-primary/10 font-bold text-brand-primary' : 'text-gray-700 dark:text-gray-200'
                                   }`}
