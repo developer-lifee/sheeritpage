@@ -8,6 +8,7 @@ interface Plan {
   name: string; 
   price: number; 
   originalPrice?: number;
+  promoEndsAt?: string;
   characteristics: string[]; 
   isPersonalEmail?: boolean; 
   isAvailable?: boolean;
@@ -66,6 +67,37 @@ export function PlatformCard({
   const activePlan = hasPlans ? sortedPlans[activePlanIndex] : null;
   const currentPrice = activePlan ? activePlan.price : (price || 0);
   const originalPrice = activePlan ? activePlan.originalPrice : undefined;
+  const promoEndsAt = activePlan?.promoEndsAt;
+  const [countdownLabel, setCountdownLabel] = useState<string>('');
+
+  useEffect(() => {
+    if (!promoEndsAt) {
+      setCountdownLabel('');
+      return;
+    }
+    const targetMs = new Date(promoEndsAt).getTime();
+    if (!Number.isFinite(targetMs)) {
+      setCountdownLabel('');
+      return;
+    }
+    const updateCountdown = () => {
+      const diff = targetMs - Date.now();
+      if (diff <= 0) {
+        setCountdownLabel('');
+        return;
+      }
+      const totalSec = Math.floor(diff / 1000);
+      const days = Math.floor(totalSec / 86400);
+      const hours = Math.floor((totalSec % 86400) / 3600);
+      const mins = Math.floor((totalSec % 3600) / 60);
+      const secs = totalSec % 60;
+      const pad = (n: number) => String(n).padStart(2, '0');
+      setCountdownLabel(`${days}d ${pad(hours)}h ${pad(mins)}m ${pad(secs)}s`);
+    };
+    updateCountdown();
+    const timer = setInterval(updateCountdown, 1000);
+    return () => clearInterval(timer);
+  }, [promoEndsAt]);
   const currentCharacteristics = activePlan ? activePlan.characteristics : (characteristics || []);
   const currentPlanName = activePlan ? activePlan.name : '';
   const currentId = activePlan ? activePlan.id : (id * 1000);
@@ -290,6 +322,11 @@ export function PlatformCard({
                 <p className="text-2xl font-black text-rose-600 dark:text-rose-400 transition-all duration-300">
                   {formatPrice(currentPrice)}/mes
                 </p>
+                {countdownLabel && (
+                  <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-300/70 dark:border-amber-700/60 text-[10px] font-bold text-amber-800 dark:text-amber-300 font-mono">
+                    <span>⏳ Oferta termina en {countdownLabel}</span>
+                  </div>
+                )}
               </div>
             ) : (
               <p className={`text-2xl font-bold transition-all duration-300 ${
