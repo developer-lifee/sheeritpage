@@ -1,13 +1,10 @@
-name: 🚀 Deploy Sheerit Main Site
+name: 🚀 Deploy Sheerit Main Site (VPS Nginx)
 
 on:
   push:
     branches:
       - main
-      - master
-
-permissions:
-  contents: write
+  workflow_dispatch:
 
 jobs:
   build-and-deploy:
@@ -20,26 +17,32 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'npm'
 
       - name: 📦 Install Dependencies
-        run: npm install
+        run: npm ci || npm install
 
       - name: 🏗️ Build Production Bundle
         run: npm run build
 
-      - name: 🚀 Deploy to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: dist
+      - name: 🚀 Deploy Build to VPS Nginx (/var/www/sheerit.com.co/)
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          SSHPASS: ${{ secrets.VPS_PASS }}
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ] || [ -z "$SSHPASS" ]; then
+            echo "❌ Faltan GitHub Secrets requeridos: VPS_HOST, VPS_USER, VPS_PASS"
+            exit 1
+          fi
+          sudo apt-get update -qq && sudo apt-get install -y -qq sshpass rsync
+          sshpass -e rsync -az --no-perms --no-owner --no-group \
+            -e "ssh -o StrictHostKeyChecking=no -o ConnectTimeout=15" \
+            ./dist/assets ./dist/index.html \
+            "${VPS_USER}@${VPS_HOST}:/var/www/sheerit.com.co/"
 
-      - name: 📂 Deploy via FTP to Freehostia
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        continue-on-error: true
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: ${{ secrets.FTP_SERVER_DIR }}
-          local-dir: ./dist/
-          dangerous-clean-slate: false
+      - name: ✅ Verify Live Bundle on sheerit.co
+        run: |
+          BUNDLE=$(curl -fsSL https://sheerit.co/ | grep -o 'index-[^"]*\.js' | head -n 1)
+          echo "Live bundle on sheerit.co: ${BUNDLE}"
+          test -n "$BUNDLE"
