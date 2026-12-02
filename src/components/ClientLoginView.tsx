@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Shield, Phone, Key, Tv, Lock, Eye, EyeOff, RefreshCw, CheckCircle, AlertCircle, Copy, LogOut, ExternalLink, Check, Smartphone } from 'lucide-react';
+import { Shield, Phone, Key, Tv, Lock, Eye, EyeOff, RefreshCw, CheckCircle, AlertCircle, Copy, LogOut, ExternalLink, Check, Smartphone, Globe } from 'lucide-react';
 
 interface ClientAccount {
   id: number;
   platform: string;
   email: string;
   password?: string;
+  accessUrl?: string;
   profile: string;
   rawProfile?: string;
   vencimiento: string;
@@ -842,6 +843,39 @@ export default function ClientLoginView() {
                       ) : (
                         <div className="p-2 rounded-lg bg-gray-50 dark:bg-slate-950/60 border border-gray-150 dark:border-slate-850 text-gray-400 dark:text-slate-500 italic text-[11px]">
                           Acceso por invitación/perfil propio
+                        </div>
+                      )}
+
+                      {/* Access URL / Server (IPTV) */}
+                      {acc.accessUrl && (
+                        <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-500/30">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Globe size={12} className="text-indigo-500 shrink-0" />
+                            <span className="text-gray-500 dark:text-slate-400 shrink-0">Servidor / Link:</span>
+                            {/^https?:\/\//i.test(acc.accessUrl) ? (
+                              <a
+                                href={acc.accessUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-mono text-indigo-600 dark:text-indigo-400 font-semibold truncate hover:underline inline-flex items-center gap-1"
+                                title={acc.accessUrl}
+                              >
+                                <span className="truncate">{acc.accessUrl}</span>
+                                <ExternalLink size={11} className="shrink-0" />
+                              </a>
+                            ) : (
+                              <span className="font-mono text-gray-800 dark:text-slate-200 font-semibold truncate" title={acc.accessUrl}>
+                                {acc.accessUrl}
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            onClick={() => copyToClipboard(acc.accessUrl || '', 'Link de acceso')}
+                            className="text-gray-400 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-300 transition-colors shrink-0"
+                            title="Copiar link de acceso"
+                          >
+                            <Copy size={14} />
+                          </button>
                         </div>
                       )}
 
