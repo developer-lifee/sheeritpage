@@ -70,6 +70,7 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
   const [selectedServiceToRenew, setSelectedServiceToRenew] = useState<any | null>(null);
   const [paymentMethod, setPaymentMethod] = useState('Nequi');
   const [customExpirationDate, setCustomExpirationDate] = useState('');
+  const [operador, setOperador] = useState('');
 
   const computeDefaultExpirationIso = (monthsStr: string) => {
     const months = Math.max(1, parseInt(monthsStr, 10) || 1);
@@ -273,6 +274,7 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
           isRenewal,
           paymentMethod,
           customExpirationDate: customExpirationDate || null,
+          operador: operador.trim() || null,
           password: 'admin123'
         })
       });
@@ -289,6 +291,7 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
         setHasCustomTotal(false);
         setCustomTotal('');
         setCustomExpirationDate('');
+        setOperador('');
         if (onSuccess) {
           setTimeout(() => {
             onSuccess();
@@ -581,6 +584,38 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
                       </span>
                     )}
                   </div>
+
+                  {/* Operador de Internet (ISP) para Netflix / Disney */}
+                  {/netflix|disney/i.test(selectedPlat?.name || '') && (
+                    <div className="bg-amber-50/70 dark:bg-amber-950/20 p-3 rounded-xl border border-amber-200/70 dark:border-amber-800/40 flex flex-col gap-2 text-xs">
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                        <span className="text-amber-900 dark:text-amber-200 font-bold whitespace-nowrap">📡 Operador de Internet:</span>
+                        <input
+                          type="text"
+                          value={operador}
+                          onChange={(e) => setOperador(e.target.value)}
+                          placeholder="Ej. Claro, Movistar, Tigo, ETB..."
+                          className="flex-1 px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-gray-800 dark:text-white font-medium text-xs focus:ring-2 focus:ring-amber-500"
+                        />
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {['Claro', 'Movistar', 'Tigo', 'ETB', 'Wom', 'Somos', 'Starlink'].map(isp => (
+                          <button
+                            key={isp}
+                            type="button"
+                            onClick={() => setOperador(isp)}
+                            className={`px-2 py-0.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                              operador.toLowerCase() === isp.toLowerCase()
+                                ? 'bg-amber-600 text-white border-amber-600'
+                                : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-amber-200 dark:border-amber-800 hover:border-amber-400'
+                            }`}
+                          >
+                            {isp}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}
