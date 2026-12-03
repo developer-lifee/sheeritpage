@@ -776,6 +776,7 @@ export const ClientsView: React.FC = () => {
             const rawPhone = (editClientModal.numero || editClientModal.Numero || editClientModal.whatsapp || '').toString().replace(/\D/g, '');
             const originalCorreo = (editClientModal.correo || editClientModal.Correo || '').toString().trim();
             const originalPassword = (editClientModal.contraseña || editClientModal.Clave || editClientModal.clave || editClientModal.password || '').toString();
+            const emailChanged = editClientForm.correo.trim().toLowerCase() !== originalCorreo.toLowerCase();
             const passwordChanged = editClientForm.contraseña !== originalPassword;
 
             const fields: Record<string, string> = {
@@ -800,6 +801,7 @@ export const ClientsView: React.FC = () => {
                     streaming: editClientModal.Streaming || '',
                     originalCorreo,
                     applyPasswordToAccount: passwordChanged && editClientForm.applyPasswordToAccount,
+                    applyEmailToAccount: emailChanged && editClientForm.applyPasswordToAccount,
                     fields,
                     ...getCurrentActor(),
                     password: 'admin123',
@@ -865,13 +867,17 @@ export const ClientsView: React.FC = () => {
                         [/apple|icloud/, /netflix/, /disney/, /spotify/, /youtube/, /\bhbo\b|\bmax\b/, /prime|amazon/, /paramount/, /crunchy/, /canva/, /chatgpt|\bgpt\b/, /claude/, /microsoft|office/, /\bvix\b/]
                             .some(rx => rx.test(targetStreamLower) && rx.test(rStreamLower));
                     if (
-                        passwordChanged &&
+                        (passwordChanged || emailChanged) &&
                         editClientForm.applyPasswordToAccount &&
                         origCorreoLower &&
                         (row.correo || row.Correo || '').toString().toLowerCase().trim() === origCorreoLower &&
                         sameStreamFamily
                     ) {
-                        return { ...row, contraseña: fields['contraseña'] };
+                        return {
+                            ...row,
+                            ...(passwordChanged ? { contraseña: fields['contraseña'] } : {}),
+                            ...(emailChanged ? { correo: fields.correo } : {}),
+                        };
                     }
                     return row;
                 })
@@ -3791,7 +3797,7 @@ export const ClientsView: React.FC = () => {
                                         className="mt-0.5 rounded text-amber-600 focus:ring-amber-500"
                                     />
                                     <span className="text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed">
-                                        <strong>Aplicar nueva contraseña a toda la cuenta matriz:</strong> Si cambiaste la contraseña, actualiza automáticamente todos los demás cupos en Excel que compartan el correo <code className="font-mono">{editClientForm.correo}</code>.
+                                        <strong>Aplicar nuevo correo y/o contraseña a toda la cuenta matriz:</strong> Si cambiaste el correo o la contraseña, actualiza automáticamente todos los demás cupos en Excel que compartan el correo original <code className="font-mono">{(editClientModal?.correo || editClientModal?.Correo || editClientForm.correo).toString().trim()}</code>.
                                     </span>
                                 </label>
                             )}
