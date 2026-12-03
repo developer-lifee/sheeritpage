@@ -1463,15 +1463,21 @@ export const ClientsView: React.FC = () => {
         return res.json();
     };
 
+    const getBulkRowKey = (c: any, idx?: number) => {
+        if (c?._rowNumber) return `row_${c._rowNumber}`;
+        const p = (c?.numero || c?.Numero || c?.whatsapp || '').toString().replace(/\D/g, '');
+        return `fallback_${p}_${c?.Streaming || ''}_${c?.correo || ''}_${idx ?? ''}`;
+    };
+
     const startBulkClients = async () => {
-        const uniqueClientsMap = new Map<string, any>();
-        filtered.forEach(c => {
-            const phone = (c.numero || c.Numero || '').toString().replace(/\D/g, '');
-            if (phone && selectedClientPhones.includes(phone) && !uniqueClientsMap.has(phone)) {
-                uniqueClientsMap.set(phone, c);
+        const clientsToSend: any[] = [];
+        filtered.forEach((c, idx) => {
+            const phone = (c.numero || c.Numero || c.whatsapp || '').toString().replace(/\D/g, '');
+            const rowKey = getBulkRowKey(c, idx);
+            if (phone && selectedClientPhones.includes(rowKey)) {
+                clientsToSend.push(c);
             }
         });
-        const clientsToSend = Array.from(uniqueClientsMap.values());
 
         if (clientsToSend.length === 0) {
             alert("Por favor, selecciona al menos un cliente para el envío.");
@@ -1542,24 +1548,25 @@ export const ClientsView: React.FC = () => {
         setIsSending(false);
     };
 
-    const handleToggleSelectClient = (phone: string) => {
-        if (selectedClientPhones.includes(phone)) {
-            setSelectedClientPhones(selectedClientPhones.filter(p => p !== phone));
+    const handleToggleSelectClient = (rowKey: string) => {
+        if (!rowKey) return;
+        if (selectedClientPhones.includes(rowKey)) {
+            setSelectedClientPhones(selectedClientPhones.filter(k => k !== rowKey));
         } else {
-            setSelectedClientPhones([...selectedClientPhones, phone]);
+            setSelectedClientPhones([...selectedClientPhones, rowKey]);
         }
     };
 
     const handleToggleSelectAllClients = () => {
-        const allFilteredPhones = filtered
-            .map(c => (c.numero || c.Numero || '').toString().replace(/\D/g, ''))
+        const allFilteredKeys = filtered
+            .map((c, idx) => ((c.numero || c.Numero || c.whatsapp || '').toString().replace(/\D/g, '') ? getBulkRowKey(c, idx) : ''))
             .filter(Boolean);
-        const uniqueFilteredPhones = Array.from(new Set(allFilteredPhones));
+        const uniqueFilteredKeys = Array.from(new Set(allFilteredKeys));
 
-        if (selectedClientPhones.length === uniqueFilteredPhones.length) {
+        if (selectedClientPhones.length === uniqueFilteredKeys.length && uniqueFilteredKeys.length > 0) {
             setSelectedClientPhones([]);
         } else {
-            setSelectedClientPhones(uniqueFilteredPhones);
+            setSelectedClientPhones(uniqueFilteredKeys);
         }
     };
 
@@ -2369,8 +2376,8 @@ export const ClientsView: React.FC = () => {
                                                     <td className="py-3.5 px-4 text-center">
                                                         <input
                                                             type="checkbox"
-                                                            checked={selectedClientPhones.includes(phone ? phone.toString().replace(/\D/g, '') : '')}
-                                                            onChange={() => handleToggleSelectClient(phone ? phone.toString().replace(/\D/g, '') : '')}
+                                                            checked={selectedClientPhones.includes(getBulkRowKey(c, i))}
+                                                            onChange={() => handleToggleSelectClient(getBulkRowKey(c, i))}
                                                             className="rounded border-gray-300 text-brand-primary focus:ring-brand-primary cursor-pointer w-4 h-4"
                                                         />
                                                     </td>
