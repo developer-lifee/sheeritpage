@@ -1502,6 +1502,9 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
       }
 
       const sim = data.simulation;
+      if (typeof sim?.messagesUsedMonth === 'number') {
+        setTenant(prev => (prev ? { ...prev, messages_used_month: sim.messagesUsedMonth } : prev));
+      }
       const botBubbleId = `sim_b_${Date.now()}`;
 
       if (sim.pausedByHuman) {
@@ -3024,7 +3027,7 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                   <Play className="w-5 h-5 text-teal-400" /> Modo Prueba (Simulador de Chat en Vivo)
                 </h2>
                 <p className="text-xs text-slate-400 mt-1">
-                  Prueba exactamente qué audio, imagen, texto o pausa elegiría tu bot con tus reglas y biblioteca actuales. No requiere WhatsApp conectado, no escribe a clientes reales y no consume tu cuota mensual.
+                  Prueba exactamente qué audio, imagen, texto o pausa elegiría tu bot con tus reglas y biblioteca actuales. No requiere WhatsApp conectado ni escribe a clientes reales; cada turno de prueba consume 1 mensaje de tu cuota del ciclo (usa la misma IA en vivo).
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">

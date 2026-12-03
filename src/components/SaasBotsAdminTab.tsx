@@ -27,6 +27,14 @@ interface SaasTenantAdminItem {
   amount_paid?: number;
   expires_at?: string | null;
   messages_used_month: number;
+  aiUsage?: {
+    total_calls: number;
+    whatsapp_calls: number;
+    simulator_calls: number;
+    total_tokens: number;
+    cost_usd: number;
+    cost_cop: number;
+  };
   monthly_message_limit: number;
   is_bot_active: number | boolean;
   wa_status: string;
@@ -299,6 +307,11 @@ export const SaasBotsAdminTab: React.FC<SaasBotsAdminTabProps> = ({ adminPasswor
                       <div className="text-xs text-gray-500 dark:text-gray-400">
                         {t.owner_name} · {t.email} · Mensajes mes: <strong>{t.messages_used_month}/{t.monthly_message_limit}</strong>
                       </div>
+                      {t.aiUsage && (
+                        <div className="text-[11px] text-indigo-600 dark:text-indigo-300 font-medium">
+                          🤖 Gasto IA (DeepSeek): <strong>${t.aiUsage.cost_usd.toFixed(4)} USD</strong> (~${t.aiUsage.cost_cop.toLocaleString('es-CO')} COP) · {t.aiUsage.total_calls} llamadas (WA: {t.aiUsage.whatsapp_calls} · Simulador: {t.aiUsage.simulator_calls}) · {(t.aiUsage.total_tokens / 1000).toFixed(1)}k tokens
+                        </div>
+                      )}
                       {expDate && (
                         <div className={`text-[11px] font-semibold ${isExpired ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
                           {isExpired ? '⚠️ Vencido el ' : 'Vigente hasta '}
