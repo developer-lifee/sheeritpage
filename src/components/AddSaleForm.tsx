@@ -69,6 +69,14 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
   const [isRenewal, setIsRenewal] = useState(false);
   const [selectedServiceToRenew, setSelectedServiceToRenew] = useState<any | null>(null);
   const [paymentMethod, setPaymentMethod] = useState('Nequi');
+  const [customExpirationDate, setCustomExpirationDate] = useState('');
+
+  const computeDefaultExpirationIso = (monthsStr: string) => {
+    const months = Math.max(1, parseInt(monthsStr, 10) || 1);
+    const nowBogota = new Date(Date.now() - 5 * 3600 * 1000);
+    nowBogota.setUTCMonth(nowBogota.getUTCMonth() + months);
+    return nowBogota.toISOString().slice(0, 10);
+  };
 
   // Available stock accounts per service
   const [availableAccounts, setAvailableAccounts] = useState<any[]>([]);
@@ -264,6 +272,7 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
           total: finalAmountToSend,
           isRenewal,
           paymentMethod,
+          customExpirationDate: customExpirationDate || null,
           password: 'admin123'
         })
       });
@@ -279,6 +288,7 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
         setSelectedServiceToRenew(null);
         setHasCustomTotal(false);
         setCustomTotal('');
+        setCustomExpirationDate('');
         if (onSuccess) {
           setTimeout(() => {
             onSuccess();
@@ -608,6 +618,36 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
                 <option value="Efectivo">Efectivo</option>
                 <option value="Bold Pagos">Bold Pagos</option>
               </select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] uppercase font-bold text-gray-450 tracking-wider">Fecha Vencimiento</span>
+                {customExpirationDate && (
+                  <button
+                    type="button"
+                    onClick={() => setCustomExpirationDate('')}
+                    className="text-[10px] text-brand-primary hover:underline font-bold"
+                    title="Volver al cálculo automático según los meses"
+                  >
+                    Auto
+                  </button>
+                )}
+              </div>
+              <input
+                type="date"
+                value={customExpirationDate || computeDefaultExpirationIso(duration)}
+                onChange={(e) => setCustomExpirationDate(e.target.value)}
+                className={`px-3 py-2 rounded-xl border font-bold text-sm dark:bg-gray-700 dark:text-white ${
+                  customExpirationDate
+                    ? 'border-amber-400 dark:border-amber-500 ring-1 ring-amber-400/40'
+                    : 'dark:border-gray-600'
+                }`}
+                title="Ajusta manualmente la fecha si el cliente debe días o tiene corte especial"
+              />
+              <span className="text-[10px] text-gray-400">
+                {customExpirationDate ? '✏️ Fecha ajustada manualmente' : 'Auto · edita si debe días'}
+              </span>
             </div>
           </div>
 
