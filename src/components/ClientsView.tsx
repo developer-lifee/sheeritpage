@@ -3437,6 +3437,7 @@ export const ClientsView: React.FC = () => {
                                         <div className="flex flex-wrap gap-1.5 mt-2">
                                             {[
                                                 { label: '💳 Tarjeta Virtual', val: 'Tarjeta Virtual' },
+                                                { label: '💜 Nu - New Generation 2', val: 'Nu - New Generation 2' },
                                                 { label: '📲 Transferencia', val: 'Transferencia Bancaria' },
                                                 { label: '⚡ Nequi', val: 'Nequi' },
                                                 { label: '🏦 Bancolombia', val: 'Bancolombia' }

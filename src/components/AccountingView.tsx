@@ -1863,13 +1863,29 @@ export function AccountingView({
                   </label>
                   <input
                     type="text"
-                    placeholder="Ej. Mastercard 6833 CCV 791 exp 08/28"
+                    placeholder="Ej. Nu - New Generation 2 / Mastercard 6833 CCV 791 exp 08/28"
                     value={newRenewal.payment_method}
                     onChange={(e) => setNewRenewal({ ...newRenewal, payment_method: e.target.value })}
                     className="w-full px-3 py-2 border rounded-xl text-xs dark:bg-gray-750 dark:text-white dark:border-gray-700"
                   />
+                  <div className="flex flex-wrap gap-1.5 mt-1.5">
+                    {['Nu - New Generation 2', 'NU mastercard', 'Tarjeta Virtual', 'Transferencia Bancaria', 'Nequi'].map(chip => (
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() => setNewRenewal({ ...newRenewal, payment_method: chip })}
+                        className={`px-2 py-0.5 text-3xs font-bold rounded cursor-pointer transition-colors ${
+                          newRenewal.payment_method === chip
+                            ? 'bg-purple-600 text-white'
+                            : 'bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-300'
+                        }`}
+                      >
+                        +{chip}
+                      </button>
+                    ))}
+                  </div>
                   <span className="text-[10px] text-gray-400 mt-1 block">
-                    Aquí se guarda el número, CCV y fecha de la tarjeta temporal.
+                    Aquí se guarda la tarjeta/método usado (CCV y fecha si aplica).
                   </span>
                 </div>
               </div>
