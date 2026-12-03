@@ -1230,7 +1230,7 @@ export const ClientsView: React.FC = () => {
                 setClients(prev => prev.map(c => {
                     const cPhone = (c.numero || c.Numero || '').toString().replace(/\D/g, '');
                     const rowMatch = cutModalClient.rowNumber ? c._rowNumber === cutModalClient.rowNumber : false;
-                    const phoneMatch = cPhone && cutModalClient.phone && cPhone === cutModalClient.phone && c.Streaming === cutModalClient.streaming;
+                    const phoneMatch = !cutModalClient.rowNumber && cPhone && cutModalClient.phone && cPhone === cutModalClient.phone && c.Streaming === cutModalClient.streaming;
                     if (rowMatch || phoneMatch) {
                         if (data.leaveSlotVirgin) {
                             return {
