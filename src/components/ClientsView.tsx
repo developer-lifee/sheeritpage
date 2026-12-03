@@ -1341,15 +1341,24 @@ export const ClientsView: React.FC = () => {
         new Set(clients.map(c => normalizeServiceName(c.Streaming)).filter(Boolean))
     ).sort((a, b) => a.localeCompare(b)) as string[];
 
-    const filtered = clients.filter(c => {
-        const daysLeft = getDaysRemaining(c.deben || c.vencimiento);
+    const isEmptySlotRow = (c: any) => {
+        const rawName = `${c?.Nombre || ''} ${c?.apellido || c?.Apellido || ''}`.trim().toLowerCase();
+        const cleanName = rawName.replace(/^(n\/a|libre|disponible|-|\.)+$/i, '').trim();
+        const cleanPhone = String(c?.numero || c?.Numero || c?.whatsapp || '').replace(/\D/g, '');
+        return !cleanName && cleanPhone.length < 7;
+    };
 
-        // Expiration payment filter matches
+    const filtered = clients.filter(c => {
+        const emptySlot = isEmptySlotRow(c);
+        const clientExpRaw = emptySlot ? '' : (c.deben || c.Columna4 || '');
+        const daysLeft = emptySlot ? 999 : getDaysRemaining(clientExpRaw);
+
+        // Expiration payment filter matches (nunca incluir cupos vacíos sin cliente en Vencidos ni Próximos)
         let statusMatches = true;
         if (filterPaymentStatus === 'proximos') {
-            statusMatches = daysLeft <= 7 && daysLeft >= 0;
+            statusMatches = !emptySlot && daysLeft <= 7 && daysLeft >= 0;
         } else if (filterPaymentStatus === 'vencidos') {
-            statusMatches = daysLeft < 0;
+            statusMatches = !emptySlot && daysLeft < 0;
         }
 
         // General search matches
@@ -2310,7 +2319,9 @@ export const ClientsView: React.FC = () => {
 
                                 return sortedFiltered.slice(0, visibleRowsCount).map((c, i) => {
                                     const phone = c.numero || c.Numero;
-                                    const daysLeft = getDaysRemaining(c.deben || c.vencimiento);
+                                    const emptySlot = isEmptySlotRow(c);
+                                    const clientExpRaw = emptySlot ? '' : (c.deben || c.Columna4 || '');
+                                    const daysLeft = emptySlot ? 999 : getDaysRemaining(clientExpRaw);
                                     const stream = (c.Streaming || c.Plataforma || '').toString().trim().toUpperCase();
                                     const email = (c.correo || c.Correo || c.account_email || '').toString().trim().toLowerCase();
                                     const groupKey = `${stream}:::${email}`;
@@ -2503,33 +2514,39 @@ export const ClientsView: React.FC = () => {
                                                         </div>
                                                     ) : (
                                                         <div className="flex flex-col group/venc relative">
-                                                            <div className="flex items-center gap-1.5">
-                                                                <span className="font-semibold">{formatExcelDate(c.deben || c.vencimiento)}</span>
-                                                                <button
-                                                                    onClick={() => {
-                                                                        const currentDateStr = formatExcelDate(c.deben || c.vencimiento);
-                                                                        let dateForPicker = currentDateStr;
-                                                                        if (!currentDateStr || currentDateStr === '-' || !currentDateStr.includes('-')) {
-                                                                            dateForPicker = new Date().toISOString().split('T')[0];
-                                                                        }
-                                                                        setEditingDateClient({
-                                                                            rowKey: `${phone}_${c.Streaming}_${i}`,
-                                                                            rowNumber: c._rowNumber,
-                                                                            phone,
-                                                                            streaming: c.Streaming || '',
-                                                                            date: dateForPicker
-                                                                        });
-                                                                    }}
-                                                                    className="p-1 text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 opacity-60 hover:opacity-100 transition-all rounded-md hover:bg-purple-50 dark:hover:bg-purple-900/30 cursor-pointer"
-                                                                    title="Editar fecha de vencimiento a tu gusto"
-                                                                >
-                                                                    <Calendar className="w-3.5 h-3.5" />
-                                                                </button>
-                                                            </div>
-                                                            {statusText && (
-                                                                <span className={`inline-block text-[10px] px-2 py-0.5 rounded-full mt-1.5 font-bold w-fit ${badgeBg} ${badgeColor}`}>
-                                                                    {statusText}
-                                                                </span>
+                                                            {emptySlot ? (
+                                                                <span className="text-xs text-gray-400 dark:text-gray-500 italic">—</span>
+                                                            ) : (
+                                                                <>
+                                                                    <div className="flex items-center gap-1.5">
+                                                                        <span className="font-semibold">{formatExcelDate(clientExpRaw)}</span>
+                                                                        <button
+                                                                            onClick={() => {
+                                                                                const currentDateStr = formatExcelDate(clientExpRaw);
+                                                                                let dateForPicker = currentDateStr;
+                                                                                if (!currentDateStr || currentDateStr === '-' || !currentDateStr.includes('-')) {
+                                                                                    dateForPicker = new Date().toISOString().split('T')[0];
+                                                                                }
+                                                                                setEditingDateClient({
+                                                                                    rowKey: `${phone}_${c.Streaming}_${i}`,
+                                                                                    rowNumber: c._rowNumber,
+                                                                                    phone,
+                                                                                    streaming: c.Streaming || '',
+                                                                                    date: dateForPicker
+                                                                                });
+                                                                            }}
+                                                                            className="p-1 text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 opacity-60 hover:opacity-100 transition-all rounded-md hover:bg-purple-50 dark:hover:bg-purple-900/30 cursor-pointer"
+                                                                            title="Editar fecha de vencimiento a tu gusto"
+                                                                        >
+                                                                            <Calendar className="w-3.5 h-3.5" />
+                                                                        </button>
+                                                                    </div>
+                                                                    {statusText && (
+                                                                        <span className={`inline-block text-[10px] px-2 py-0.5 rounded-full mt-1.5 font-bold w-fit ${badgeBg} ${badgeColor}`}>
+                                                                            {statusText}
+                                                                        </span>
+                                                                    )}
+                                                                </>
                                                             )}
                                                         </div>
                                                     )}
@@ -3037,7 +3054,7 @@ export const ClientsView: React.FC = () => {
                         <div className="p-6 space-y-4 text-xs">
                             {/* Detalles del Cliente y Contador de Días de Más */}
                             {(() => {
-                                const rawExp = cutModalClient.clientRow?.deben || cutModalClient.clientRow?.Columna4 || cutModalClient.clientRow?.vencimiento;
+                                const rawExp = cutModalClient.clientRow?.deben || cutModalClient.clientRow?.Columna4 || '';
                                 const daysLeft = getDaysRemaining(rawExp);
                                 const extraDays = daysLeft !== null && daysLeft < 0 ? Math.abs(daysLeft) : 0;
                                 return (
