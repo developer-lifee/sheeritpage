@@ -2891,7 +2891,13 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                             }`}
                           >
                             <div className="text-[10px] text-slate-400 mb-0.5">
-                              {m.direction === 'in' ? 'Cliente' : m.message_type === 'human' ? '👤 Tú (manual)' : '🤖 Bot'} •{' '}
+                              {m.direction === 'in'
+                                ? 'Cliente'
+                                : m.message_type === 'ad_greeting'
+                                  ? '📣 Saludo anuncio'
+                                  : m.message_type === 'human'
+                                    ? '👤 Tú (manual)'
+                                    : '🤖 Bot'} •{' '}
                               {new Date(m.created_at).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}
                             </div>
                             <div className="whitespace-pre-wrap">{m.body}</div>
