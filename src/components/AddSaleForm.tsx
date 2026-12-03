@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Plus, Trash2, Calculator, Send, CheckCircle2, X } from 'lucide-react';
 
 interface Plan {
@@ -61,6 +61,7 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
   const [customTotal, setCustomTotal] = useState<number | ''>('');
   const [hasCustomTotal, setHasCustomTotal] = useState(false);
   const [loading, setLoading] = useState(false);
+  const submittingRef = useRef(false);
   const [message, setMessage] = useState('');
 
   // Client verification / Renewal state
@@ -231,8 +232,10 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current || loading) return;
     if (!phone || !name || (selectedItems.length === 0 && !isRenewal)) return;
     
+    submittingRef.current = true;
     setLoading(true);
     const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
     
@@ -306,6 +309,7 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
     } catch (err) {
       setMessage('❌ Error de conexión con el backend.');
     } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   };
