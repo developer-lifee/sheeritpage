@@ -18,6 +18,7 @@ import { useWhatsAppContact } from './hooks/useWhatsAppContact';
 import { Sparkles, Bot } from 'lucide-react';
 import { RayTracingSupportPage } from './components/RayTracingSupportPage';
 import { RayTracingPrivacyPage } from './components/RayTracingPrivacyPage';
+import { LumiPrivacyPage } from './components/LumiPrivacyPage';
 import { PueblappSupportPage } from './components/PueblappSupportPage';
 import { PueblappPrivacyPage } from './components/PueblappPrivacyPage';
 import PortfolioShowcasePage from './components/PortfolioShowcasePage';
@@ -55,7 +56,7 @@ interface Platform {
   incident?: string;
 }
 
-export type ViewState = 'home' | 'support' | 'admin' | 'verificar' | 'servicios' | 'software' | 'raytracing-support' | 'raytracing-privacy' | 'pueblapp-support' | 'pueblapp-privacy' | 'portafolio' | 'evaluacion' | 'crear' | 'tienda' | 'mibot';
+export type ViewState = 'home' | 'support' | 'admin' | 'verificar' | 'servicios' | 'software' | 'raytracing-support' | 'raytracing-privacy' | 'lumi-privacy' | 'pueblapp-support' | 'pueblapp-privacy' | 'portafolio' | 'evaluacion' | 'crear' | 'tienda' | 'mibot';
 
 const AUTHORIZED_ADVISORS: { [email: string]: string } = {
   'esclepiades@hotmail.com': 'Esclepiades',
@@ -488,6 +489,7 @@ function AppContent() {
     if (path === '/portafolio' || path === '/portfolio' || path === '/proyectos' || path === '/trabajos') return 'portafolio';
     if (path === '/support/raytracinggame') return 'raytracing-support';
     if (path === '/support/raytracinggame/privacy') return 'raytracing-privacy';
+    if (path === '/support/lumi/privacy') return 'lumi-privacy';
     if (path === '/support/pueblapp' || path === '/support/puebloapp' || path === '/support/yaconecta') return 'pueblapp-support';
     if (path === '/support/pueblapp/privacy' || path === '/support/puebloapp/privacy' || path === '/support/yaconecta/privacy') return 'pueblapp-privacy';
     if (path === '/evaluacion' || path === '/test-asesor' || path === '/test-asesores' || path === '/simulador') return 'evaluacion';
@@ -554,6 +556,8 @@ function AppContent() {
       setCurrentView('raytracing-support');
     } else if (path === '/support/raytracinggame/privacy') {
       setCurrentView('raytracing-privacy');
+    } else if (path === '/support/lumi/privacy') {
+      setCurrentView('lumi-privacy');
     } else if (path === '/support/pueblapp' || path === '/support/puebloapp' || path === '/support/yaconecta') {
       setCurrentView('pueblapp-support');
     } else if (path === '/support/pueblapp/privacy' || path === '/support/puebloapp/privacy' || path === '/support/yaconecta/privacy') {
@@ -592,6 +596,8 @@ function AppContent() {
         setCurrentView('raytracing-support');
       } else if (currentPath === '/support/raytracinggame/privacy') {
         setCurrentView('raytracing-privacy');
+      } else if (currentPath === '/support/lumi/privacy') {
+        setCurrentView('lumi-privacy');
       } else if (currentPath === '/support/pueblapp' || currentPath === '/support/puebloapp' || currentPath === '/support/yaconecta') {
         setCurrentView('pueblapp-support');
       } else if (currentPath === '/support/pueblapp/privacy' || currentPath === '/support/puebloapp/privacy' || currentPath === '/support/yaconecta/privacy') {
@@ -625,6 +631,7 @@ function AppContent() {
     else if (view === 'portafolio') path = '/portafolio';
     else if (view === 'raytracing-support') path = '/support/raytracinggame';
     else if (view === 'raytracing-privacy') path = '/support/raytracinggame/privacy';
+    else if (view === 'lumi-privacy') path = '/support/lumi/privacy';
     else if (view === 'pueblapp-support') path = '/support/pueblapp';
     else if (view === 'pueblapp-privacy') path = '/support/pueblapp/privacy';
     else if (view === 'evaluacion') path = '/evaluacion';
@@ -928,6 +935,10 @@ function AppContent() {
 
       {currentView === 'raytracing-privacy' && (
         <RayTracingPrivacyPage />
+      )}
+
+      {currentView === 'lumi-privacy' && (
+        <LumiPrivacyPage />
       )}
 
       {currentView === 'pueblapp-support' && (
