@@ -457,11 +457,74 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
               const platName = currentPlat?.name || '';
               
               // Filtrar cuentas en stock que coincidan con la plataforma elegida
-              const matchedAccounts = availableAccounts.filter(acc => {
-                const accStream = (acc.streaming || '').toLowerCase();
-                const pName = platName.toLowerCase();
-                return accStream.includes(pName) || pName.includes(accStream);
-              });
+              const matchesAccountTier = (accStreamingRaw: string, platformLabel: string, selectedPlanLabel: string) => {
+                const accS = (accStreamingRaw || '').toLowerCase().trim();
+                const pL = (platformLabel || '').toLowerCase().trim();
+                const plL = (selectedPlanLabel || '').toLowerCase().trim();
+                const combined = `${pL} ${plL}`;
+
+                if (!accS) return false;
+
+                // Claude: separar estrictamente Pro, Pro x2, Max y Ultra/Max x5
+                if (combined.includes('claude')) {
+                  if (!accS.includes('claude')) return false;
+                  const wantUltra = /\b(ultra|x\s*5|5\s*x|100x|scale)\b/i.test(plL);
+                  const wantMax = !wantUltra && /\b(max|20x|25x|intensivo)\b/i.test(plL);
+                  const wantX2 = !wantUltra && !wantMax && /\b(x\s*2|2\s*x)\b/i.test(plL);
+                  const accUltra = /\b(ultra|x\s*5|5\s*x)\b/i.test(accS);
+                  const accMax = !accUltra && /\bmax\b/i.test(accS);
+                  const accX2 = !accUltra && !accMax && /\b(x\s*2|2\s*x)\b/i.test(accS);
+                  if (wantUltra) return accUltra;
+                  if (wantMax) return accMax;
+                  if (wantX2) return accX2;
+                  return !accUltra && !accMax && !accX2;
+                }
+
+                // ChatGPT / GPT: separar planes 4x/6x de estándar
+                if (/\b(chatgpt|gpt)\b/i.test(combined)) {
+                  if (!/\b(chatgpt|gpt)\b/i.test(accS)) return false;
+                  const wantHigh = /\b(4x|6x|pro)\b/i.test(plL);
+                  const accHigh = /\b(4x|6x|pro)\b/i.test(accS);
+                  return wantHigh === accHigh;
+                }
+
+                // Netflix: separar Extra de estándar
+                if (combined.includes('netflix')) {
+                  if (!accS.includes('netflix')) return false;
+                  return plL.includes('extra') === accS.includes('extra');
+                }
+
+                // HBO / Max: separar Platino de estándar
+                if (/\b(hbo|max)\b/i.test(pL) && !pL.includes('claude')) {
+                  if (!/\b(hbo|max)\b/i.test(accS) || accS.includes('claude')) return false;
+                  return /platino|platinum/i.test(plL) === /platino|platinum/i.test(accS);
+                }
+
+                // Apple: separar Apple One de Apple TV
+                if (combined.includes('apple')) {
+                  if (!accS.includes('apple')) return false;
+                  if (plL.includes('one') || pL.includes('one')) return accS.includes('one');
+                  if (plL.includes('tv') || pL.includes('tv')) return accS.includes('tv');
+                  return true;
+                }
+
+                // Platzi / Microsoft / Gemini: separar Compartida de Personal/Trimestral
+                if (/\b(platzi|microsoft|office|gemini)\b/i.test(combined)) {
+                  const baseKey = combined.includes('platzi') ? 'platzi' : combined.includes('gemini') ? 'gemini' : 'microsoft';
+                  if (!accS.includes(baseKey) && !(baseKey === 'microsoft' && accS.includes('office'))) return false;
+                  const wantComp = plL.includes('compartida');
+                  const accComp = accS.includes('compartida');
+                  return wantComp === accComp;
+                }
+
+                // Genérico (Disney, Prime, Paramount, Crunchyroll, Vix, Canva, Spotify, YouTube, etc.)
+                if (pL.includes('prime') || pL.includes('amazon')) return accS.includes('prime') || accS.includes('amazon');
+                return accS.includes(pL) || pL.includes(accS);
+              };
+
+              const matchedAccounts = availableAccounts
+                .filter(acc => matchesAccountTier(acc.streaming || '', platName, item.planName || ''))
+                .sort((a, b) => (Number(b.freeSlots || 0) - Number(a.freeSlots || 0)));
 
               const currentSearch = searchTerms[index] ?? '';
               const filteredPlatforms = platforms.filter(p => {
