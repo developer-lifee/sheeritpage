@@ -68,7 +68,7 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
   const [customerServices, setCustomerServices] = useState<any[]>([]);
   const [isVerifying, setIsVerifying] = useState(false);
   const [isRenewal, setIsRenewal] = useState(false);
-  const [selectedServiceToRenew, setSelectedServiceToRenew] = useState<any | null>(null);
+  const [selectedServicesToRenew, setSelectedServicesToRenew] = useState<any[]>([]);
   const [paymentMethod, setPaymentMethod] = useState('Nequi');
   const [customExpirationDate, setCustomExpirationDate] = useState('');
   const [operador, setOperador] = useState('');
@@ -241,15 +241,15 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
     
     // Prepare items based on mode
     let requestItems = [];
-    if (isRenewal && selectedServiceToRenew) {
-      requestItems = [{
-        platformName: selectedServiceToRenew.Streaming,
-        _rowNumber: selectedServiceToRenew._rowNumber || selectedServiceToRenew.rowNumber,
-        correo: selectedServiceToRenew.correo,
-        contraseña: selectedServiceToRenew.contraseña,
-        pin: selectedServiceToRenew['pin perfil'] || selectedServiceToRenew.pin || null,
-        deben: selectedServiceToRenew.deben || selectedServiceToRenew.vencimiento || null
-      }];
+    if (isRenewal && selectedServicesToRenew.length > 0) {
+      requestItems = selectedServicesToRenew.map(srv => ({
+        platformName: srv.Streaming,
+        _rowNumber: srv._rowNumber || srv.rowNumber,
+        correo: srv.correo,
+        contraseña: srv.contraseña,
+        pin: srv['pin perfil'] || srv.pin || null,
+        deben: srv.deben || srv.vencimiento || null
+      }));
     } else {
       requestItems = selectedItems.map(item => {
         const p = platforms.find(plt => String(plt.id) === String(item.platformId));
@@ -292,7 +292,7 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
         if (!initialName) setName('');
         setCustomerServices([]);
         setIsRenewal(false);
-        setSelectedServiceToRenew(null);
+        setSelectedServicesToRenew([]);
         setHasCustomTotal(false);
         setCustomTotal('');
         setCustomExpirationDate('');
@@ -375,66 +375,98 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
           </div>
         </div>
 
-        {/* Customer Active Services (for Renewals) */}
-        {customerServices.length > 0 && (
-          <div className="bg-blue-50/40 dark:bg-blue-900/10 p-5 rounded-2xl border border-blue-100 dark:border-blue-900/30 space-y-3">
-            <h3 className="text-sm font-black text-blue-900 dark:text-blue-200">Servicios Activos Encontrados (Selecciona uno para Renovar)</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {customerServices.map((service, index) => {
-                const serviceRow = service._rowNumber || service.rowNumber;
-                const isSelected = (selectedServiceToRenew?._rowNumber || selectedServiceToRenew?.rowNumber) === serviceRow && isRenewal;
-                return (
-                  <div key={index} className={`flex justify-between items-center p-3 rounded-xl border transition-all ${
-                    isSelected 
-                      ? 'bg-green-50 border-green-300 dark:bg-green-950/20 dark:border-green-900/50' 
-                      : 'bg-white border-gray-150 dark:bg-gray-750 dark:border-gray-700'
-                  }`}>
-                    <div className="min-w-0 pr-2">
-                      <span className="text-[10px] font-black text-brand-primary uppercase tracking-wider block">{service.Streaming}</span>
-                      <p className="text-xs font-bold text-gray-800 dark:text-gray-250 truncate">{service.correo}</p>
-                      <span className="text-[10px] text-gray-400 block mt-0.5">Vence: {service.deben || service.vencimiento}</span>
-                    </div>
-                    <button
-                      type="button"
+        {/* Customer Active Services (for Renewals - Multi-Select) */}
+        {customerServices.length > 0 && (() => {
+          const syncRenewalItems = (nextServices: any[]) => {
+            setSelectedServicesToRenew(nextServices);
+            setIsRenewal(nextServices.length > 0);
+            const mappedItems = nextServices
+              .map(srv => {
+                const cleanPlatName = String(srv.Streaming || '').split(' ')[0].toLowerCase();
+                const matchedPlat = platforms.find(p => p.name.toLowerCase().includes(cleanPlatName));
+                return matchedPlat ? { platformId: String(matchedPlat.id), planName: matchedPlat.plans[0]?.name || '' } : null;
+              })
+              .filter(Boolean) as { platformId: string; planName: string }[];
+            setSelectedItems(mappedItems);
+          };
+          const allSelected = selectedServicesToRenew.length === customerServices.length && customerServices.length > 0;
+          return (
+            <div className="bg-blue-50/40 dark:bg-blue-900/10 p-5 rounded-2xl border border-blue-100 dark:border-blue-900/30 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-black text-blue-900 dark:text-blue-200">
+                  Servicios Activos Encontrados (Selecciona uno o varios para Renovar)
+                </h3>
+                {customerServices.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => syncRenewalItems(allSelected ? [] : [...customerServices])}
+                    className={`px-3 py-1 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer ${
+                      allSelected
+                        ? 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200'
+                        : 'bg-green-600 hover:bg-green-700 text-white shadow-xs'
+                    }`}
+                  >
+                    {allSelected ? 'Desmarcar todos' : `✓ Renovar todos (${customerServices.length})`}
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {customerServices.map((service, index) => {
+                  const serviceRow = service._rowNumber || service.rowNumber;
+                  const isSelected = isRenewal && selectedServicesToRenew.some(s => (s._rowNumber || s.rowNumber) === serviceRow);
+                  return (
+                    <div
+                      key={index}
                       onClick={() => {
-                        setIsRenewal(true);
-                        setSelectedServiceToRenew(service);
-                        // Try matching platform id if available to compute totals
-                        const cleanPlatName = String(service.Streaming).split(' ')[0].toLowerCase();
-                        const matchedPlat = platforms.find(p => p.name.toLowerCase().includes(cleanPlatName));
-                        if (matchedPlat) {
-                          setSelectedItems([{ platformId: matchedPlat.id, planName: matchedPlat.plans[0]?.name || '' }]);
-                        }
+                        const next = isSelected
+                          ? selectedServicesToRenew.filter(s => (s._rowNumber || s.rowNumber) !== serviceRow)
+                          : [...selectedServicesToRenew, service];
+                        syncRenewalItems(next);
                       }}
-                      className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black tracking-wider uppercase transition-all ${
+                      className={`flex justify-between items-center p-3 rounded-xl border transition-all cursor-pointer ${
                         isSelected
-                          ? 'bg-green-600 text-white shadow-sm'
-                          : 'bg-brand-primary/10 text-brand-primary hover:bg-brand-primary/25'
+                          ? 'bg-green-50 border-green-400 dark:bg-green-950/30 dark:border-green-700 ring-1 ring-green-400/40'
+                          : 'bg-white border-gray-150 dark:bg-gray-750 dark:border-gray-700 hover:border-brand-primary/50'
                       }`}
                     >
-                      {isSelected ? '✓ Activo' : 'Renovar'}
-                    </button>
-                  </div>
-                );
-              })}
+                      <div className="min-w-0 pr-2">
+                        <span className="text-[10px] font-black text-brand-primary uppercase tracking-wider block">{service.Streaming}</span>
+                        <p className="text-xs font-bold text-gray-800 dark:text-gray-250 truncate">{service.correo}</p>
+                        <span className="text-[10px] text-gray-400 block mt-0.5">Vence: {service.deben || service.vencimiento}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black tracking-wider uppercase transition-all shrink-0 ${
+                          isSelected
+                            ? 'bg-green-600 text-white shadow-sm'
+                            : 'bg-brand-primary/10 text-brand-primary hover:bg-brand-primary/25'
+                        }`}
+                      >
+                        {isSelected ? '✓ Elegido' : 'Renovar'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Renewal Banner */}
-        {isRenewal && selectedServiceToRenew && (
-          <div className="bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-900/50 p-4 rounded-xl flex justify-between items-center text-xs">
+        {isRenewal && selectedServicesToRenew.length > 0 && (
+          <div className="bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-900/50 p-4 rounded-xl flex justify-between items-center gap-3 text-xs">
             <span className="text-green-800 dark:text-green-300 font-medium">
-              <b>Modo Renovación Activo:</b> Se renovará el servicio <b>{selectedServiceToRenew.Streaming}</b> ({selectedServiceToRenew.correo}).
+              <b>Modo Renovación Activo ({selectedServicesToRenew.length}):</b> Se renovarán{' '}
+              <b>{selectedServicesToRenew.map(s => s.Streaming).join(', ')}</b> en un solo paso.
             </span>
             <button
               type="button"
               onClick={() => {
                 setIsRenewal(false);
-                setSelectedServiceToRenew(null);
+                setSelectedServicesToRenew([]);
                 setSelectedItems([]);
               }}
-              className="text-red-500 hover:underline font-bold"
+              className="text-red-500 hover:underline font-bold shrink-0"
             >
               Cambiar a Venta Nueva
             </button>
