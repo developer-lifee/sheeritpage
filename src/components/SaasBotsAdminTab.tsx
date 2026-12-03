@@ -73,12 +73,21 @@ export const SaasBotsAdminTab: React.FC<SaasBotsAdminTabProps> = ({ adminPasswor
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
+  const getAdminHeaders = () => {
+    const token = typeof window !== 'undefined' ? (localStorage.getItem('ticket_agent_token') || '') : '';
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    if (adminPassword) headers['x-admin-password'] = adminPassword;
+    return headers;
+  };
+
   const fetchTenants = async () => {
     setLoading(true);
     try {
+      const headers = getAdminHeaders();
       const [res, bugsRes] = await Promise.all([
-        fetch(`${getApiUrl()}/api/admin/saas-bots?password=${encodeURIComponent(adminPassword)}`),
-        fetch(`${getApiUrl()}/api/admin/saas-bots/bug-tickets?password=${encodeURIComponent(adminPassword)}`)
+        fetch(`${getApiUrl()}/api/admin/saas-bots?password=${encodeURIComponent(adminPassword || '')}`, { headers }),
+        fetch(`${getApiUrl()}/api/admin/saas-bots/bug-tickets?password=${encodeURIComponent(adminPassword || '')}`, { headers })
       ]);
       const [data, bugsData] = await Promise.all([res.json(), bugsRes.json()]);
       if (data.success && Array.isArray(data.tenants)) {
@@ -107,7 +116,7 @@ export const SaasBotsAdminTab: React.FC<SaasBotsAdminTabProps> = ({ adminPasswor
     try {
       const res = await fetch(`${getApiUrl()}/api/admin/saas-bots/bug-tickets/${ticketId}/status`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAdminHeaders(),
         body: JSON.stringify({
           password: adminPassword,
           status: draft.status,
@@ -137,7 +146,7 @@ export const SaasBotsAdminTab: React.FC<SaasBotsAdminTabProps> = ({ adminPasswor
     try {
       const res = await fetch(`${getApiUrl()}/api/admin/saas-bots/${tenant.id}/modules`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAdminHeaders(),
         body: JSON.stringify({ password: adminPassword, modules: next })
       });
       const data = await res.json();
@@ -175,7 +184,7 @@ export const SaasBotsAdminTab: React.FC<SaasBotsAdminTabProps> = ({ adminPasswor
     try {
       const res = await fetch(`${getApiUrl()}/api/admin/saas-bots/${tenant.id}/renew`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAdminHeaders(),
         body: JSON.stringify({ password: adminPassword, durationDays: 30, amountPaid, syncToCashFlow: true })
       });
       const data = await res.json();
@@ -203,7 +212,7 @@ export const SaasBotsAdminTab: React.FC<SaasBotsAdminTabProps> = ({ adminPasswor
     try {
       const res = await fetch(`${getApiUrl()}/api/admin/saas-bots/${tenant.id}/send-billing`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAdminHeaders(),
         body: JSON.stringify({ password: adminPassword, phone: phone.trim() })
       });
       const data = await res.json();
@@ -214,6 +223,27 @@ export const SaasBotsAdminTab: React.FC<SaasBotsAdminTabProps> = ({ adminPasswor
       });
     } catch (err: any) {
       setBanner({ type: 'err', text: err.message });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleOpenClientStudio = async (tenant: SaasTenantAdminItem) => {
+    setBusyKey(`imp_${tenant.id}`);
+    setBanner(null);
+    try {
+      const res = await fetch(`${getApiUrl()}/api/admin/saas-bots/${tenant.id}/impersonate`, {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ password: adminPassword })
+      });
+      const data = await res.json();
+      if (!data.success || !data.loginUrl) {
+        throw new Error(data.message || 'No se pudo generar acceso al estudio del cliente.');
+      }
+      window.open(data.loginUrl, '_blank', 'noopener,noreferrer');
+    } catch (err: any) {
+      setBanner({ type: 'err', text: err.message || 'Error abriendo el panel del cliente.' });
     } finally {
       setBusyKey(null);
     }
@@ -326,6 +356,16 @@ export const SaasBotsAdminTab: React.FC<SaasBotsAdminTabProps> = ({ adminPasswor
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={busyKey === `imp_${t.id}`}
+                        onClick={() => handleOpenClientStudio(t)}
+                        className="px-3 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/40 text-indigo-700 dark:text-indigo-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                        title="Abrir el panel /mi-bot de este cliente en modo soporte (sin cambiar su clave)"
+                      >
+                        <span>👁️ {busyKey === `imp_${t.id}` ? 'Abriendo...' : 'Ver su /mi-bot'}</span>
+                      </button>
+
                       <button
                         type="button"
                         disabled={busyKey === `bill_${t.id}`}
