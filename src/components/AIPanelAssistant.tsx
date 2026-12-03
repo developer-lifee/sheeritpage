@@ -18,6 +18,46 @@ interface AIPanelAssistantProps {
   onOpenDateQuery?: (dateStr?: string) => void;
 }
 
+const renderInlineMarkdown = (text: string): React.ReactNode[] => {
+  const tokenRegex = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*|https?:\/\/[^\s)]+)/g;
+  const parts: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let keyIdx = 0;
+
+  while ((match = tokenRegex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(text.slice(lastIndex, match.index));
+    }
+    const token = match[0];
+    if (token.startsWith('**') && token.endsWith('**')) {
+      parts.push(<strong key={keyIdx++} className="font-bold text-white">{token.slice(2, -2)}</strong>);
+    } else if (token.startsWith('`') && token.endsWith('`')) {
+      parts.push(
+        <code key={keyIdx++} className="px-1.5 py-0.5 rounded bg-slate-900/90 text-indigo-300 font-mono text-[12px] border border-slate-700/70">
+          {token.slice(1, -1)}
+        </code>
+      );
+    } else if (token.startsWith('*') && token.endsWith('*')) {
+      parts.push(<em key={keyIdx++} className="italic text-slate-300">{token.slice(1, -1)}</em>);
+    } else if (token.startsWith('http://') || token.startsWith('https://')) {
+      parts.push(
+        <a key={keyIdx++} href={token} target="_blank" rel="noopener noreferrer" className="text-indigo-300 underline hover:text-indigo-200 break-all">
+          {token}
+        </a>
+      );
+    } else {
+      parts.push(token);
+    }
+    lastIndex = tokenRegex.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    parts.push(text.slice(lastIndex));
+  }
+  return parts;
+};
+
 export const AIPanelAssistant: React.FC<AIPanelAssistantProps> = ({
   activeTab = 'tickets',
   agentEmail = '',
@@ -171,8 +211,8 @@ export const AIPanelAssistant: React.FC<AIPanelAssistantProps> = ({
         <div
           className={`fixed z-50 transition-all duration-300 flex flex-col bg-slate-900 text-slate-100 shadow-2xl border border-slate-700/80 backdrop-blur-xl ${
             isExpanded
-              ? 'inset-4 rounded-3xl'
-              : 'bottom-4 right-4 w-full max-w-md h-[600px] rounded-2xl'
+              ? 'inset-3 sm:inset-5 rounded-3xl'
+              : 'bottom-4 right-4 w-[540px] max-w-[95vw] h-[74vh] max-h-[760px] rounded-2xl'
           }`}
         >
           {/* Header */}
@@ -190,13 +230,14 @@ export const AIPanelAssistant: React.FC<AIPanelAssistantProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               <button
                 onClick={() => setIsExpanded(!isExpanded)}
-                className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors"
-                title={isExpanded ? 'Restaurar tamaño' : 'Maximizar'}
+                className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-slate-300 hover:text-white bg-slate-800/80 hover:bg-slate-700 border border-slate-700/70 rounded-lg transition-colors"
+                title={isExpanded ? 'Restaurar tamaño' : 'Expandir a pantalla completa'}
               >
-                {isExpanded ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                {isExpanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                <span>{isExpanded ? 'Reducir' : 'Ampliar'}</span>
               </button>
               <button
                 onClick={() => setIsOpen(false)}
@@ -224,12 +265,28 @@ export const AIPanelAssistant: React.FC<AIPanelAssistantProps> = ({
                       : 'bg-slate-800/90 text-slate-200 border border-slate-700/60 rounded-bl-none'
                   }`}
                 >
-                  <div className="whitespace-pre-wrap leading-relaxed font-sans text-[13px]">
+                  <div className="whitespace-pre-wrap leading-relaxed font-sans text-[13px] space-y-1">
                     {msg.text.split('\n').map((line, idx) => {
-                      if (line.startsWith('• ') || line.startsWith('- ')) {
-                        return <div key={idx} className="ml-2 my-0.5">• {line.substring(2)}</div>;
+                      const trimmed = line.trim();
+                      if (trimmed.startsWith('• ') || trimmed.startsWith('- ')) {
+                        return (
+                          <div key={idx} className="ml-2 flex gap-1.5 items-start">
+                            <span className="text-indigo-400 mt-0.5">•</span>
+                            <span className="flex-1">{renderInlineMarkdown(trimmed.substring(2))}</span>
+                          </div>
+                        );
                       }
-                      return <p key={idx} className={line === '' ? 'h-2' : 'my-0.5'}>{line}</p>;
+                      if (trimmed.startsWith('> ')) {
+                        return (
+                          <div key={idx} className="border-l-2 border-indigo-400/70 pl-2.5 py-0.5 bg-slate-900/50 rounded-r text-slate-200">
+                            {renderInlineMarkdown(trimmed.substring(2))}
+                          </div>
+                        );
+                      }
+                      if (trimmed === '') {
+                        return <div key={idx} className="h-1.5" />;
+                      }
+                      return <p key={idx} className="my-0.5">{renderInlineMarkdown(line)}</p>;
                     })}
                   </div>
 
