@@ -589,7 +589,7 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
                   </div>
 
                   {/* Correo del Cliente (Customer Mail) para plataformas con correo personal */}
-                  {/youtube|spotify|extra|personal|microsoft|canva|apple|duolingo|gemini|platzi/i.test(`${selectedPlat?.name || ''} ${item.planName || ''}`) && (
+                  {/youtube|spotify|extra|personal|microsoft|canva|apple|duolingo|gemini|platzi/i.test(`${currentPlat?.name || ''} ${item.planName || ''}`) && (
                     <div className="bg-sky-50/70 dark:bg-sky-950/20 p-3 rounded-xl border border-sky-200/70 dark:border-sky-800/40 flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
                       <span className="text-sky-900 dark:text-sky-200 font-bold whitespace-nowrap">📧 Correo del Cliente:</span>
                       <input
@@ -603,7 +603,7 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
                   )}
 
                   {/* Operador de Internet (ISP) para Netflix / Disney */}
-                  {/netflix|disney/i.test(selectedPlat?.name || '') && (
+                  {/netflix|disney/i.test(currentPlat?.name || '') && (
                     <div className="bg-amber-50/70 dark:bg-amber-950/20 p-3 rounded-xl border border-amber-200/70 dark:border-amber-800/40 flex flex-col gap-2 text-xs">
                       <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                         <span className="text-amber-900 dark:text-amber-200 font-bold whitespace-nowrap">📡 Operador de Internet:</span>
