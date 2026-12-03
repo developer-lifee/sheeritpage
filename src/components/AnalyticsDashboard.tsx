@@ -192,7 +192,11 @@ export const AnalyticsDashboard: React.FC = () => {
   const [timeframe, setTimeframe] = useState<string>('all_time');
 
   // Sub-tabs State
-  const [subTab, setSubTab] = useState<'intelligence' | 'deep_mines' | 'financial' | 'free_profiles' | 'traffic'>('intelligence');
+  const [subTab, setSubTab] = useState<'intelligence' | 'deep_mines' | 'financial' | 'free_profiles' | 'support_pain' | 'traffic'>('intelligence');
+  const [supportPainData, setSupportPainData] = useState<any>(null);
+  const [loadingSupportPain, setLoadingSupportPain] = useState(false);
+  const [supportPainDays, setSupportPainDays] = useState<number>(30);
+  const [expandedPainPlat, setExpandedPainPlat] = useState<string | null>(null);
   const [execData, setExecData] = useState<ExecutiveAnalyticsData | null>(null);
   const [loadingExec, setLoadingExec] = useState(false);
   const [execMonths, setExecMonths] = useState<number>(6);
@@ -475,11 +479,33 @@ export const AnalyticsDashboard: React.FC = () => {
     }
   }, [subTab, execMonths]);
 
+  const fetchSupportPain = async (daysParam: number = supportPainDays) => {
+    setLoadingSupportPain(true);
+    try {
+      const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
+      const res = await fetch(`${apiUrl}/api/admin/analytics/support-pain?days=${daysParam}`);
+      const data = await res.json();
+      if (data && data.success) {
+        setSupportPainData(data);
+      }
+    } catch (e) {
+      console.error('Error cargando analítica de lidia y soporte:', e);
+    } finally {
+      setLoadingSupportPain(false);
+    }
+  };
+
   useEffect(() => {
     if (subTab === 'free_profiles' && !profilesData) {
       fetchFreeProfiles();
     }
   }, [subTab]);
+
+  useEffect(() => {
+    if (subTab === 'support_pain') {
+      fetchSupportPain(supportPainDays);
+    }
+  }, [subTab, supportPainDays]);
 
   useEffect(() => {
     if (subTab === 'traffic') {
@@ -756,6 +782,17 @@ export const AnalyticsDashboard: React.FC = () => {
             {profilesData && (
               <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${subTab === 'free_profiles' ? 'bg-emerald-800 text-white' : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400'}`}>
                 {profilesData.summary.totalLibres}
+              </span>
+            )}
+          </button>
+          <button
+            onClick={() => setSubTab('support_pain')}
+            className={`px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${subTab === 'support_pain' ? 'bg-rose-600 text-white shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'}`}
+          >
+            🔥 Lidia & Soporte
+            {supportPainData?.summary?.totalSupportMsgs > 0 && (
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${subTab === 'support_pain' ? 'bg-rose-800 text-white' : 'bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300'}`}>
+                {supportPainData.summary.totalSupportMsgs}
               </span>
             )}
           </button>
@@ -2286,6 +2323,166 @@ export const AnalyticsDashboard: React.FC = () => {
             </>
           )}
 
+        </div>
+      )}
+
+      {subTab === 'support_pain' && (
+        <div className="space-y-6 animate-fadeIn">
+          <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h3 className="text-base font-black text-gray-800 dark:text-white flex items-center gap-2">
+                🔥 Lidia & Carga de Soporte por Plataforma
+              </h3>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                Cruce en vivo de mensajes reales de fallas/códigos en WhatsApp contra clientes activos (índice de lidia por cada 100 clientes). Haz clic en cualquier plataforma para ver los mensajes reales.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <select
+                value={supportPainDays}
+                onChange={(e) => setSupportPainDays(Number(e.target.value))}
+                className="px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 dark:bg-gray-900 dark:text-white text-xs font-bold"
+              >
+                <option value={7}>Últimos 7 días</option>
+                <option value={15}>Últimos 15 días</option>
+                <option value={30}>Últimos 30 días</option>
+                <option value={60}>Últimos 60 días</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => fetchSupportPain(supportPainDays)}
+                disabled={loadingSupportPain}
+                className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+              >
+                {loadingSupportPain ? 'Analizando...' : 'Actualizar'}
+              </button>
+            </div>
+          </div>
+
+          {loadingSupportPain && !supportPainData ? (
+            <div className="text-center py-12 text-sm text-gray-400">Analizando conversaciones de soporte...</div>
+          ) : supportPainData ? (() => {
+            const CAUSE_LABELS: Record<string, string> = {
+              codigos: '🔐 Códigos / Links',
+              clave_acceso: '🔑 Clave / Acceso',
+              hogar_dispositivos: '🏠 Hogar / Dispositivos',
+              caida_error: '⚠️ Caída / Error',
+              otros: '💬 Otros soporte',
+              ninguna: '✅ Sin fallas'
+            };
+            const sum = supportPainData.summary || {};
+            return (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl border border-rose-200 dark:border-rose-900/50 shadow-xs">
+                    <span className="text-[11px] font-bold uppercase text-rose-500">Mayor Índice de Lidia</span>
+                    <div className="text-xl font-black text-gray-900 dark:text-white mt-1">{sum.topByPain?.platform || 'N/A'}</div>
+                    <div className="text-xs text-gray-500 mt-0.5">{sum.topByPain ? `${sum.topByPain.painIndex} msgs / 100 clientes` : '-'}</div>
+                  </div>
+                  <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl border border-amber-200 dark:border-amber-900/50 shadow-xs">
+                    <span className="text-[11px] font-bold uppercase text-amber-600">Mayor Volumen Total</span>
+                    <div className="text-xl font-black text-gray-900 dark:text-white mt-1">{sum.topByVolume?.platform || 'N/A'}</div>
+                    <div className="text-xs text-gray-500 mt-0.5">{sum.topByVolume ? `${sum.topByVolume.supportMsgs} mensajes (${sum.topByVolume.activeClients} activos)` : '-'}</div>
+                  </div>
+                  <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-xs">
+                    <span className="text-[11px] font-bold uppercase text-gray-500">Total Mensajes Soporte</span>
+                    <div className="text-xl font-black text-gray-900 dark:text-white mt-1">{sum.totalSupportMsgs || 0}</div>
+                    <div className="text-xs text-gray-500 mt-0.5">Últimos {supportPainData.days} días</div>
+                  </div>
+                  <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl border border-indigo-200 dark:border-indigo-900/50 shadow-xs">
+                    <span className="text-[11px] font-bold uppercase text-indigo-500">Causa #1 Global</span>
+                    <div className="text-lg font-black text-gray-900 dark:text-white mt-1">{CAUSE_LABELS[sum.topGlobalCause] || sum.topGlobalCause}</div>
+                    <div className="text-xs text-gray-500 mt-0.5">{sum.globalCauses?.[sum.topGlobalCause] || 0} reportes detectados</div>
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 text-[11px] uppercase text-gray-500">
+                          <th className="py-3 px-4">Plataforma</th>
+                          <th className="py-3 px-3 text-center">Clientes Activos</th>
+                          <th className="py-3 px-3 text-center">Msgs Soporte</th>
+                          <th className="py-3 px-3 text-center">Índice Lidia / 100</th>
+                          <th className="py-3 px-4">Desglose de Causas</th>
+                          <th className="py-3 px-4 text-right">Muestras Reales</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y dark:divide-gray-700/60">
+                        {(supportPainData.platforms || []).map((p: any) => {
+                          const isOpen = expandedPainPlat === p.platform;
+                          const badgeCls = p.painIndex >= 60
+                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                            : p.painIndex >= 25
+                              ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                              : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300';
+                          return (
+                            <React.Fragment key={p.platform}>
+                              <tr
+                                onClick={() => setExpandedPainPlat(isOpen ? null : p.platform)}
+                                className="hover:bg-gray-50 dark:hover:bg-gray-750/50 cursor-pointer transition-colors"
+                              >
+                                <td className="py-3 px-4 font-black text-gray-800 dark:text-gray-100">{p.platform}</td>
+                                <td className="py-3 px-3 text-center font-mono text-gray-600 dark:text-gray-300">{p.activeClients}</td>
+                                <td className="py-3 px-3 text-center font-black text-gray-900 dark:text-white">{p.supportMsgs}</td>
+                                <td className="py-3 px-3 text-center">
+                                  <span className={`px-2.5 py-1 rounded-full font-black text-[11px] ${badgeCls}`}>
+                                    {p.painIndex}
+                                  </span>
+                                </td>
+                                <td className="py-3 px-4">
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {p.causes?.codigos > 0 && <span className="px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold">🔐 Códigos: {p.causes.codigos}</span>}
+                                    {p.causes?.clave_acceso > 0 && <span className="px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-[10px] font-bold">🔑 Clave: {p.causes.clave_acceso}</span>}
+                                    {p.causes?.hogar_dispositivos > 0 && <span className="px-2 py-0.5 rounded bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 text-[10px] font-bold">🏠 Hogar/Disp: {p.causes.hogar_dispositivos}</span>}
+                                    {p.causes?.caida_error > 0 && <span className="px-2 py-0.5 rounded bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-[10px] font-bold">⚠️ Falla/Error: {p.causes.caida_error}</span>}
+                                    {p.causes?.otros > 0 && <span className="px-2 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 text-[10px] font-bold">💬 Otros: {p.causes.otros}</span>}
+                                    {p.supportMsgs === 0 && <span className="text-[10px] text-emerald-600 font-bold">✅ Sin reportes</span>}
+                                  </div>
+                                </td>
+                                <td className="py-3 px-4 text-right">
+                                  {p.samples?.length > 0 ? (
+                                    <span className="text-[11px] font-bold text-brand-primary hover:underline">
+                                      {isOpen ? 'Ocultar ▲' : `Ver ${p.samples.length} msgs ▼`}
+                                    </span>
+                                  ) : (
+                                    <span className="text-gray-400 text-[10px]">—</span>
+                                  )}
+                                </td>
+                              </tr>
+                              {isOpen && p.samples?.length > 0 && (
+                                <tr className="bg-gray-50/80 dark:bg-gray-900/40">
+                                  <td colSpan={6} className="p-4">
+                                    <div className="text-[11px] font-bold text-gray-500 uppercase mb-2">
+                                      Últimos mensajes reales de soporte en {p.platform}:
+                                    </div>
+                                    <div className="space-y-1.5">
+                                      {p.samples.map((s: any, idx: number) => (
+                                        <div key={idx} className="p-2.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex flex-wrap items-start justify-between gap-2 text-xs">
+                                          <div className="space-y-0.5 max-w-3xl">
+                                            <span className="font-mono text-[10px] text-gray-400">{s.phone} · {s.date}</span>
+                                            <p className="text-gray-800 dark:text-gray-200">"{s.text}"</p>
+                                          </div>
+                                          <span className="px-2 py-0.5 rounded-lg bg-gray-100 dark:bg-gray-700 text-[10px] font-bold text-gray-600 dark:text-gray-300 shrink-0">
+                                            {CAUSE_LABELS[s.cause] || s.cause}
+                                          </span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </td>
+                                </tr>
+                              )}
+                            </React.Fragment>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </>
+            );
+          })() : null}
         </div>
       )}
 
