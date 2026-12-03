@@ -556,6 +556,8 @@ export const ClientsView: React.FC = () => {
     const [customCutReason, setCustomCutReason] = useState<string>('');
     const [resetDevices, setResetDevices] = useState<boolean>(true);
     const [isCuttingService, setIsCuttingService] = useState<boolean>(false);
+    const [selectedCutRowNumbers, setSelectedCutRowNumbers] = useState<number[]>([]);
+    const [batchCutModalOpen, setBatchCutModalOpen] = useState<boolean>(false);
     const [manualResetClient, setManualResetClient] = useState<{
         phone: string;
         name: string;
@@ -1130,6 +1132,75 @@ export const ClientsView: React.FC = () => {
     };
 
     const [saveOverdueDebt, setSaveOverdueDebt] = useState(true);
+
+    const toggleCutRowSelection = (rowNumber?: number) => {
+        if (!rowNumber) return;
+        setSelectedCutRowNumbers(prev =>
+            prev.includes(rowNumber) ? prev.filter(n => n !== rowNumber) : [...prev, rowNumber]
+        );
+    };
+
+    const executeBatchCutServices = async () => {
+        const selectedRows = clients.filter(c => c._rowNumber && selectedCutRowNumbers.includes(c._rowNumber));
+        if (selectedRows.length === 0) return;
+        setIsCuttingService(true);
+        const finalReason = cutReason === 'OTRO' ? (customCutReason || 'Corte manual') : cutReason;
+        const hasAnyAi = selectedRows.some(r => /gpt|chatgpt|claude/i.test(r.Streaming || ''));
+        try {
+            const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
+            const res = await fetch(`${apiUrl}/api/admin/client/cut-services-batch`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    items: selectedRows.map(r => ({
+                        rowNumber: r._rowNumber,
+                        phone: (r.numero || r.Numero || r.whatsapp || '').toString().replace(/\D/g, ''),
+                        streaming: r.Streaming || '',
+                        email: r.correo || ''
+                    })),
+                    reason: finalReason,
+                    resetDevices: hasAnyAi ? resetDevices : false,
+                    leaveSlotVirgin: true,
+                    saveOverdueDebt,
+                    agentName: currentAgentName,
+                    ...getCurrentActor(),
+                    password: 'admin123'
+                })
+            });
+            const data = await res.json();
+            if (data.success) {
+                const cutSet = new Set<number>(data.cutRowNumbers || []);
+                setClients(prev => prev.map(c => {
+                    if (c._rowNumber && cutSet.has(c._rowNumber)) {
+                        return {
+                            ...c,
+                            Nombre: '',
+                            Apellido: '',
+                            apellido: '',
+                            numero: '',
+                            Numero: '',
+                            whatsapp: '',
+                            deben: '',
+                            Columna4: '',
+                            vencimiento: '',
+                            observaciones: ''
+                        };
+                    }
+                    return c;
+                }));
+                setSelectedCutRowNumbers([]);
+                setBatchCutModalOpen(false);
+                setRenewalSuccessToast(data.message || `✂️ ${cutSet.size} cuenta(s) cortadas correctamente.`);
+                setTimeout(() => setRenewalSuccessToast(null), 5000);
+            } else {
+                alert(data.message || data.error || 'Error al aplicar corte masivo.');
+            }
+        } catch (err: any) {
+            alert(`Error de red al cortar en lote: ${err.message}`);
+        } finally {
+            setIsCuttingService(false);
+        }
+    };
 
     const executeCutService = async () => {
         if (!cutModalClient) return;
@@ -2063,16 +2134,68 @@ export const ClientsView: React.FC = () => {
                 <p className="text-center py-10 dark:text-gray-400">Cargando base de datos de clientes...</p>
             ) : (
                 <div className="overflow-x-auto responsive-table" ref={popoverRef}>
+                    {!showBulkSender && selectedCutRowNumbers.length > 0 && (
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 shadow-xs">
+                            <div className="flex items-center gap-2 text-xs font-bold text-rose-800 dark:text-rose-200">
+                                <Scissors className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+                                <span>{selectedCutRowNumbers.length} cuenta(s) seleccionada(s) para corte rápido</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedCutRowNumbers([])}
+                                    className="px-3 py-1.5 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-white/70 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+                                >
+                                    Limpiar
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setCutReason('Mora > 3 días / No renovó');
+                                        setCustomCutReason('');
+                                        setBatchCutModalOpen(true);
+                                    }}
+                                    className="px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                                >
+                                    <Scissors className="w-3.5 h-3.5" />
+                                    Cortar {selectedCutRowNumbers.length} a la vez
+                                </button>
+                            </div>
+                        </div>
+                    )}
                     <table className="w-full text-left border-collapse">
                         <thead>
                             <tr className="border-b dark:border-gray-700 bg-gray-50/50 dark:bg-gray-900/25">
-                                {showBulkSender && (
+                                {showBulkSender ? (
                                     <th className="py-3 px-4 text-sm font-semibold text-gray-600 dark:text-gray-300 text-center w-12">
                                         <input
                                             type="checkbox"
                                             checked={selectedClientPhones.length === filtered.length && filtered.length > 0}
                                             onChange={handleToggleSelectAllClients}
                                             className="rounded border-gray-300 text-brand-primary focus:ring-brand-primary cursor-pointer w-4 h-4"
+                                        />
+                                    </th>
+                                ) : (
+                                    <th className="py-3 px-3 text-sm font-semibold text-gray-600 dark:text-gray-300 text-center w-10" title="Seleccionar cuentas para cortar varias a la vez">
+                                        <input
+                                            type="checkbox"
+                                            checked={
+                                                filtered.length > 0 &&
+                                                filtered.filter(r => r._rowNumber && (r.Nombre || r.numero)).length > 0 &&
+                                                filtered.filter(r => r._rowNumber && (r.Nombre || r.numero)).every(r => selectedCutRowNumbers.includes(r._rowNumber))
+                                            }
+                                            onChange={(e) => {
+                                                const selectable = filtered
+                                                    .filter(r => r._rowNumber && (r.Nombre || r.numero))
+                                                    .map(r => r._rowNumber as number);
+                                                if (e.target.checked) {
+                                                    setSelectedCutRowNumbers(prev => Array.from(new Set([...prev, ...selectable])));
+                                                } else {
+                                                    const selSet = new Set(selectable);
+                                                    setSelectedCutRowNumbers(prev => prev.filter(n => !selSet.has(n)));
+                                                }
+                                            }}
+                                            className="rounded border-gray-300 text-rose-600 focus:ring-rose-500 cursor-pointer w-4 h-4"
                                         />
                                     </th>
                                 )}
@@ -2242,7 +2365,7 @@ export const ClientsView: React.FC = () => {
                                     return (
                                         <React.Fragment key={i}>
                                             <tr className={`border-b dark:border-gray-700/60 hover:bg-gray-150/60 dark:hover:bg-gray-700/40 transition-all ${rowBgClass} ${blockDividerClass}`}>
-                                                {showBulkSender && (
+                                                {showBulkSender ? (
                                                     <td className="py-3.5 px-4 text-center">
                                                         <input
                                                             type="checkbox"
@@ -2250,6 +2373,19 @@ export const ClientsView: React.FC = () => {
                                                             onChange={() => handleToggleSelectClient(phone ? phone.toString().replace(/\D/g, '') : '')}
                                                             className="rounded border-gray-300 text-brand-primary focus:ring-brand-primary cursor-pointer w-4 h-4"
                                                         />
+                                                    </td>
+                                                ) : (
+                                                    <td className="py-3.5 px-3 text-center">
+                                                        {c._rowNumber && (c.Nombre || phone) ? (
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={selectedCutRowNumbers.includes(c._rowNumber)}
+                                                                onChange={() => toggleCutRowSelection(c._rowNumber)}
+                                                                onClick={(e) => e.stopPropagation()}
+                                                                title="Seleccionar para corte masivo"
+                                                                className="rounded border-gray-300 text-rose-600 focus:ring-rose-500 cursor-pointer w-4 h-4"
+                                                            />
+                                                        ) : null}
                                                     </td>
                                                 )}
                                                 <td data-label="Nombre" className="py-3.5 px-4 text-sm dark:text-gray-200 font-medium">
@@ -2755,6 +2891,114 @@ export const ClientsView: React.FC = () => {
                     )}
                 </div>
             )}
+
+            {/* MODAL DE CORTE MASIVO DE SERVICIOS */}
+            {batchCutModalOpen && selectedCutRowNumbers.length > 0 && (() => {
+                const selectedRows = clients.filter(c => c._rowNumber && selectedCutRowNumbers.includes(c._rowNumber));
+                const hasAnyAi = selectedRows.some(r => /gpt|chatgpt|claude/i.test(r.Streaming || ''));
+                return (
+                    <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-fadeIn">
+                        <div className="w-full max-w-lg bg-white dark:bg-gray-850 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+                            <div className="p-5 bg-gradient-to-r from-slate-900 via-rose-950 to-slate-900 text-white flex items-center justify-between">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-10 h-10 rounded-2xl bg-rose-500/20 border border-rose-400/30 flex items-center justify-center text-rose-300">
+                                        <Scissors className="w-5 h-5" />
+                                    </div>
+                                    <div>
+                                        <h3 className="text-base font-black">Corte Masivo ({selectedRows.length} cuentas)</h3>
+                                        <p className="text-xs text-rose-200">Se liberarán todas las casillas a la vez</p>
+                                    </div>
+                                </div>
+                                <button
+                                    onClick={() => setBatchCutModalOpen(false)}
+                                    disabled={isCuttingService}
+                                    className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm font-bold"
+                                >
+                                    ✕
+                                </button>
+                            </div>
+                            <div className="p-5 space-y-4 text-xs">
+                                <div className="max-h-40 overflow-y-auto rounded-2xl border border-gray-200 dark:border-gray-700 divide-y dark:divide-gray-700/60 bg-gray-50 dark:bg-gray-800/50">
+                                    {selectedRows.map(r => (
+                                        <div key={r._rowNumber} className="px-3 py-2 flex items-center justify-between gap-2">
+                                            <div className="min-w-0">
+                                                <span className="font-bold text-gray-800 dark:text-gray-100">{r.Streaming}</span>
+                                                <span className="text-gray-500 dark:text-gray-400"> · {`${r.Nombre || ''} ${r.apellido || r.Apellido || ''}`.trim() || 'Sin nombre'}</span>
+                                            </div>
+                                            <span className="font-mono text-[11px] text-gray-500 truncate max-w-[160px]">{r.correo || '-'}</span>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                <div>
+                                    <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300 uppercase mb-1">Motivo del corte</label>
+                                    <select
+                                        value={cutReason}
+                                        onChange={(e) => setCutReason(e.target.value)}
+                                        className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs font-medium"
+                                    >
+                                        <option value="Mora > 3 días / No renovó">Mora &gt; 3 días / No renovó</option>
+                                        <option value="Cliente canceló suscripción">Cliente canceló suscripción</option>
+                                        <option value="Cambio de cuenta / Migración">Cambio de cuenta / Migración</option>
+                                        <option value="OTRO">Otro motivo...</option>
+                                    </select>
+                                    {cutReason === 'OTRO' && (
+                                        <input
+                                            type="text"
+                                            value={customCutReason}
+                                            onChange={(e) => setCustomCutReason(e.target.value)}
+                                            placeholder="Escribe el motivo..."
+                                            className="mt-2 w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs"
+                                        />
+                                    )}
+                                </div>
+
+                                <label className="flex items-center gap-2 cursor-pointer text-gray-700 dark:text-gray-300">
+                                    <input
+                                        type="checkbox"
+                                        checked={saveOverdueDebt}
+                                        onChange={(e) => setSaveOverdueDebt(e.target.checked)}
+                                        className="rounded text-rose-600"
+                                    />
+                                    <span>Guardar mora prorrateada por días vencidos (si aplica)</span>
+                                </label>
+
+                                {hasAnyAi && (
+                                    <label className="flex items-center gap-2 cursor-pointer text-gray-700 dark:text-gray-300">
+                                        <input
+                                            type="checkbox"
+                                            checked={resetDevices}
+                                            onChange={(e) => setResetDevices(e.target.checked)}
+                                            className="rounded text-rose-600"
+                                        />
+                                        <span>Resetear límite de dispositivos IA en cuentas GPT/Claude</span>
+                                    </label>
+                                )}
+
+                                <div className="flex justify-end gap-2 pt-2 border-t border-gray-200 dark:border-gray-700">
+                                    <button
+                                        type="button"
+                                        onClick={() => setBatchCutModalOpen(false)}
+                                        disabled={isCuttingService}
+                                        className="px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-700 text-xs font-bold text-gray-600 dark:text-gray-300"
+                                    >
+                                        Cancelar
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={executeBatchCutServices}
+                                        disabled={isCuttingService}
+                                        className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-extrabold flex items-center gap-1.5"
+                                    >
+                                        <Scissors className="w-3.5 h-3.5" />
+                                        {isCuttingService ? 'Cortando...' : `Confirmar corte (${selectedRows.length})`}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            })()}
 
             {/* MODAL DE CORTE DE SERVICIO */}
             {cutModalClient && (
