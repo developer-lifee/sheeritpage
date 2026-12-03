@@ -71,6 +71,7 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
   const [paymentMethod, setPaymentMethod] = useState('Nequi');
   const [customExpirationDate, setCustomExpirationDate] = useState('');
   const [operador, setOperador] = useState('');
+  const [customerMail, setCustomerMail] = useState('');
 
   const computeDefaultExpirationIso = (monthsStr: string) => {
     const months = Math.max(1, parseInt(monthsStr, 10) || 1);
@@ -275,6 +276,7 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
           paymentMethod,
           customExpirationDate: customExpirationDate || null,
           operador: operador.trim() || null,
+          customerMail: customerMail.trim() || null,
           password: 'admin123'
         })
       });
@@ -292,6 +294,7 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
         setCustomTotal('');
         setCustomExpirationDate('');
         setOperador('');
+        setCustomerMail('');
         if (onSuccess) {
           setTimeout(() => {
             onSuccess();
@@ -584,6 +587,20 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
                       </span>
                     )}
                   </div>
+
+                  {/* Correo del Cliente (Customer Mail) para plataformas con correo personal */}
+                  {/youtube|spotify|extra|personal|microsoft|canva|apple|duolingo|gemini|platzi/i.test(`${selectedPlat?.name || ''} ${item.planName || ''}`) && (
+                    <div className="bg-sky-50/70 dark:bg-sky-950/20 p-3 rounded-xl border border-sky-200/70 dark:border-sky-800/40 flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
+                      <span className="text-sky-900 dark:text-sky-200 font-bold whitespace-nowrap">📧 Correo del Cliente:</span>
+                      <input
+                        type="email"
+                        value={customerMail}
+                        onChange={(e) => setCustomerMail(e.target.value)}
+                        placeholder="Ej. correo.cliente@gmail.com (se guarda en Customer Mail)"
+                        className="flex-1 px-3 py-1.5 rounded-lg border border-sky-300 dark:border-sky-700 bg-white dark:bg-gray-800 dark:text-white font-medium text-xs focus:ring-2 focus:ring-sky-500"
+                      />
+                    </div>
+                  )}
 
                   {/* Operador de Internet (ISP) para Netflix / Disney */}
                   {/netflix|disney/i.test(selectedPlat?.name || '') && (
