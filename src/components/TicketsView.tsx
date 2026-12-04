@@ -178,6 +178,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
        cuts: number;
        renewals: number;
        edits: number;
+       commits?: number;
        totalRealActions: number;
        firstActionAt?: string | null;
        lastActionAt?: string | null;
@@ -189,6 +190,21 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
        renewals: number;
        edits: number;
      }[];
+     engineeringActivity?: {
+       owner: string;
+       commitsToday: number;
+       commits7d: number;
+       commitsMonth: number;
+       byRepo?: {
+         whatbotToday?: number;
+         sheeritpageToday?: number;
+         whatbot7d: number;
+         sheeritpage7d: number;
+         whatbotMonth: number;
+         sheeritpageMonth: number;
+       };
+       recentCommits?: { repo: string; hash: string; subject: string; dateIso: string }[];
+     };
    } | null>(null);
   const [loadingMetrics, setLoadingMetrics] = useState(false);
   const [hiddenChartAgents, setHiddenChartAgents] = useState<Set<string>>(new Set());
@@ -3988,6 +4004,11 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
                                       🔄 {row.renewals} renovaciones
                                     </span>
                                   )}
+                                  {(row.commits || 0) > 0 && (
+                                    <span className="px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-900/40 text-purple-700 dark:text-purple-300">
+                                      💻 {row.commits} commits
+                                    </span>
+                                  )}
                                   {firstStr && lastStr && (
                                     <span className="text-gray-400 dark:text-gray-500 font-mono ml-auto">
                                       {firstStr} – {lastStr}
@@ -4048,6 +4069,46 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
                             </div>
                           ))}
                         </div>
+                      </div>
+                    )}
+
+                    {metricsData.engineeringActivity && (metricsData.engineeringActivity.commitsMonth > 0 || metricsData.engineeringActivity.commits7d > 0) && (
+                      <div className="space-y-2.5 border-t dark:border-gray-800 pt-3">
+                        <h4 className="text-xs font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider flex items-center justify-between gap-2">
+                          <span>🚀 Productividad de Ingeniería & Desarrollo — {metricsData.engineeringActivity.owner || 'Esteban'}</span>
+                          <span className="text-[10px] font-mono bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-0.5 rounded-full">
+                            {metricsData.engineeringActivity.commitsMonth} commits este mes
+                          </span>
+                        </h4>
+                        <div className="grid grid-cols-3 gap-2 text-xs">
+                          <div className="p-2 rounded-xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-900/40 text-center">
+                            <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">Hoy</div>
+                            <div className="font-black text-purple-700 dark:text-purple-300 text-sm">{metricsData.engineeringActivity.commitsToday} commits</div>
+                          </div>
+                          <div className="p-2 rounded-xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-900/40 text-center">
+                            <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">Últimos 7 días</div>
+                            <div className="font-black text-purple-700 dark:text-purple-300 text-sm">{metricsData.engineeringActivity.commits7d} commits</div>
+                          </div>
+                          <div className="p-2 rounded-xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-900/40 text-center">
+                            <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">Mes actual</div>
+                            <div className="font-black text-purple-700 dark:text-purple-300 text-sm">{metricsData.engineeringActivity.commitsMonth} commits</div>
+                          </div>
+                        </div>
+                        {metricsData.engineeringActivity.recentCommits && metricsData.engineeringActivity.recentCommits.length > 0 && (
+                          <div className="space-y-1 max-h-36 overflow-y-auto pr-1">
+                            {metricsData.engineeringActivity.recentCommits.slice(0, 5).map((cm) => (
+                              <div key={`${cm.repo}-${cm.hash}`} className="flex items-center gap-1.5 text-[10px] bg-gray-50 dark:bg-gray-850 border dark:border-gray-800 rounded-lg px-2 py-1">
+                                <span className="px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 font-mono font-bold shrink-0">
+                                  {cm.repo}
+                                </span>
+                                <span className="truncate text-gray-700 dark:text-gray-300 flex-1" title={cm.subject}>
+                                  {cm.subject}
+                                </span>
+                                <span className="font-mono text-gray-400 shrink-0">{cm.hash}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
