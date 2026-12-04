@@ -135,20 +135,20 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
           setOpen(next);
           if (next) fetchNotifications();
         }}
-        className="relative flex items-center justify-center p-2 rounded-xl text-xs font-bold bg-gray-100 hover:bg-gray-200 dark:bg-gray-900 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-600 transition-all"
+        className="relative p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors"
         title="Notificaciones e información de bonos"
         aria-label="Notificaciones"
       >
-        <Bell className={`w-4 h-4 ${unreadCount > 0 ? 'text-amber-500 animate-pulse' : 'text-gray-600 dark:text-gray-300'}`} />
+        <Bell className={`h-5 w-5 ${unreadCount > 0 ? 'text-amber-300 animate-pulse' : 'text-white'}`} />
         {unreadCount > 0 && (
-          <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-extrabold flex items-center justify-center shadow-sm">
+          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-extrabold flex items-center justify-center shadow-sm">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 z-50 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-2xl overflow-hidden animate-fadeIn">
+        <div className="absolute right-0 mt-2 w-80 sm:w-96 z-50 bg-white dark:bg-gray-900 text-gray-900 dark:text-white text-left border border-gray-200 dark:border-gray-700 rounded-2xl shadow-2xl overflow-hidden animate-fadeIn">
           <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-800/70">
             <div className="flex items-center gap-2">
               <Bell className="w-4 h-4 text-brand-primary" />

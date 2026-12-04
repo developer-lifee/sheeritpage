@@ -28,7 +28,6 @@ import { RemindersView } from './RemindersView';
 import { AIPanelAssistant } from './AIPanelAssistant';
 import { ErrorBoundary } from './ErrorBoundary';
 import { OtpLogsModal } from './OtpLogsModal';
-import { NotificationBell } from './NotificationBell';
 import { isDemoMode, disableDemoMode } from '../utils/demoMode';
 
 interface Step {
@@ -133,6 +132,19 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
       return next;
     });
   }, [activeTab]);
+
+  useEffect(() => {
+    const handleNavigateAdminTab = (e: Event) => {
+      const customEvent = e as CustomEvent<AdminTabId>;
+      if (customEvent.detail) {
+        setActiveTab(customEvent.detail);
+      }
+    };
+    window.addEventListener('sheerit:navigate-admin-tab', handleNavigateAdminTab);
+    return () => {
+      window.removeEventListener('sheerit:navigate-admin-tab', handleNavigateAdminTab);
+    };
+  }, []);
   const [activePaymentsSubTab, setActivePaymentsSubTab] = useState<'calendar' | 'payroll'>('calendar');
   const [searchQuery, setSearchQuery] = useState('');
   const [externalQueryDate, setExternalQueryDate] = useState<string | undefined>(undefined);
@@ -683,13 +695,6 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
           </div>
 
           <div className="flex items-center gap-2">
-            <NotificationBell
-              agentEmail={agentEmail}
-              onNavigateToBonuses={() => {
-                setActiveTab('payments');
-              }}
-            />
-
             <button
               onClick={() => {
                 setIsQuickSearchOpen(true);

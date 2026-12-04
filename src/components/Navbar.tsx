@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { Menu, User, HelpCircle, Home, X, ShoppingCart, Code, Layers, Store } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { CurrencyToggle } from './CurrencyToggle';
+import { NotificationBell } from './NotificationBell';
 import { useComboCart } from '../hooks/useComboCart';
 import { BOT_STUDIO_VERSION, BOT_STUDIO_RELEASE_NOTE } from './BotStudioPage';
 
@@ -41,7 +42,7 @@ export function Navbar({ isDark, toggleDark, onNavigate, currentView, agentName,
 
   if (currentView === 'admin' && agentEmail) {
     return (
-      <nav className="bg-brand-primary dark:bg-gray-800 text-white shadow-lg animate-fadeIn">
+      <nav className="relative z-40 bg-brand-primary dark:bg-gray-800 text-white shadow-lg animate-fadeIn">
         <div className="max-w-[96%] mx-auto px-4">
           <div className="flex items-center justify-between h-16">
             {/* Title / Logo */}
@@ -66,6 +67,12 @@ export function Navbar({ isDark, toggleDark, onNavigate, currentView, agentName,
 
             {/* Actions */}
             <div className="flex items-center gap-3">
+              <NotificationBell
+                agentEmail={agentEmail}
+                onNavigateToBonuses={() => {
+                  window.dispatchEvent(new CustomEvent('sheerit:navigate-admin-tab', { detail: 'payments' }));
+                }}
+              />
               <ThemeToggle isDark={isDark} toggle={toggleDark} />
               {onLogout && (
                 <button
