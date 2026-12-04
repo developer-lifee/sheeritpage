@@ -391,6 +391,90 @@ export const ClientsView: React.FC = () => {
     // Expiration Status Filter (Excel selector style)
     const [filterPaymentStatus, setFilterPaymentStatus] = useState('todos');
 
+    // Saldos a Favor (Customer Credits Wallet) States
+    const [creditsByPhone10, setCreditsByPhone10] = useState<Record<string, { total: number; credits: any[] }>>({});
+    const [creditModalClient, setCreditModalClient] = useState<{ name: string; phone: string; platform: string } | null>(null);
+    const [creditAmount, setCreditAmount] = useState('');
+    const [creditReason, setCreditReason] = useState('');
+    const [creditSaving, setCreditSaving] = useState(false);
+
+    const fetchCustomerCredits = useCallback(async () => {
+        try {
+            const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
+            const res = await fetch(`${apiUrl}/api/admin/customer-credits?status=active`);
+            const data = await res.json();
+            if (data && data.success && data.byPhone10) {
+                setCreditsByPhone10(data.byPhone10);
+            }
+        } catch (err) {
+            console.error('Error cargando saldos a favor:', err);
+        }
+    }, []);
+
+    useEffect(() => {
+        fetchCustomerCredits();
+    }, [fetchCustomerCredits]);
+
+    const handleSaveCustomerCredit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!creditModalClient) return;
+        const amt = Number(String(creditAmount).replace(/[^\d]/g, ''));
+        if (!amt || amt <= 0) {
+            alert('Ingresa un monto válido mayor a 0');
+            return;
+        }
+        setCreditSaving(true);
+        try {
+            const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
+            const res = await fetch(`${apiUrl}/api/admin/customer-credits/save`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    password: 'admin123',
+                    phone: creditModalClient.phone,
+                    clientName: creditModalClient.name,
+                    platformHint: creditModalClient.platform,
+                    amount: amt,
+                    reason: creditReason.trim() || 'Saldo a favor registrado desde Base de Datos'
+                })
+            });
+            const data = await res.json();
+            if (!data.success) {
+                alert(data.error || 'No se pudo guardar el saldo a favor.');
+                return;
+            }
+            setCreditAmount('');
+            setCreditReason('');
+            await fetchCustomerCredits();
+        } catch (err) {
+            console.error('Error guardando saldo a favor:', err);
+            alert('Error de conexión guardando saldo a favor.');
+        } finally {
+            setCreditSaving(false);
+        }
+    };
+
+    const handleCancelCustomerCredit = async (creditId: number) => {
+        if (!window.confirm('¿Anular este saldo a favor?')) return;
+        setCreditSaving(true);
+        try {
+            const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
+            const res = await fetch(`${apiUrl}/api/admin/customer-credits/consume`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: 'admin123', id: creditId, cancel: true })
+            });
+            const data = await res.json();
+            if (data.success) {
+                await fetchCustomerCredits();
+            }
+        } catch (err) {
+            console.error('Error anulando saldo:', err);
+        } finally {
+            setCreditSaving(false);
+        }
+    };
+
     // Searchable Service Combobox States
     const [serviceSearchQuery, setServiceSearchQuery] = useState('');
     const [isServiceDropdownOpen, setIsServiceDropdownOpen] = useState(false);
@@ -2407,7 +2491,31 @@ export const ClientsView: React.FC = () => {
                                                     </td>
                                                 )}
                                                 <td data-label="Nombre" className="py-3.5 px-4 text-sm dark:text-gray-200 font-medium">
-                                                    {`${c.Nombre || ''} ${c.apellido || c.Apellido || ''}`.trim() || 'N/A'}
+                                                    <div className="flex flex-col gap-1">
+                                                        <span>{`${c.Nombre || ''} ${c.apellido || c.Apellido || ''}`.trim() || 'N/A'}</span>
+                                                        {(() => {
+                                                            const p10 = String(phone || '').replace(/\D/g, '').slice(-10);
+                                                            const creditBucket = p10 ? creditsByPhone10[p10] : null;
+                                                            if (!creditBucket || creditBucket.total <= 0) return null;
+                                                            return (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        setCreditModalClient({
+                                                                            name: `${c.Nombre || ''} ${c.apellido || c.Apellido || ''}`.trim() || 'Cliente',
+                                                                            phone: String(phone || '').replace(/\D/g, ''),
+                                                                            platform: normalizeServiceName(c.Streaming || '')
+                                                                        });
+                                                                    }}
+                                                                    className="w-fit px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 hover:bg-emerald-200 text-emerald-800 dark:bg-emerald-900/40 dark:hover:bg-emerald-900/60 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-700/50 transition-colors cursor-pointer"
+                                                                    title="Saldo a favor activo (se descuenta automáticamente en cobros)"
+                                                                >
+                                                                    🎁 Saldo: ${creditBucket.total.toLocaleString('es-CO')}
+                                                                </button>
+                                                            );
+                                                        })()}
+                                                    </div>
                                                 </td>
                                                 <td data-label="Número" className="py-3.5 px-4 text-sm dark:text-gray-200 font-mono">{phone}</td>
                                                 <td data-label="Contraseña" className="py-3.5 px-4 text-sm dark:text-gray-200 font-mono group/passcell">
@@ -2622,6 +2730,23 @@ export const ClientsView: React.FC = () => {
                                                                 <span>Reiniciar Tokens</span>
                                                             </button>
                                                         )}
+                                                        <button
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                const rawPhone = (c.numero || c.Numero || c.whatsapp || '').toString().replace(/\D/g, '');
+                                                                const rawName = `${c.Nombre || ''} ${c.apellido || c.Apellido || ''}`.trim() || 'Cliente';
+                                                                setCreditModalClient({
+                                                                    name: rawName,
+                                                                    phone: rawPhone,
+                                                                    platform: normalizeServiceName(c.Streaming || '')
+                                                                });
+                                                            }}
+                                                            className="p-2 rounded-xl text-xs font-bold transition-all border bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/30 dark:hover:bg-emerald-900/50 dark:text-emerald-300 border-emerald-200/60 dark:border-emerald-800/40 flex items-center gap-1 shadow-2xs"
+                                                            title="Ver o registrar saldo a favor del cliente"
+                                                        >
+                                                            <span>💰</span>
+                                                            <span>Saldo</span>
+                                                        </button>
                                                         <button
                                                             onClick={() => toggleExpandHistory(phone, i, c)}
                                                             className={`p-2 rounded-xl text-xs font-bold transition-all border ${expandedClient === i
@@ -4455,6 +4580,111 @@ export const ClientsView: React.FC = () => {
                     </div>
                 </div>
             )}
+
+            {/* Modal Saldos a Favor del Cliente */}
+            {creditModalClient && (() => {
+                const p10 = String(creditModalClient.phone || '').replace(/\D/g, '').slice(-10);
+                const bucket = p10 ? creditsByPhone10[p10] : null;
+                const activeCredits = bucket?.credits || [];
+                const totalCredit = bucket?.total || 0;
+                return (
+                    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
+                        <div className="bg-white dark:bg-gray-850 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+                            <div className="px-5 py-4 border-b dark:border-gray-700 flex items-center justify-between bg-emerald-50/70 dark:bg-emerald-950/25">
+                                <div>
+                                    <h3 className="text-sm font-black text-gray-900 dark:text-white flex items-center gap-2">
+                                        <span>🎁 Saldos a Favor — {creditModalClient.name}</span>
+                                    </h3>
+                                    <p className="text-[11px] font-mono text-gray-500 dark:text-gray-400">
+                                        +{creditModalClient.phone} · Total disponible: <strong className="text-emerald-600 dark:text-emerald-400">${totalCredit.toLocaleString('es-CO')} COP</strong>
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setCreditModalClient(null)}
+                                    className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-black/5 dark:hover:bg-white/10"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
+                            </div>
+
+                            <div className="p-5 space-y-4">
+                                <div className="space-y-2 max-h-48 overflow-y-auto">
+                                    {activeCredits.length === 0 ? (
+                                        <p className="text-xs text-gray-500 dark:text-gray-400 italic">
+                                            Este cliente no tiene saldos a favor activos actualmente.
+                                        </p>
+                                    ) : (
+                                        activeCredits.map((cr: any) => (
+                                            <div key={cr.id} className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900/40 text-xs">
+                                                <div className="min-w-0 flex-1">
+                                                    <div className="font-bold text-gray-900 dark:text-white truncate">{cr.reason}</div>
+                                                    <div className="text-[10px] text-gray-500 dark:text-gray-400 font-mono">
+                                                        Disponible: ${Math.round(Number(cr.remaining_amount || 0)).toLocaleString('es-CO')} / ${Math.round(Number(cr.amount || 0)).toLocaleString('es-CO')} COP
+                                                    </div>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    disabled={creditSaving}
+                                                    onClick={() => handleCancelCustomerCredit(cr.id)}
+                                                    className="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 text-[10px] font-bold shrink-0"
+                                                >
+                                                    Anular
+                                                </button>
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
+
+                                <form onSubmit={handleSaveCustomerCredit} className="space-y-3 pt-3 border-t dark:border-gray-700">
+                                    <h4 className="text-xs font-extrabold text-gray-700 dark:text-gray-200 uppercase tracking-wider">
+                                        Agregar nuevo saldo a favor
+                                    </h4>
+                                    <div>
+                                        <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1">Monto (COP)</label>
+                                        <input
+                                            type="number"
+                                            min="1000"
+                                            step="500"
+                                            value={creditAmount}
+                                            onChange={(e) => setCreditAmount(e.target.value)}
+                                            placeholder="Ej: 10000"
+                                            className="w-full px-3 py-2 text-xs rounded-xl border dark:bg-gray-800 dark:border-gray-700 dark:text-white font-mono"
+                                            required
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1">Motivo / Plataformas destino</label>
+                                        <input
+                                            type="text"
+                                            value={creditReason}
+                                            onChange={(e) => setCreditReason(e.target.value)}
+                                            placeholder="Ej: Pago previo dejado a favor para Microsoft y HBO"
+                                            className="w-full px-3 py-2 text-xs rounded-xl border dark:bg-gray-800 dark:border-gray-700 dark:text-white"
+                                        />
+                                    </div>
+                                    <div className="flex justify-end gap-2 pt-1">
+                                        <button
+                                            type="button"
+                                            onClick={() => setCreditModalClient(null)}
+                                            className="px-3 py-2 rounded-xl text-xs font-bold bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200"
+                                        >
+                                            Cerrar
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            disabled={creditSaving}
+                                            className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
+                                        >
+                                            {creditSaving ? 'Guardando...' : 'Guardar Saldo a Favor'}
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                );
+            })()}
         </div>
     );
 };
