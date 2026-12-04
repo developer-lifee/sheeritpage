@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Activar SheerIT Soundbox</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #0a2540; color: #f8fafc; margin: 0; padding: 20px; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+    .card { background: #112e4d; width: 100%; max-width: 420px; padding: 28px 24px; border-radius: 18px; box-shadow: 0 16px 40px rgba(0,0,0,0.45); border: 1px solid rgba(0, 210, 211, 0.25); }
+    .brand { text-align: center; margin-bottom: 22px; }
+    .brand h1 { margin: 0; font-size: 22px; color: #00d2d3; letter-spacing: 1px; }
+    .brand p { margin: 6px 0 0; font-size: 13px; color: #cbd5e1; }
+    .badge { display: inline-block; margin-top: 10px; padding: 5px 12px; border-radius: 999px; background: rgba(0, 210, 211, 0.12); color: #00d2d3; font-size: 12px; font-weight: 600; font-family: monospace; }
+    .field { margin-bottom: 16px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #e2e8f0; }
+    input { width: 100%; padding: 12px 14px; background: #0a2540; border: 1px solid #334155; border-radius: 10px; color: #fff; font-size: 15px; }
+    input:focus { border-color: #00d2d3; outline: none; }
+    .qr-drop { border: 2px dashed #334155; padding: 16px; border-radius: 12px; text-align: center; cursor: pointer; background: #0a2540; transition: border-color 0.2s; font-size: 13px; color: #cbd5e1; }
+    .qr-drop:hover { border-color: #00d2d3; }
+    .qr-drop.ready { border-color: #10b981; color: #a7f3d0; }
+    .detected-info { margin-bottom: 16px; padding: 12px 14px; border-radius: 10px; background: rgba(0, 210, 211, 0.08); border: 1px solid rgba(0, 210, 211, 0.3); font-size: 13px; color: #e2e8f0; display: none; }
+    .detected-info.visible { display: block; }
+    .detected-info div { margin: 3px 0; }
+    .detected-info strong { color: #00d2d3; font-family: monospace; font-size: 14px; }
+    .gmail-box { margin-bottom: 16px; padding: 14px; border-radius: 12px; background: #0a2540; border: 1px solid #334155; }
+    .gmail-box-title { font-size: 13px; font-weight: 600; color: #e2e8f0; margin-bottom: 8px; }
+    .gmail-connected-row { display: flex; flex-direction: column; gap: 8px; }
+    .gmail-badge { display: inline-block; padding: 8px 10px; border-radius: 8px; background: rgba(16, 185, 129, 0.16); border: 1px solid #10b981; color: #a7f3d0; font-size: 12px; font-weight: 600; word-break: break-all; }
+    .gmail-actions { display: flex; gap: 8px; }
+    .btn-sm { flex: 1; padding: 8px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; border: 1px solid #475569; background: #1e293b; color: #e2e8f0; }
+    .btn-sm.danger { color: #fca5a5; border-color: rgba(252, 165, 165, 0.4); background: transparent; }
+    .btn-google { width: 100%; padding: 12px 14px; background: #ffffff; color: #0f172a; border: none; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .btn-google:disabled { opacity: 0.6; cursor: not-allowed; }
+    .google-step2 { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid #334155; }
+    .google-step2.visible { display: block; }
+    .google-step2 p { margin: 0 0 8px; font-size: 12px; color: #cbd5e1; line-height: 1.45; }
+    .google-step2 a { display: inline-block; margin-bottom: 10px; color: #38bdf8; font-size: 12px; font-weight: 600; text-decoration: underline; }
+    .google-step2 input { font-size: 13px; padding: 10px 12px; margin-bottom: 8px; }
+    .btn-confirm-google { width: 100%; padding: 11px; background: #0284c7; color: #fff; border: none; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .btn { width: 100%; padding: 14px; background: #00d2d3; color: #0a2540; border: none; border-radius: 10px; font-size: 15px; font-weight: 800; cursor: pointer; margin-top: 8px; transition: opacity 0.2s; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-test { width: 100%; padding: 11px; background: rgba(16, 185, 129, 0.16); color: #a7f3d0; border: 1px solid #10b981; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; margin-top: 10px; }
+    .btn-reset { width: 100%; padding: 11px; background: transparent; color: #fca5a5; border: 1px solid rgba(252,165,165,0.4); border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; margin-top: 10px; }
+    .status { margin-top: 16px; padding: 12px; border-radius: 10px; font-size: 13px; display: none; }
+    .status.ok { display: block; background: rgba(16, 185, 129, 0.16); border: 1px solid #10b981; color: #a7f3d0; }
+    .status.err { display: block; background: rgba(239, 68, 68, 0.16); border: 1px solid #ef4444; color: #fecaca; }
+    .footer { text-align: center; margin-top: 20px; font-size: 11px; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">
+      <h1>SHEERIT SOUNDBOX</h1>
+      <p>Sube tu QR de Bre-B o Nequi para activar el datáfono</p>
+      <div class="badge" id="imeiBadge">IMEI: cargando...</div>
+    </div>
+
+    <form id="activateForm">
+      <div class="field" id="manualImeiField" style="display:none">
+        <label for="imeiInput">IMEI del dispositivo</label>
+        <input type="text" id="imeiInput" placeholder="Ej: 869947082693161" />
+      </div>
+
+      <div class="field">
+        <label>QR de Bre-B / Nequi Negocios (foto o captura)</label>
+        <div class="qr-drop" id="qrDrop" onclick="document.getElementById('qrFile').click()">
+          <span id="qrLabel">Subir foto o captura del QR de Bre-B / Nequi</span>
+          <input type="file" id="qrFile" accept="image/*" style="display:none" />
+        </div>
+      </div>
+
+      <div id="detectedInfo" class="detected-info">
+        <div id="detectedKeyRow">Llave extraída: <strong id="detectedKeyVal">-</strong></div>
+        <div id="detectedMerchantRow" style="display:none">Titular original en el QR: <strong id="detectedMerchantVal"></strong></div>
+      </div>
+
+      <div class="field">
+        <label for="businessName">Nombre del comercio en pantalla (editable)</label>
+        <input type="text" id="businessName" placeholder="Ej: TIENDA DON PACHO" maxlength="24" required />
+        <small style="display:block;margin-top:5px;font-size:11px;color:#94a3b8">Se autocompleta desde el QR, pero puedes escribir el nombre que quieras mostrar en el datáfono.</small>
+      </div>
+
+      <div class="gmail-box">
+        <div class="gmail-box-title">Cuenta de Google (Notificaciones de Pago)</div>
+        <div id="gmailStatusBox">
+          <button type="button" class="btn-google" id="googleConnectBtn">Conectar cuenta de Google (Gmail)</button>
+        </div>
+        <div id="googleStep2" class="google-step2">
+          <p>Autoriza el acceso de lectura en Google. Cuando el navegador abra una página <code>localhost</code> con error, copia toda la URL de la barra de direcciones y pégala aquí:</p>
+          <a id="googleAuthFallbackLink" href="#" target="_blank" rel="noopener">Abrir enlace de autorización de Google</a>
+          <input type="text" id="googleCodeInput" placeholder="Pega aquí la URL http://localhost/?code=... o el código" />
+          <button type="button" class="btn-confirm-google" id="googleConfirmBtn">Confirmar enlace con Google</button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn" id="submitBtn">ACTIVAR Y ENVIAR AL SOUNDBOX</button>
+      <button type="button" class="btn-test" id="testBtn">Probar aviso de pago ($30.000)</button>
+      <button type="button" class="btn-reset" id="resetBtn">Restablecer a modo fábrica</button>
+    </form>
+
+    <div id="statusBox" class="status"></div>
+
+    <div class="footer">
+      SHEERIT.CO &copy; 2026
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const imeiFromUrl = (params.get('imei') || '').trim();
+    const manualImeiField = document.getElementById('manualImeiField');
+    const imeiInput = document.getElementById('imeiInput');
+    const imeiBadge = document.getElementById('imeiBadge');
+    const businessInput = document.getElementById('businessName');
+    const qrFile = document.getElementById('qrFile');
+    const qrDrop = document.getElementById('qrDrop');
+    const qrLabel = document.getElementById('qrLabel');
+    const detectedInfo = document.getElementById('detectedInfo');
+    const detectedKeyVal = document.getElementById('detectedKeyVal');
+    const detectedMerchantRow = document.getElementById('detectedMerchantRow');
+    const detectedMerchantVal = document.getElementById('detectedMerchantVal');
+    const gmailStatusBox = document.getElementById('gmailStatusBox');
+    const googleStep2 = document.getElementById('googleStep2');
+    const googleAuthFallbackLink = document.getElementById('googleAuthFallbackLink');
+    const googleCodeInput = document.getElementById('googleCodeInput');
+    const googleConfirmBtn = document.getElementById('googleConfirmBtn');
+    const statusBox = document.getElementById('statusBox');
+    const submitBtn = document.getElementById('submitBtn');
+    const testBtn = document.getElementById('testBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    let decodedQrData = '';
+
+    function getActiveImei() {
+      return imeiFromUrl || imeiInput.value.trim();
+    }
+
+    function showStatus(msg, ok) {
+      statusBox.textContent = msg;
+      statusBox.className = 'status ' + (ok ? 'ok' : 'err');
+    }
+
+    function renderGmailStatus(connected, email) {
+      if (connected && email) {
+        gmailStatusBox.innerHTML =
+          '<div class="gmail-connected-row">' +
+            '<div class="gmail-badge" id="gmailConnectedBadge"></div>' +
+            '<div class="gmail-actions">' +
+              '<button type="button" class="btn-sm" id="googleChangeBtn">Cambiar cuenta</button>' +
+              '<button type="button" class="btn-sm danger" id="googleUnlinkBtn">Desvincular</button>' +
+            '</div>' +
+          '</div>';
+        document.getElementById('gmailConnectedBadge').textContent = 'Bandeja vinculada: ' + email;
+        document.getElementById('googleChangeBtn').addEventListener('click', startGoogleLink);
+        document.getElementById('googleUnlinkBtn').addEventListener('click', unlinkGoogle);
+      } else {
+        gmailStatusBox.innerHTML =
+          '<button type="button" class="btn-google" id="googleConnectBtn">Conectar cuenta de Google (Gmail)</button>';
+        document.getElementById('googleConnectBtn').addEventListener('click', startGoogleLink);
+      }
+    }
+
+    async function startGoogleLink() {
+      const imei = getActiveImei();
+      if (!imei) {
+        showStatus('Primero ingresa o escanea el IMEI del Soundbox.', false);
+        return;
+      }
+      const btn = document.getElementById('googleConnectBtn') || document.getElementById('googleChangeBtn');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/soundbox/' + encodeURIComponent(imei) + '/gmail/auth-url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+        const data = await res.json();
+        if (res.ok && data.success && data.authUrl) {
+          googleAuthFallbackLink.href = data.authUrl;
+          googleStep2.classList.add('visible');
+          window.open(data.authUrl, '_blank');
+        } else {
+          showStatus(data.error || 'No se pudo generar el enlace de Google.', false);
+        }
+      } catch (err) {
+        showStatus('Error de conexión con sheerit.co al generar el enlace de Google.', false);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function confirmGoogleCode() {
+      const imei = getActiveImei();
+      const codeOrUrl = googleCodeInput.value.trim();
+      if (!imei) return;
+      if (!codeOrUrl) {
+        showStatus('Pega la URL de redirección (http://localhost/?code=...) o el código de Google.', false);
+        return;
+      }
+      googleConfirmBtn.disabled = true;
+      googleConfirmBtn.textContent = 'VERIFICANDO...';
+      try {
+        const res = await fetch('/api/soundbox/' + encodeURIComponent(imei) + '/gmail/confirm-code', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ codeOrUrl })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          googleCodeInput.value = '';
+          googleStep2.classList.remove('visible');
+          renderGmailStatus(true, data.email);
+          showStatus('Bandeja ' + data.email + ' vinculada con éxito para notificaciones de pago.', true);
+        } else {
+          showStatus(data.error || 'No se pudo confirmar el código de Google.', false);
+        }
+      } catch (err) {
+        showStatus('Error de conexión al confirmar código de Google.', false);
+      } finally {
+        googleConfirmBtn.disabled = false;
+        googleConfirmBtn.textContent = 'Confirmar enlace con Google';
+      }
+    }
+
+    async function unlinkGoogle() {
+      const imei = getActiveImei();
+      if (!imei) return;
+      try {
+        const res = await fetch('/api/soundbox/' + encodeURIComponent(imei) + '/gmail/unlink', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          googleStep2.classList.remove('visible');
+          renderGmailStatus(false, '');
+          showStatus('Bandeja de Gmail desvinculada de este Soundbox.', true);
+        } else {
+          showStatus(data.error || 'No se pudo desvincular la bandeja.', false);
+        }
+      } catch (err) {
+        showStatus('Error de conexión al desvincular bandeja.', false);
+      }
+    }
+
+    function parseEmvcoTlv(str) {
+      const out = [];
+      if (typeof str !== 'string') return out;
+      let i = 0;
+      while (i + 4 <= str.length) {
+        const tag = str.slice(i, i + 2);
+        const lenStr = str.slice(i + 2, i + 4);
+        if (!/^\d{2}$/.test(lenStr)) break;
+        const len = parseInt(lenStr, 10);
+        if (isNaN(len) || len <= 0 || i + 4 + len > str.length) break;
+        const val = str.slice(i + 4, i + 4 + len);
+        out.push({ tag, val });
+        i += 4 + len;
+      }
+      return out;
+    }
+
+    function extractEmvcoMetadata(qrData) {
+      const tags = parseEmvcoTlv(String(qrData || '').trim());
+      let merchantName = '';
+      let key = '';
+
+      for (const { tag, val } of tags) {
+        if (tag === '59' && !merchantName) merchantName = val.trim();
+      }
+
+      for (const { tag, val } of tags) {
+        const num = parseInt(tag, 10);
+        if (num >= 26 && num <= 48) {
+          const sub = parseEmvcoTlv(val);
+          if (sub.length === 0) continue;
+          const gui = ((sub.find(s => s.tag === '00') || {}).val || '').toUpperCase();
+          if (/\.LLA|NEQUI|BREB|BANREP|ACH|CRB/.test(gui)) {
+            const candidate = sub.find(s => s.tag !== '00' && s.val.trim().length > 0);
+            if (candidate) {
+              key = candidate.val.trim();
+              break;
+            }
+          }
+        }
+      }
+
+      if (!key) {
+        const tag50 = tags.find(t => t.tag === '50');
+        if (tag50) {
+          const sub = parseEmvcoTlv(tag50.val);
+          const gui = ((sub.find(s => s.tag === '00') || {}).val || '').toUpperCase();
+          if (gui.includes('.CU')) {
+            const sub01 = sub.find(s => s.tag === '01');
+            if (sub01 && sub01.val.trim()) key = sub01.val.trim();
+          }
+        }
+      }
+
+      if (!key) {
+        for (const { tag, val } of tags) {
+          const num = parseInt(tag, 10);
+          if (num >= 26 && num <= 48) {
+            const sub = parseEmvcoTlv(val);
+            const candidate = sub.find(s => s.tag !== '00' && s.val.trim().length >= 5);
+            if (candidate) {
+              key = candidate.val.trim();
+              break;
+            }
+          }
+        }
+      }
+
+      return { key, merchantName };
+    }
+
+    function updateDetectedPanel(key, merchantName) {
+      if (!key && !merchantName) {
+        detectedInfo.classList.remove('visible');
+        return;
+      }
+      detectedKeyVal.textContent = key || 'No detectada';
+      if (merchantName) {
+        detectedMerchantVal.textContent = merchantName;
+        detectedMerchantRow.style.display = 'block';
+      } else {
+        detectedMerchantRow.style.display = 'none';
+      }
+      detectedInfo.classList.add('visible');
+    }
+
+    function runJsQrOnRect(img, sx, sy, sw, sh, targetMaxDim) {
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, targetMaxDim / Math.max(sw, sh));
+      canvas.width = Math.max(1, Math.round(sw * scale));
+      canvas.height = Math.max(1, Math.round(sh * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      return jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'attemptBoth' });
+    }
+
+    async function decodeQrImage(img) {
+      if ('BarcodeDetector' in window) {
+        try {
+          const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+          const results = await detector.detect(img);
+          if (results && results.length > 0 && results[0].rawValue) {
+            return results[0].rawValue.trim();
+          }
+        } catch (e) {}
+      }
+      let code = runJsQrOnRect(img, 0, 0, img.width, img.height, 1600);
+      if (code && code.data) return code.data.trim();
+      const cw = Math.round(img.width * 0.85);
+      const ch = Math.round(img.height * 0.55);
+      const cx = Math.round((img.width - cw) / 2);
+      const cy = Math.round(img.height * 0.20);
+      code = runJsQrOnRect(img, cx, cy, cw, ch, Math.max(cw, ch));
+      if (code && code.data) return code.data.trim();
+      code = runJsQrOnRect(img, 0, 0, img.width, img.height, 1000);
+      if (code && code.data) return code.data.trim();
+      return '';
+    }
+
+    qrFile.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      qrLabel.textContent = 'Leyendo QR de ' + file.name + '...';
+      qrDrop.classList.remove('ready');
+      statusBox.className = 'status';
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = async () => {
+          const raw = await decodeQrImage(img);
+          if (raw) {
+            decodedQrData = raw;
+            const meta = extractEmvcoMetadata(raw);
+            qrDrop.classList.add('ready');
+            qrLabel.textContent = 'QR válido detectado (' + decodedQrData.length + ' caracteres)';
+            updateDetectedPanel(meta.key, meta.merchantName);
+            if (!businessInput.value.trim() && meta.merchantName) {
+              businessInput.value = meta.merchantName;
+            }
+          } else {
+            decodedQrData = '';
+            updateDetectedPanel('', '');
+            qrLabel.textContent = 'No se pudo leer el QR. Intenta una captura más nítida.';
+            showStatus('No se detectó ningún código QR válido en esa imagen.', false);
+          }
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    async function loadStatus(imei) {
+      if (!imei) {
+        imeiBadge.textContent = 'IMEI manual requerido';
+        manualImeiField.style.display = 'block';
+        imeiInput.required = true;
+        renderGmailStatus(false, '');
+        return;
+      }
+      manualImeiField.style.display = 'none';
+      imeiInput.required = false;
+      imeiInput.value = imei;
+      imeiBadge.textContent = 'IMEI: ' + imei;
+      try {
+        const res = await fetch('/api/soundbox/' + encodeURIComponent(imei) + '/status');
+        const data = await res.json();
+        renderGmailStatus(Boolean(data.gmail_connected), data.gmail_email || '');
+        if (data.configured) {
+          businessInput.value = data.business_name || '';
+          if (data.qr_data) {
+            decodedQrData = data.qr_data;
+            const meta = extractEmvcoMetadata(data.qr_data);
+            qrDrop.classList.add('ready');
+            qrLabel.textContent = 'QR guardado actualmente (' + data.qr_data.length + ' caracteres)';
+            updateDetectedPanel(data.phone_key || meta.key, meta.merchantName);
+          } else if (data.phone_key) {
+            updateDetectedPanel(data.phone_key, '');
+          }
+          showStatus('Este Soundbox ya está vinculado a: ' + data.business_name + (data.phone_key ? ' (Llave: ' + data.phone_key + ')' : '') + '.', true);
+        }
+      } catch (e) {
+        renderGmailStatus(false, '');
+        showStatus('No se pudo consultar el estado actual del terminal.', false);
+      }
+    }
+
+    document.getElementById('activateForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const imei = getActiveImei();
+      const business_name = businessInput.value.trim();
+      if (!imei) {
+        showStatus('Ingresa el IMEI del dispositivo.', false);
+        return;
+      }
+      if (!business_name) return;
+      if (!decodedQrData) {
+        showStatus('Por favor sube la imagen del código QR de Bre-B o Nequi antes de activar.', false);
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'ACTIVANDO...';
+      try {
+        const res = await fetch('/api/soundbox/' + encodeURIComponent(imei) + '/activate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ business_name, qr_data: decodedQrData })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          updateDetectedPanel(data.phone_key, '');
+          showStatus('¡Listo! Soundbox activado para ' + data.business_name + ' (Llave extraída: ' + (data.phone_key || 'N/A') + '). El datáfono se actualizará automáticamente.', true);
+        } else {
+          showStatus(data.error || 'Error al activar el Soundbox.', false);
+        }
+      } catch (err) {
+        showStatus('Error de conexión con sheerit.co.', false);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'ACTIVAR Y ENVIAR AL SOUNDBOX';
+      }
+    });
+
+    testBtn.addEventListener('click', async () => {
+      const imei = getActiveImei();
+      if (!imei) return;
+      try {
+        const res = await fetch('/api/soundbox/' + encodeURIComponent(imei) + '/test-payment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ amount: 30000 })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          showStatus('Aviso de prueba ($30.000) enviado al datáfono.', true);
+        } else {
+          showStatus(data.error || 'Error enviando prueba.', false);
+        }
+      } catch (err) {
+        showStatus('Error de conexión.', false);
+      }
+    });
+
+    resetBtn.addEventListener('click', async () => {
+      const imei = getActiveImei();
+      if (!imei) return;
+      try {
+        const res = await fetch('/api/soundbox/' + encodeURIComponent(imei) + '/reset', { method: 'POST' });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          businessInput.value = '';
+          decodedQrData = '';
+          qrDrop.classList.remove('ready');
+          qrLabel.textContent = 'Subir foto o captura del QR de Bre-B / Nequi';
+          updateDetectedPanel('', '');
+          showStatus('Terminal restablecido a modo fábrica (SIN VINCULAR).', true);
+        } else {
+          showStatus(data.error || 'No se pudo restablecer.', false);
+        }
+      } catch (err) {
+        showStatus('Error de conexión.', false);
+      }
+    });
+
+    document.getElementById('googleConnectBtn').addEventListener('click', startGoogleLink);
+    googleConfirmBtn.addEventListener('click', confirmGoogleCode);
+
+    loadStatus(imeiFromUrl);
+  </script>
+</body>
+</html>

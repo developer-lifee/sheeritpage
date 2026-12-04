@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel de Flota — SheerIT Soundbox</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #0a2540; color: #f8fafc; margin: 0; padding: 24px 16px; min-height: 100vh; }
+    .container { max-width: 1080px; margin: 0 auto; }
+    .header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid rgba(0, 210, 211, 0.2); }
+    .title h1 { margin: 0; font-size: 24px; color: #00d2d3; letter-spacing: 0.5px; }
+    .title p { margin: 4px 0 0; font-size: 13px; color: #94a3b8; }
+    .btn-refresh { padding: 10px 16px; background: #00d2d3; color: #0a2540; border: none; border-radius: 10px; font-weight: 800; font-size: 13px; cursor: pointer; }
+    .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 24px; }
+    .stat { background: #112e4d; border: 1px solid rgba(0, 210, 211, 0.2); border-radius: 14px; padding: 16px; }
+    .stat-label { font-size: 12px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-val { font-size: 22px; font-weight: 800; color: #f8fafc; margin-top: 6px; }
+    .stat-val.cyan { color: #00d2d3; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+    .card { background: #112e4d; border: 1px solid #334155; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .biz-name { font-size: 17px; font-weight: 800; color: #fff; margin: 0; }
+    .imei-text { font-size: 12px; font-family: monospace; color: #94a3b8; margin-top: 2px; }
+    .pill { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .pill.online { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid #10b981; }
+    .pill.offline { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; border: 1px solid #475569; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { background: #0a2540; border: 1px solid #334155; padding: 5px 9px; border-radius: 8px; font-size: 12px; color: #cbd5e1; }
+    .chip strong { color: #00d2d3; }
+    .meta { font-size: 12px; color: #94a3b8; line-height: 1.5; background: rgba(10, 37, 64, 0.55); padding: 10px 12px; border-radius: 10px; }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; }
+    .act-btn { padding: 9px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; border: 1px solid #334155; background: #0a2540; color: #e2e8f0; text-align: center; text-decoration: none; }
+    .act-btn.primary { background: rgba(0, 210, 211, 0.15); border-color: #00d2d3; color: #00d2d3; }
+    .act-btn.green { background: rgba(16, 185, 129, 0.15); border-color: #10b981; color: #6ee7b7; }
+    .act-btn.amber { background: rgba(245, 158, 11, 0.15); border-color: #f59e0b; color: #fcd34d; grid-column: span 2; }
+    .act-btn.danger { background: transparent; border-color: rgba(252, 165, 165, 0.4); color: #fca5a5; grid-column: span 2; }
+    .toast { position: fixed; bottom: 20px; right: 20px; background: #0f172a; border: 1px solid #00d2d3; color: #f8fafc; padding: 12px 16px; border-radius: 10px; font-size: 13px; display: none; box-shadow: 0 10px 30px rgba(0,0,0,0.5); z-index: 99; }
+    .toast.show { display: block; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.72); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 100; }
+    .modal-backdrop.open { display: flex; }
+    .modal { background: #112e4d; border: 1px solid rgba(0, 210, 211, 0.35); border-radius: 16px; width: 100%; max-width: 720px; max-height: 85vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.6); }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid #334155; }
+    .modal-head h2 { margin: 0; font-size: 17px; color: #00d2d3; }
+    .modal-close { background: transparent; border: 1px solid #475569; color: #e2e8f0; border-radius: 8px; padding: 6px 10px; cursor: pointer; font-weight: 700; }
+    .modal-body { padding: 16px 20px; overflow: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #1e3a5f; }
+    th { color: #94a3b8; font-weight: 700; text-transform: uppercase; font-size: 11px; }
+    .evt-badge { padding: 2px 7px; border-radius: 6px; font-weight: 700; font-size: 11px; }
+    .evt-BOOT { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
+    .evt-VOLTAGE_DROP { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+    .evt-HEARTBEAT { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="title">
+        <h1>PANEL DE FLOTA — SHEERIT SOUNDBOX</h1>
+        <p>Monitoreo en tiempo real, telemetría 4G y control remoto OTA</p>
+      </div>
+      <button class="btn-refresh" id="refreshBtn">Actualizar ahora</button>
+    </div>
+
+    <div class="summary">
+      <div class="stat">
+        <div class="stat-label">Total Equipos</div>
+        <div class="stat-val" id="totalCount">-</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">En Línea (&lt; 60s)</div>
+        <div class="stat-val cyan" id="onlineCount">-</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Último Firmware OTA</div>
+        <div class="stat-val" id="latestFw">-</div>
+      </div>
+    </div>
+
+    <div class="grid" id="fleetGrid"></div>
+  </div>
+
+  <div id="logsModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="logsTitle">Logs de Energía / Reinicios</h2>
+        <button class="modal-close" id="logsCloseBtn">Cerrar</button>
+      </div>
+      <div class="modal-body" id="logsBody">Cargando...</div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const grid = document.getElementById('fleetGrid');
+    const toast = document.getElementById('toast');
+    const logsModal = document.getElementById('logsModal');
+    const logsTitle = document.getElementById('logsTitle');
+    const logsBody = document.getElementById('logsBody');
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 3500);
+    }
+
+    function fmtMoney(n) {
+      const v = Number(n || 0);
+      return '$' + v.toLocaleString('es-CO');
+    }
+
+    function fmtDate(dt) {
+      if (!dt) return 'Nunca';
+      try {
+        return new Date(dt).toLocaleString('es-CO');
+      } catch (e) {
+        return String(dt);
+      }
+    }
+
+    async function callAction(imei, action, body) {
+      try {
+        const res = await fetch('/api/soundbox/' + encodeURIComponent(imei) + '/' + action, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: body ? JSON.stringify(body) : '{}'
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          showToast(data.message || 'Acción enviada a ' + imei);
+          loadFleet();
+        } else {
+          showToast(data.error || 'Error en acción');
+        }
+      } catch (e) {
+        showToast('Error de red con sheerit.co');
+      }
+    }
+
+    async function openLogsModal(imei) {
+      logsTitle.textContent = 'Logs de Energía — ' + imei;
+      logsBody.innerHTML = 'Cargando registros...';
+      logsModal.classList.add('open');
+      try {
+        const res = await fetch('/api/soundbox/' + encodeURIComponent(imei) + '/logs');
+        const data = await res.json();
+        const logs = data.logs || [];
+        if (logs.length === 0) {
+          logsBody.innerHTML = '<p style="color:#94a3b8">Aún no hay registros de telemetría para este equipo (requiere firmware v2.3.0+).</p>';
+          return;
+        }
+        let html = '<table><thead><tr><th>Hora</th><th>Evento</th><th>Voltaje</th><th>Señal</th><th>RAM libre</th><th>Boot</th></tr></thead><tbody>';
+        for (const l of logs) {
+          const mv = l.vbatt_mv >= 0 ? (l.vbatt_mv + ' mV (' + l.battery_pct + '%)') : (l.battery_pct >= 0 ? l.battery_pct + '%' : '-');
+          const ram = l.mem_free >= 0 ? Math.round(l.mem_free / 1024) + ' KB' : '-';
+          const csq = l.signal_csq >= 0 ? ('CSQ ' + l.signal_csq) : '-';
+          html += '<tr>' +
+            '<td>' + fmtDate(l.created_at) + '</td>' +
+            '<td><span class="evt-badge evt-' + l.event_type + '">' + l.event_type + '</span></td>' +
+            '<td>' + mv + '</td>' +
+            '<td>' + csq + '</td>' +
+            '<td>' + ram + '</td>' +
+            '<td>' + (l.boot_reason || '-') + '</td>' +
+          '</tr>';
+        }
+        html += '</tbody></table>';
+        logsBody.innerHTML = html;
+      } catch (e) {
+        logsBody.innerHTML = '<p style="color:#fca5a5">Error al consultar los logs.</p>';
+      }
+    }
+
+    document.getElementById('logsCloseBtn').addEventListener('click', () => logsModal.classList.remove('open'));
+    logsModal.addEventListener('click', (e) => { if (e.target === logsModal) logsModal.classList.remove('open'); });
+
+    async function loadFleet() {
+      try {
+        const res = await fetch('/api/soundbox/fleet');
+        const data = await res.json();
+        const terminals = data.terminals || [];
+        const fw = data.firmware || {};
+
+        document.getElementById('totalCount').textContent = terminals.length;
+        document.getElementById('onlineCount').textContent = terminals.filter(t => t.online).length;
+        document.getElementById('latestFw').textContent = fw.fw_version
+          ? ('v' + fw.fw_version + ' (' + fw.fw_size + ' B)')
+          : 'N/A';
+
+        grid.innerHTML = '';
+        for (const t of terminals) {
+          const card = document.createElement('div');
+          card.className = 'card';
+
+          const batt = t.battery_pct >= 0 ? (t.battery_pct + '%') : 'N/A';
+          const vbatt = t.vbatt_mv >= 0 ? (t.vbatt_mv + ' mV') : '-';
+          const mem = t.mem_free >= 0 ? (Math.round(t.mem_free / 1024) + ' KB') : '-';
+          const csq = t.signal_csq >= 0 ? ('CSQ ' + t.signal_csq) : 'Sin señal';
+          const fwVer = t.fw_version ? ('v' + t.fw_version) : 'Sin reportar';
+          const gmailTxt = t.gmail_email ? t.gmail_email : 'Por defecto (Jordi)';
+
+          card.innerHTML =
+            '<div class="card-top">' +
+              '<div>' +
+                '<div class="biz-name"></div>' +
+                '<div class="imei-text">IMEI: ' + t.imei + '</div>' +
+              '</div>' +
+              '<span class="pill ' + (t.online ? 'online' : 'offline') + '">' + (t.online ? 'En línea' : 'Desconectado') + '</span>' +
+            '</div>' +
+            '<div class="chips">' +
+              '<span class="chip">FW: <strong>' + fwVer + '</strong></span>' +
+              '<span class="chip">Batería: <strong>' + batt + '</strong></span>' +
+              '<span class="chip">Voltaje: <strong>' + vbatt + '</strong></span>' +
+              '<span class="chip">RAM: <strong>' + mem + '</strong></span>' +
+              '<span class="chip">4G: <strong>' + csq + '</strong></span>' +
+              '<span class="chip">QR: <strong>' + (t.has_qr ? 'Cargado' : 'Pendiente') + '</strong></span>' +
+            '</div>' +
+            '<div class="meta">' +
+              '<div><strong>Llave:</strong> ' + (t.phone_key || '-') + '</div>' +
+              '<div><strong>Gmail:</strong> ' + gmailTxt + '</div>' +
+              '<div><strong>Último pago:</strong> ' + (t.last_payment_amount > 0 ? fmtMoney(t.last_payment_amount) : 'Sin pagos') + '</div>' +
+              '<div><strong>Última conexión:</strong> ' + fmtDate(t.last_seen) + '</div>' +
+            '</div>' +
+            '<div class="actions">' +
+              '<a class="act-btn primary" href="/activar/?imei=' + encodeURIComponent(t.imei) + '" target="_blank">Configurar / QR</a>' +
+              '<button class="act-btn green" data-act="test">Probar pago</button>' +
+              '<button class="act-btn" data-act="ota">Forzar OTA</button>' +
+              '<button class="act-btn" data-act="reboot">Reiniciar</button>' +
+              '<button class="act-btn amber" data-act="logs">Ver Logs / Energía</button>' +
+              '<button class="act-btn danger" data-act="reset">Reset fábrica</button>' +
+            '</div>';
+
+          card.querySelector('.biz-name').textContent = t.business_name || 'SIN VINCULAR';
+          card.querySelector('[data-act="test"]').addEventListener('click', () => callAction(t.imei, 'test-payment', { amount: 30000 }));
+          card.querySelector('[data-act="ota"]').addEventListener('click', () => callAction(t.imei, 'force-ota'));
+          card.querySelector('[data-act="reboot"]').addEventListener('click', () => callAction(t.imei, 'reboot'));
+          card.querySelector('[data-act="logs"]').addEventListener('click', () => openLogsModal(t.imei));
+          card.querySelector('[data-act="reset"]').addEventListener('click', () => {
+            if (confirm('¿Seguro que quieres restablecer ' + t.imei + ' a modo fábrica?')) {
+              callAction(t.imei, 'reset');
+            }
+          });
+          grid.appendChild(card);
+        }
+      } catch (e) {
+        showToast('Error cargando flota de Soundboxes.');
+      }
+    }
+
+    document.getElementById('refreshBtn').addEventListener('click', loadFleet);
+    loadFleet();
+    setInterval(loadFleet, 10000);
+  </script>
+</body>
+</html>

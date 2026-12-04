@@ -40,7 +40,7 @@ jobs:
           chmod 600 ~/.ssh/id_deploy
           rsync -az --no-perms --no-owner --no-group \
             -e "ssh -i ~/.ssh/id_deploy -o StrictHostKeyChecking=no -o BatchMode=yes -o ConnectTimeout=15" \
-            ./dist/assets ./dist/index.html \
+            ./dist/assets ./dist/index.html ./dist/activar ./dist/soundbox \
             "${VPS_USER}@${VPS_HOST}:/var/www/sheerit.com.co/"
 
       - name: ✅ Verify Live Bundle on sheerit.co
