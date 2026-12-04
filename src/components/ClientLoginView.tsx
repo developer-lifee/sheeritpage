@@ -1069,7 +1069,7 @@ export default function ClientLoginView() {
                           <span>Límite de 3 dispositivos alcanzado</span>
                         </div>
                         <a
-                          href={`https://wa.me/573118587974?text=Hola,%20alcanc%C3%A9%20el%20l%C3%ADmite%20de%203%20dispositivos%20en%20mi%20perfil%20de%20${encodeURIComponent(acc.platform)}%20(${encodeURIComponent(acc.email)})`}
+                          href={`https://wa.me/573107946794?text=Hola,%20alcanc%C3%A9%20el%20l%C3%ADmite%20de%203%20dispositivos%20en%20mi%20perfil%20de%20${encodeURIComponent(acc.platform)}%20(${encodeURIComponent(acc.email)})`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="w-full py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl transition-all flex items-center justify-center gap-1.5"
@@ -1090,7 +1090,7 @@ export default function ClientLoginView() {
                           </p>
                         </div>
                         <a
-                          href={`https://wa.me/573118587974?text=Hola,%20solicito%20c%C3%B3digo%20para%20mi%20servicio%20de%20${encodeURIComponent(acc.platform)}%20(${encodeURIComponent(acc.email)})%20perfil%20${encodeURIComponent(acc.profile)}`}
+                          href={`https://wa.me/573107946794?text=Hola,%20solicito%20c%C3%B3digo%20para%20mi%20servicio%20de%20${encodeURIComponent(acc.platform)}%20(${encodeURIComponent(acc.email)})%20perfil%20${encodeURIComponent(acc.profile)}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/15"

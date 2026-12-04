@@ -7,7 +7,7 @@ const getApiUrl = () => {
   return typeof window !== 'undefined' ? window.location.origin : 'https://sheerit.co';
 };
 
-const DEFAULT_WA_NUMBER = '573118587974';
+const DEFAULT_WA_NUMBER = '573107946794';
 let cachedWaNumber = DEFAULT_WA_NUMBER;
 
 export function useWhatsAppContact() {

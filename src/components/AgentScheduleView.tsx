@@ -315,7 +315,7 @@ export const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({
   const [maxGroupHoursLimit, setMaxGroupHoursLimit] = useState<number>(10);
   const [shiftStartLimit, setShiftStartLimit] = useState<string>('08:00');
   const [shiftEndLimit, setShiftEndLimit] = useState<string>('22:00');
-  const [whatsappContactNumber, setWhatsappContactNumber] = useState<string>('573118587974');
+  const [whatsappContactNumber, setWhatsappContactNumber] = useState<string>('573107946794');
   const [updatingConfig, setUpdatingConfig] = useState(false);
   
   // Week Pager State
@@ -608,7 +608,7 @@ export const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({
         setMaxGroupHoursLimit(Number(data.max_group_hours_limit || 10));
         setShiftStartLimit(data.shift_start_limit || '08:00');
         setShiftEndLimit(data.shift_end_limit || '22:00');
-        setWhatsappContactNumber(data.whatsapp_contact_number || '573118587974');
+        setWhatsappContactNumber(data.whatsapp_contact_number || '573107946794');
       }
     } catch (err) {
       console.error('Error fetching support schedule config:', err);
@@ -3079,7 +3079,7 @@ export const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({
                     type="text"
                     value={whatsappContactNumber}
                     onChange={(e) => setWhatsappContactNumber(e.target.value)}
-                    placeholder="Ej. 573118587974"
+                    placeholder="Ej. 573107946794"
                     className="w-full p-2.5 text-xs font-mono font-bold rounded-xl border dark:border-gray-700 bg-white dark:bg-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-brand-primary"
                   />
                   <p className="text-[10px] text-gray-400 mt-1.5 leading-relaxed">

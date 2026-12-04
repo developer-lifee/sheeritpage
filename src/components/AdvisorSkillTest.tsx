@@ -1338,7 +1338,7 @@ export const AdvisorSkillTest: React.FC = () => {
                 Has superado con éxito todos los casos técnicos y notas de voz. Comunícate directamente con nuestro equipo de Talento Humano para continuar con tu proceso:
               </p>
               <a
-                href={`https://wa.me/573118587974?text=${encodeURIComponent(
+                href={`https://wa.me/573107946794?text=${encodeURIComponent(
                   `¡Hola! Acabo de finalizar la prueba técnica de selección en sheerit.co/evaluacion con un puntaje del ${finalAccuracy}%. Mi nombre es ${advisorName} (+57 ${advisorPhone}). Quedo atento a la entrevista técnica.`
                 )}`}
                 target="_blank"

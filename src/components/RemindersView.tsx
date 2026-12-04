@@ -520,7 +520,7 @@ export const RemindersView: React.FC = () => {
                   <input
                     type="text"
                     required
-                    placeholder="Número con código de país (ej: 573118587974) o JID de grupo"
+                    placeholder="Número con código de país (ej: 573107946794) o JID de grupo"
                     value={formData.customTarget}
                     onChange={(e) => setFormData({ ...formData, customTarget: e.target.value })}
                     className="w-full mt-2 px-3 py-2 text-xs border rounded-xl dark:bg-gray-800 dark:border-gray-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-primary"

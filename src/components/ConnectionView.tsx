@@ -104,7 +104,7 @@ export default function ConnectionView() {
     const cleanDial = dialCode.replace(/\D/g, '');
     let cleanNumber = phoneNumber.replace(/\D/g, '');
 
-    // Si el usuario por error volvió a pegar el indicativo en el campo del teléfono (ej: si pegó 573118587974)
+    // Si el usuario por error volvió a pegar el indicativo en el campo del teléfono (ej: si pegó 573107946794)
     if (cleanDial && cleanNumber.startsWith(cleanDial) && cleanNumber.length > cleanDial.length + 6) {
       cleanNumber = cleanNumber.slice(cleanDial.length);
     }
@@ -153,6 +153,32 @@ export default function ConnectionView() {
     }
   };
  
+  const handleResetWhatsappSession = async () => {
+    if (!window.confirm('¿Desvincular el WhatsApp actual (respaldando la sesión anterior) para conectar un nuevo número?')) {
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      const response = await fetch(`${API_BASE}/api/whatsapp/reset-session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: 'admin123' })
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || data.message || 'Error al desvincular la sesión anterior');
+      }
+      setSuccessMsg('Sesión anterior respaldada. Reiniciando el bot para generar un nuevo QR / código de vinculación...');
+      setState({ status: 'CONNECTING', qr: null, pairingCode: null });
+    } catch (err: any) {
+      setError(err.message || 'Fallo al desvincular sesión de WhatsApp');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleRestartBot = async () => {
     if (!window.confirm('¿Estás seguro de que deseas reiniciar la conexión del bot? Esto forzará un reinicio del proceso y generará un nuevo código QR.')) {
       return;
@@ -226,9 +252,18 @@ export default function ConnectionView() {
             Gestiona la vinculación del número oficial de soporte de Sheerit.
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {getStatusBadge(state.status)}
-          {state.status !== 'CONNECTED' && (
+          {state.status === 'CONNECTED' ? (
+            <button
+              onClick={handleResetWhatsappSession}
+              disabled={loading}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-100 hover:bg-amber-200 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30 transition-all disabled:opacity-50"
+              title="Respalda la sesión actual y reinicia para conectar otro número de WhatsApp"
+            >
+              <RefreshCw size={12} className={loading ? "animate-spin" : ""} /> Cambiar / Desvincular Número
+            </button>
+          ) : (
             <button
               onClick={handleRestartBot}
               disabled={loading}
@@ -255,6 +290,13 @@ export default function ConnectionView() {
               <p className="text-slate-500 dark:text-slate-400 text-sm max-w-xs mx-auto">
                 El bot de WhatsApp está conectado y atendiendo solicitudes del canal de streaming.
               </p>
+              <button
+                onClick={handleResetWhatsappSession}
+                disabled={loading}
+                className="mt-2 px-4 py-2 bg-amber-100 hover:bg-amber-200 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30 text-xs font-semibold rounded-xl transition-all disabled:opacity-50 flex items-center gap-2 mx-auto"
+              >
+                <RefreshCw size={12} className={loading ? "animate-spin" : ""} /> Cambiar / Desvincular Número (Nuevo QR)
+              </button>
             </div>
           ) : state.status === 'QR_READY' && state.qr ? (
             <div className="text-center space-y-6">
@@ -378,7 +420,7 @@ export default function ConnectionView() {
                 <div className="relative">
                   <input
                     type="tel"
-                    placeholder="Ej: 311 858 7974"
+                    placeholder="Ej: 310 794 6794"
                     value={phoneNumber}
                     onChange={(e) => setPhoneNumber(e.target.value)}
                     required

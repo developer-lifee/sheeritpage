@@ -3639,7 +3639,7 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                           1. Si deseas tener saldo a favor para aprobar mejoras en 1 clic, transfiere el monto libre que elijas (ej. $20.000, $50.000, $100.000) a la Llave Bre-V: <code className="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 font-mono font-bold">0087387259</code>.
                         </p>
                         <p className="text-[11px] text-slate-300">
-                          2. Envía el comprobante al <a href={`https://wa.me/573118587974?text=${encodeURIComponent(`Hola, envío comprobante para cargar saldo opcional de mejoras — ${tenant?.business_name || 'mi bot'}`)}`} target="_blank" rel="noopener noreferrer" className="text-emerald-300 underline font-semibold">WhatsApp de soporte Sheerit</a> indicando <em>"Saldo opcional mejoras — {tenant?.business_name || 'mi bot'}"</em> y quedará acreditado en tu cuenta.
+                          2. Envía el comprobante al <a href={`https://wa.me/573107946794?text=${encodeURIComponent(`Hola, envío comprobante para cargar saldo opcional de mejoras — ${tenant?.business_name || 'mi bot'}`)}`} target="_blank" rel="noopener noreferrer" className="text-emerald-300 underline font-semibold">WhatsApp de soporte Sheerit</a> indicando <em>"Saldo opcional mejoras — {tenant?.business_name || 'mi bot'}"</em> y quedará acreditado en tu cuenta.
                         </p>
                       </div>
                     )}
@@ -3867,7 +3867,7 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                                     </p>
                                     <div className="flex flex-wrap items-center gap-2 pt-0.5">
                                       <a
-                                        href={`https://wa.me/573118587974?text=${encodeURIComponent(`Hola, envío comprobante de pago por $${Math.round(Number(imp.quoted_price_cop)).toLocaleString('es-CO')} COP para aprobar la Mejora #${imp.id} (${tenant?.business_name || 'mi bot'}).`)}`}
+                                        href={`https://wa.me/573107946794?text=${encodeURIComponent(`Hola, envío comprobante de pago por $${Math.round(Number(imp.quoted_price_cop)).toLocaleString('es-CO')} COP para aprobar la Mejora #${imp.id} (${tenant?.business_name || 'mi bot'}).`)}`}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold"
