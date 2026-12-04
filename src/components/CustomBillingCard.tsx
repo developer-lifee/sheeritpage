@@ -220,6 +220,8 @@ export const CustomBillingCard: React.FC<CustomBillingCardProps> = ({
           previewOnly: false,
           saveFixedDay,
           clientName,
+          agentName: localStorage.getItem('ticket_agent_name') || localStorage.getItem('ticket_agent_email') || 'Esteban',
+          agentEmail: localStorage.getItem('ticket_agent_email') || 'estebanavila182@outlook.com',
           password: 'admin123'
         })
       });

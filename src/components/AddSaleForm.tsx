@@ -280,6 +280,8 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
           customExpirationDate: customExpirationDate || null,
           operador: operador.trim() || null,
           customerMail: customerMail.trim() || null,
+          agentName: localStorage.getItem('ticket_agent_name') || localStorage.getItem('ticket_agent_email') || 'Esteban',
+          agentEmail: localStorage.getItem('ticket_agent_email') || 'estebanavila182@outlook.com',
           password: 'admin123'
         })
       });
