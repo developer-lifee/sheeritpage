@@ -218,6 +218,9 @@ interface ImprovementItem {
   quote_reason?: string | null;
   billing_status?: 'free' | 'quoted' | 'paid' | 'refunded';
   paid_at?: string | null;
+  quote_visible_at?: string | null;
+  estimated_delivery_at?: string | null;
+  quote_pending_review?: boolean;
   status: 'proposed' | 'accepted' | 'applied' | 'reverted' | 'escalated_core' | 'queued_restart' | 'dismissed';
   applied_at: string | null;
   reverted_at: string | null;
@@ -293,6 +296,7 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
   const refiningInputRef = React.useRef<HTMLTextAreaElement | null>(null);
   const [logsSubTab, setLogsSubTab] = useState<'history' | 'proposals' | 'applied'>('history');
   const [showRechargeWalletInfo, setShowRechargeWalletInfo] = useState(false);
+  const [payingImpId, setPayingImpId] = useState<number | null>(null);
   const [pairingPhone, setPairingPhone] = useState('');
   const [pairingNow, setPairingNow] = useState(() => Date.now());
   const [activeTab, setActiveTab] = useState<'whatsapp' | 'generator' | 'elevenlabs' | 'simulator' | 'chats' | 'logs' | 'data' | 'bugs'>('whatsapp');
@@ -1248,7 +1252,7 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
       const data = await res.json();
       if (!res.ok || !data.success) {
         if (data.code === 'INSUFFICIENT_CREDITS') {
-          setShowRechargeWalletInfo(true);
+          setPayingImpId(impId);
         }
         throw new Error(data.message || 'No se pudo aplicar el ajuste');
       }
@@ -1259,9 +1263,9 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
       notify(
         'ok',
         data.paidNow
-          ? `¡Automejora #${impId} pagada (-$${Number(data.paidPrice || 0).toLocaleString('es-CO')} COP) y enviada a desarrollo! Saldo restante: $${Number(data.newCreditBalance || 0).toLocaleString('es-CO')} COP.`
+          ? `¡Automejora #${impId} aprobada (-$${Number(data.paidPrice || 0).toLocaleString('es-CO')} COP de tu saldo) y enviada a ingeniería! Saldo restante: $${Number(data.newCreditBalance || 0).toLocaleString('es-CO')} COP.`
           : data.queuedForRestart
-            ? 'Mejora puesta en fila para el próximo reinicio del servidor (sin interrumpir tu bot).'
+            ? 'Mejora enviada al equipo de ingeniería (tu instancia sigue operando sin interrupciones).'
             : 'Cambio aplicado y recargado en tu instancia del bot.'
       );
     } catch (err: any) {
@@ -3605,18 +3609,18 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                 const walletBalance = Math.round(Number(tenant?.improvement_credits_cop || 0));
                 return (
                 <div className="space-y-4">
-                  {/* Bolsa de Automejoras */}
+                  {/* Pagos de Mejoras y Saldo Opcional */}
                   <div className="rounded-2xl border border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-slate-950 to-teal-500/10 p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="space-y-0.5">
                         <div className="text-xs font-extrabold text-amber-300 flex items-center gap-2">
-                          <span>💰 Bolsa de Automejoras</span>
+                          <span>💳 Pagos de Mejoras y Saldo Opcional</span>
                           <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono">
-                            Saldo: ${walletBalance.toLocaleString('es-CO')} COP
+                            Saldo opcional: ${walletBalance.toLocaleString('es-CO')} COP
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-300 leading-relaxed">
-                          Los <strong>reportes de errores (bugs) son siempre gratis ($0)</strong>. Las <strong>automejoras a medida</strong> en el motor del bot reciben una cotización súper accesible (desde $10.000 COP) que descuentas de tu bolsa: quedan <strong>permanentes en tu software</strong> sin subir tu mensualidad.
+                          Los <strong>reportes de errores (bugs) son siempre gratis ($0)</strong>. Las <strong>mejoras a medida</strong> en el motor se cotizan individualmente: puedes <strong>pagar solo el valor exacto de la mejora</strong> que apruebes, o si prefieres agilizar, <strong>cargar saldo opcional</strong> del monto que tú decidas (sin subir tu mensualidad).
                         </p>
                       </div>
                       <button
@@ -3624,18 +3628,18 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                         onClick={() => setShowRechargeWalletInfo(prev => !prev)}
                         className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition cursor-pointer shrink-0"
                       >
-                        {showRechargeWalletInfo ? 'Ocultar recarga' : 'Recargar Bolsa (mín. $50.000)'}
+                        {showRechargeWalletInfo ? 'Ocultar recarga' : 'Cargar saldo opcional'}
                       </button>
                     </div>
 
                     {showRechargeWalletInfo && (
                       <div className="p-3 rounded-xl bg-slate-900/90 border border-amber-500/30 text-xs text-slate-200 space-y-1.5">
-                        <div className="font-bold text-amber-300">⚡ Cómo recargar tu Bolsa de Automejoras (mínimo $50.000 COP):</div>
+                        <div className="font-bold text-amber-300">⚡ Carga saldo opcional del monto que prefieras (sin mínimo):</div>
                         <p className="text-[11px] text-slate-300">
-                          1. Transfiere desde <strong>$50.000 COP</strong> (ej. $50.000, $100.000 o $150.000) a la Llave Bre-V: <code className="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 font-mono font-bold">0087387259</code>.
+                          1. Si deseas tener saldo a favor para aprobar mejoras en 1 clic, transfiere el monto libre que elijas (ej. $20.000, $50.000, $100.000) a la Llave Bre-V: <code className="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 font-mono font-bold">0087387259</code>.
                         </p>
                         <p className="text-[11px] text-slate-300">
-                          2. Envía el comprobante al WhatsApp de soporte de Sheerit indicando <em>"Recarga Bolsa Automejoras — {tenant?.business_name || 'mi bot'}"</em> y tu saldo queda acreditado al instante para aprobar mejoras con 1 clic.
+                          2. Envía el comprobante al <a href={`https://wa.me/573118587974?text=${encodeURIComponent(`Hola, envío comprobante para cargar saldo opcional de mejoras — ${tenant?.business_name || 'mi bot'}`)}`} target="_blank" rel="noopener noreferrer" className="text-emerald-300 underline font-semibold">WhatsApp de soporte Sheerit</a> indicando <em>"Saldo opcional mejoras — {tenant?.business_name || 'mi bot'}"</em> y quedará acreditado en tu cuenta.
                         </p>
                       </div>
                     )}
@@ -3653,15 +3657,17 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                       chatThread.map(imp => {
                         const isCore = imp.scope === 'core_engine' || imp.status === 'escalated_core' || imp.status === 'queued_restart';
                         const statusPill =
-                          imp.status === 'applied'
-                            ? { label: '✓ Aplicada en tu instancia', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' }
-                            : imp.status === 'queued_restart'
-                              ? { label: '⏳ En fila de reinicio', cls: 'bg-amber-500/15 text-amber-200 border-amber-500/35' }
-                              : imp.status === 'accepted'
-                                ? { label: 'Aceptada', cls: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35' }
-                                : imp.status === 'reverted'
-                                  ? { label: 'Revertida', cls: 'bg-slate-800 text-slate-400 border-slate-700' }
-                                  : { label: 'Propuesta', cls: 'bg-teal-500/15 text-teal-300 border-teal-500/30' };
+                          imp.quote_pending_review
+                            ? { label: '🕒 En revisión por Ingeniería', cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/35' }
+                            : imp.status === 'applied'
+                              ? { label: '✓ Aplicada en tu instancia', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' }
+                              : imp.status === 'queued_restart'
+                                ? { label: '🛠️ En desarrollo', cls: 'bg-amber-500/15 text-amber-200 border-amber-500/35' }
+                                : imp.status === 'accepted'
+                                  ? { label: 'Aceptada', cls: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35' }
+                                  : imp.status === 'reverted'
+                                    ? { label: 'Revertida', cls: 'bg-slate-800 text-slate-400 border-slate-700' }
+                                    : { label: 'Propuesta', cls: 'bg-teal-500/15 text-teal-300 border-teal-500/30' };
 
                         return (
                           <div key={imp.id} className="space-y-2.5">
@@ -3683,7 +3689,7 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                               <div className="max-w-[90%] bg-slate-900 border border-slate-800 rounded-2xl rounded-tl-sm px-4 py-3 text-xs text-slate-100 space-y-2.5">
                                 <div className="flex items-center justify-between gap-2 flex-wrap">
                                   <span className="text-[11px] font-semibold text-teal-300 flex items-center gap-1.5">
-                                    <Bot className="w-3.5 h-3.5" /> Asistente Sheerit IA
+                                    <Bot className="w-3.5 h-3.5" /> {isCore ? 'Equipo de Ingeniería Sheerit' : 'Asistente Sheerit IA'}
                                   </span>
                                   <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${statusPill.cls}`}>
                                     {statusPill.label}
@@ -3692,6 +3698,28 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
 
                                 {imp.explanation_plain && (
                                   <p className="text-slate-200 leading-relaxed">{imp.explanation_plain}</p>
+                                )}
+
+                                {imp.quote_pending_review && (
+                                  <div className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/30 space-y-1 text-[11px] text-indigo-100">
+                                    <div className="font-bold text-indigo-300">
+                                      🕒 Nuestro equipo de ingeniería recibió tu solicitud y está evaluando el alcance para enviarte la cotización.
+                                    </div>
+                                    {imp.quote_visible_at && (
+                                      <div className="text-slate-200">
+                                        Respuesta estimada:{' '}
+                                        <strong>
+                                          {new Date(imp.quote_visible_at).toLocaleString('es-CO', {
+                                            dateStyle: 'short',
+                                            timeStyle: 'short'
+                                          })}
+                                        </strong>
+                                      </div>
+                                    )}
+                                    <div className="text-[10px] text-slate-400">
+                                      Horario de atención de ingeniería: Lun–Sáb 8:00 a. m. – 7:00 p. m.
+                                    </div>
+                                  </div>
                                 )}
 
                                 {imp.practical_proposal && (
@@ -3704,12 +3732,21 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                                 )}
 
                                 {imp.status === 'queued_restart' && (
-                                  <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-200 text-[11px]">
-                                    ⏳ En fila para desarrollo / próximo reinicio (tu instancia actual sigue operando sin cortes).
+                                  <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-200 text-[11px] space-y-1">
+                                    <div>
+                                      🛠️ <strong>En desarrollo por el equipo de ingeniería Sheerit</strong>
+                                      {imp.estimated_delivery_at
+                                        ? ` · Entrega estimada: ${new Date(imp.estimated_delivery_at).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' })}`
+                                        : ''}
+                                      .
+                                    </div>
+                                    <div className="text-[10px] text-amber-200/80">
+                                      Horario hábil de ingeniería: Lun–Sáb 8:00 a. m. – 7:00 p. m. · Tu bot actual sigue operando sin cortes.
+                                    </div>
                                   </div>
                                 )}
 
-                                {Number(imp.quoted_price_cop || 0) > 0 && (
+                                {!imp.quote_pending_review && Number(imp.quoted_price_cop || 0) > 0 && (
                                   <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/35 space-y-1.5">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                       <span className="text-[11px] font-extrabold text-amber-300">
@@ -3724,7 +3761,7 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                                     )}
                                     {imp.billing_status === 'paid' && (
                                       <div className="text-[11px] font-bold text-emerald-300">
-                                        ✅ Pagada desde tu bolsa · En desarrollo permanente para tu plan
+                                        ✅ Pagada · En desarrollo permanente para tu plan
                                       </div>
                                     )}
                                   </div>
@@ -3744,7 +3781,7 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                                       Continuar
                                     </button>
 
-                                    {(imp.status === 'proposed' || imp.status === 'escalated_core') && Number(imp.quoted_price_cop || 0) === 0 && (
+                                    {!imp.quote_pending_review && (imp.status === 'proposed' || imp.status === 'escalated_core') && Number(imp.quoted_price_cop || 0) === 0 && (
                                       <button
                                         type="button"
                                         disabled={busyAction === `imp_accept_${imp.id}`}
@@ -3770,17 +3807,17 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                                       >
                                         {busyAction === `imp_revert_${imp.id}` ? 'Revirtiendo...' : 'Revertir'}
                                       </button>
-                                    ) : imp.status !== 'queued_restart' && (() => {
+                                    ) : (!imp.quote_pending_review && imp.status !== 'queued_restart') && (() => {
                                       const quoteCop = Math.round(Number(imp.quoted_price_cop || 0));
                                       const needsWalletPay = isCore && quoteCop > 0 && imp.billing_status !== 'paid';
                                       if (needsWalletPay && walletBalance < quoteCop) {
                                         return (
                                           <button
                                             type="button"
-                                            onClick={() => setShowRechargeWalletInfo(true)}
-                                            className="px-3.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-xs font-extrabold text-amber-200 cursor-pointer"
+                                            onClick={() => setPayingImpId(prev => (prev === imp.id ? null : imp.id))}
+                                            className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold cursor-pointer"
                                           >
-                                            🔒 Saldo insuficiente — Recargar Bolsa (mín. $50.000)
+                                            💳 Pagar esta mejora (${quoteCop.toLocaleString('es-CO')} COP)
                                           </button>
                                         );
                                       }
@@ -3795,9 +3832,9 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                                           {busyAction === `imp_apply_${imp.id}`
                                             ? 'Procesando...'
                                             : needsWalletPay
-                                              ? `✅ Aprobar y descontar $${quoteCop.toLocaleString('es-CO')} de mi bolsa`
+                                              ? `✅ Aprobar y usar $${quoteCop.toLocaleString('es-CO')} de mi saldo`
                                               : isCore
-                                                ? 'Aplicar (poner en fila)'
+                                                ? 'Aplicar (enviar a ingeniería)'
                                                 : 'Aplicar (reiniciar instancia)'}
                                         </button>
                                       );
@@ -3815,6 +3852,34 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                                     </button>
                                   )}
                                 </div>
+
+                                {!imp.quote_pending_review && imp.status !== 'queued_restart' && payingImpId === imp.id && Number(imp.quoted_price_cop || 0) > 0 && imp.billing_status !== 'paid' && (
+                                  <div className="p-3 rounded-xl bg-slate-950 border border-amber-500/40 text-xs text-slate-200 space-y-2">
+                                    <div className="font-bold text-amber-300">
+                                      💳 Pago directo de Automejora #{imp.id}
+                                    </div>
+                                    <p className="text-[11px] text-slate-300 leading-relaxed">
+                                      Transfiere exactamente <strong>${Math.round(Number(imp.quoted_price_cop)).toLocaleString('es-CO')} COP</strong> a la Llave Bre-V:{' '}
+                                      <code className="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 font-mono font-bold">0087387259</code>
+                                    </p>
+                                    <p className="text-[11px] text-slate-300">
+                                      Referencia: <code className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-100">Pago Mejora #{imp.id} — {tenant?.business_name || 'mi bot'}</code>
+                                    </p>
+                                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                      <a
+                                        href={`https://wa.me/573118587974?text=${encodeURIComponent(`Hola, envío comprobante de pago por $${Math.round(Number(imp.quoted_price_cop)).toLocaleString('es-CO')} COP para aprobar la Mejora #${imp.id} (${tenant?.business_name || 'mi bot'}).`)}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold"
+                                      >
+                                        Enviar comprobante por WhatsApp
+                                      </a>
+                                      <span className="text-[10px] text-slate-400">
+                                        También puedes cargar saldo opcional en tu cuenta si prefieres aprobar futuras mejoras en 1 clic.
+                                      </span>
+                                    </div>
+                                  </div>
+                                )}
                               </div>
                             </div>
                           </div>
