@@ -36,6 +36,7 @@ interface SaasTenantAdminItem {
     cost_cop: number;
   };
   monthly_message_limit: number;
+  improvement_credits_cop?: number;
   is_bot_active: number | boolean;
   wa_status: string;
   wa_phone?: string | null;
@@ -319,6 +320,9 @@ export const SaasBotsAdminTab: React.FC<SaasBotsAdminTabProps> = ({ adminPasswor
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
                           Próxima factura: ${nextTotal.toLocaleString('es-CO')} COP
                         </span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                          💰 Bolsa mejoras: ${Math.round(Number(t.improvement_credits_cop || 0)).toLocaleString('es-CO')} COP
+                        </span>
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             liveStatus === 'CONNECTED'
@@ -364,6 +368,43 @@ export const SaasBotsAdminTab: React.FC<SaasBotsAdminTabProps> = ({ adminPasswor
                         title="Abrir el panel /mi-bot de este cliente en modo soporte (sin cambiar su clave)"
                       >
                         <span>👁️ {busyKey === `imp_${t.id}` ? 'Abriendo...' : 'Ver su /mi-bot'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={busyKey === `recharge_${t.id}`}
+                        onClick={async () => {
+                          const rawAmt = prompt(`¿Cuánto recargó ${t.business_name} en su Bolsa de Automejoras (mínimo $50.000 COP)?`, '50000');
+                          if (rawAmt === null) return;
+                          const amountCop = Number(String(rawAmt).replace(/[^\d]/g, '')) || 0;
+                          if (amountCop < 50000) {
+                            setBanner({ type: 'err', text: 'El monto mínimo de recarga es $50.000 COP.' });
+                            return;
+                          }
+                          const desc = prompt('Nota / referencia del pago (opcional):', `Recarga Bolsa Automejoras (+$${amountCop.toLocaleString('es-CO')} COP)`) || '';
+                          setBusyKey(`recharge_${t.id}`);
+                          setBanner(null);
+                          try {
+                            const res = await fetch(`${getApiUrl()}/api/admin/saas-bots/tenants/${t.id}/recharge-credits`, {
+                              method: 'POST',
+                              headers: getAdminHeaders(),
+                              body: JSON.stringify({ password: adminPassword, amountCop, description: desc, syncToCashFlow: true })
+                            });
+                            const data = await res.json();
+                            if (!res.ok || !data.success) throw new Error(data.message || 'No se pudo recargar la bolsa');
+                            setBanner({ type: 'ok', text: `Bolsa de ${t.business_name} recargada (+$${amountCop.toLocaleString('es-CO')} COP). Nuevo saldo: $${Number(data.balance || 0).toLocaleString('es-CO')} COP.` });
+                            fetchTenants();
+                            onBalanceChanged?.();
+                          } catch (err: any) {
+                            setBanner({ type: 'err', text: err.message });
+                          } finally {
+                            setBusyKey(null);
+                          }
+                        }}
+                        className="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                        title="Cargar saldo en la Bolsa de Automejoras (mínimo $50.000 COP)"
+                      >
+                        <span>{busyKey === `recharge_${t.id}` ? 'Recargando...' : '💰 + Recargar Bolsa'}</span>
                       </button>
 
                       <button

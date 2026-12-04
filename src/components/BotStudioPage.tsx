@@ -107,6 +107,7 @@ interface TenantData {
   messages_used_month: number;
   usage_reset_month: string;
   status: string;
+  improvement_credits_cop?: number;
   dashboard_prefs?: {
     favoriteAudioIds?: number[];
     [key: string]: any;
@@ -212,6 +213,11 @@ interface ImprovementItem {
   proposed_prompt_addition: string | null;
   proposed_audio_id: number | null;
   proposed_audio_trigger: string | null;
+  quoted_price_cop?: number;
+  quote_tier?: string | null;
+  quote_reason?: string | null;
+  billing_status?: 'free' | 'quoted' | 'paid' | 'refunded';
+  paid_at?: string | null;
   status: 'proposed' | 'accepted' | 'applied' | 'reverted' | 'escalated_core' | 'queued_restart' | 'dismissed';
   applied_at: string | null;
   reverted_at: string | null;
@@ -286,6 +292,7 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
   const [refiningImpId, setRefiningImpId] = useState<number | null>(null);
   const refiningInputRef = React.useRef<HTMLTextAreaElement | null>(null);
   const [logsSubTab, setLogsSubTab] = useState<'history' | 'proposals' | 'applied'>('history');
+  const [showRechargeWalletInfo, setShowRechargeWalletInfo] = useState(false);
   const [pairingPhone, setPairingPhone] = useState('');
   const [pairingNow, setPairingNow] = useState(() => Date.now());
   const [activeTab, setActiveTab] = useState<'whatsapp' | 'generator' | 'elevenlabs' | 'simulator' | 'chats' | 'logs' | 'data' | 'bugs'>('whatsapp');
@@ -1239,16 +1246,23 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.message || 'No se pudo aplicar el ajuste');
+      if (!res.ok || !data.success) {
+        if (data.code === 'INSUFFICIENT_CREDITS') {
+          setShowRechargeWalletInfo(true);
+        }
+        throw new Error(data.message || 'No se pudo aplicar el ajuste');
+      }
 
       setImprovements(prev => prev.map(x => (x.id === impId ? data.improvement : x)));
       if (data.tenant) syncFormFromTenant(data.tenant);
       fetchAudios(token);
       notify(
         'ok',
-        data.queuedForRestart
-          ? 'Mejora puesta en fila para el próximo reinicio del servidor (sin interrumpir tu bot).'
-          : 'Cambio aplicado y recargado en tu instancia del bot.'
+        data.paidNow
+          ? `¡Automejora #${impId} pagada (-$${Number(data.paidPrice || 0).toLocaleString('es-CO')} COP) y enviada a desarrollo! Saldo restante: $${Number(data.newCreditBalance || 0).toLocaleString('es-CO')} COP.`
+          : data.queuedForRestart
+            ? 'Mejora puesta en fila para el próximo reinicio del servidor (sin interrumpir tu bot).'
+            : 'Cambio aplicado y recargado en tu instancia del bot.'
       );
     } catch (err: any) {
       notify('err', err.message);
@@ -3586,9 +3600,47 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                 </div>
               )}
 
-              {/* Sub-tab 2: Ajustes de Mejora (Chat Iterativo Continuo) */}
-              {logsSubTab === 'proposals' && (
+              {/* Sub-tab 2: Ajustes de Mejora (Chat Iterativo Continuo + Bolsa de Automejoras) */}
+              {logsSubTab === 'proposals' && (() => {
+                const walletBalance = Math.round(Number(tenant?.improvement_credits_cop || 0));
+                return (
                 <div className="space-y-4">
+                  {/* Bolsa de Automejoras */}
+                  <div className="rounded-2xl border border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-slate-950 to-teal-500/10 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="space-y-0.5">
+                        <div className="text-xs font-extrabold text-amber-300 flex items-center gap-2">
+                          <span>💰 Bolsa de Automejoras</span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono">
+                            Saldo: ${walletBalance.toLocaleString('es-CO')} COP
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-300 leading-relaxed">
+                          Los <strong>reportes de errores (bugs) son siempre gratis ($0)</strong>. Las <strong>automejoras a medida</strong> en el motor del bot reciben una cotización súper accesible (desde $10.000 COP) que descuentas de tu bolsa: quedan <strong>permanentes en tu software</strong> sin subir tu mensualidad.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowRechargeWalletInfo(prev => !prev)}
+                        className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition cursor-pointer shrink-0"
+                      >
+                        {showRechargeWalletInfo ? 'Ocultar recarga' : 'Recargar Bolsa (mín. $50.000)'}
+                      </button>
+                    </div>
+
+                    {showRechargeWalletInfo && (
+                      <div className="p-3 rounded-xl bg-slate-900/90 border border-amber-500/30 text-xs text-slate-200 space-y-1.5">
+                        <div className="font-bold text-amber-300">⚡ Cómo recargar tu Bolsa de Automejoras (mínimo $50.000 COP):</div>
+                        <p className="text-[11px] text-slate-300">
+                          1. Transfiere desde <strong>$50.000 COP</strong> (ej. $50.000, $100.000 o $150.000) a la Llave Bre-V: <code className="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 font-mono font-bold">0087387259</code>.
+                        </p>
+                        <p className="text-[11px] text-slate-300">
+                          2. Envía el comprobante al WhatsApp de soporte de Sheerit indicando <em>"Recarga Bolsa Automejoras — {tenant?.business_name || 'mi bot'}"</em> y tu saldo queda acreditado al instante para aprobar mejoras con 1 clic.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
                   <div className="bg-slate-950 border border-slate-800 rounded-2xl p-4 h-[460px] overflow-y-auto space-y-4">
                     {chatThread.length === 0 ? (
                       <div className="h-full flex flex-col items-center justify-center text-center text-slate-500 space-y-2 px-4">
@@ -3653,7 +3705,28 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
 
                                 {imp.status === 'queued_restart' && (
                                   <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-200 text-[11px]">
-                                    ⏳ En fila para próximo reinicio del servidor (tu instancia actual sigue operando sin cortes).
+                                    ⏳ En fila para desarrollo / próximo reinicio (tu instancia actual sigue operando sin cortes).
+                                  </div>
+                                )}
+
+                                {Number(imp.quoted_price_cop || 0) > 0 && (
+                                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/35 space-y-1.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <span className="text-[11px] font-extrabold text-amber-300">
+                                        💰 Cotización Automejora (Nivel {imp.quote_tier || 'M'})
+                                      </span>
+                                      <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-black bg-amber-500/20 text-amber-200 border border-amber-400/30">
+                                        ${Math.round(Number(imp.quoted_price_cop)).toLocaleString('es-CO')} COP
+                                      </span>
+                                    </div>
+                                    {imp.quote_reason && (
+                                      <p className="text-[11px] text-slate-200 leading-relaxed">{imp.quote_reason}</p>
+                                    )}
+                                    {imp.billing_status === 'paid' && (
+                                      <div className="text-[11px] font-bold text-emerald-300">
+                                        ✅ Pagada desde tu bolsa · En desarrollo permanente para tu plan
+                                      </div>
+                                    )}
                                   </div>
                                 )}
 
@@ -3671,7 +3744,7 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                                       Continuar
                                     </button>
 
-                                    {(imp.status === 'proposed' || imp.status === 'escalated_core') && (
+                                    {(imp.status === 'proposed' || imp.status === 'escalated_core') && Number(imp.quoted_price_cop || 0) === 0 && (
                                       <button
                                         type="button"
                                         disabled={busyAction === `imp_accept_${imp.id}`}
@@ -3697,21 +3770,38 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                                       >
                                         {busyAction === `imp_revert_${imp.id}` ? 'Revirtiendo...' : 'Revertir'}
                                       </button>
-                                    ) : imp.status !== 'queued_restart' && (
-                                      <button
-                                        type="button"
-                                        disabled={busyAction === `imp_apply_${imp.id}`}
-                                        onClick={() => handleApplyImprovement(imp.id)}
-                                        className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer"
-                                      >
-                                        <CheckCircle2 className="w-3.5 h-3.5" />
-                                        {busyAction === `imp_apply_${imp.id}`
-                                          ? 'Aplicando...'
-                                          : isCore
-                                            ? 'Aplicar (poner en fila)'
-                                            : 'Aplicar (reiniciar instancia)'}
-                                      </button>
-                                    )}
+                                    ) : imp.status !== 'queued_restart' && (() => {
+                                      const quoteCop = Math.round(Number(imp.quoted_price_cop || 0));
+                                      const needsWalletPay = isCore && quoteCop > 0 && imp.billing_status !== 'paid';
+                                      if (needsWalletPay && walletBalance < quoteCop) {
+                                        return (
+                                          <button
+                                            type="button"
+                                            onClick={() => setShowRechargeWalletInfo(true)}
+                                            className="px-3.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-xs font-extrabold text-amber-200 cursor-pointer"
+                                          >
+                                            🔒 Saldo insuficiente — Recargar Bolsa (mín. $50.000)
+                                          </button>
+                                        );
+                                      }
+                                      return (
+                                        <button
+                                          type="button"
+                                          disabled={busyAction === `imp_apply_${imp.id}`}
+                                          onClick={() => handleApplyImprovement(imp.id)}
+                                          className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer"
+                                        >
+                                          <CheckCircle2 className="w-3.5 h-3.5" />
+                                          {busyAction === `imp_apply_${imp.id}`
+                                            ? 'Procesando...'
+                                            : needsWalletPay
+                                              ? `✅ Aprobar y descontar $${quoteCop.toLocaleString('es-CO')} de mi bolsa`
+                                              : isCore
+                                                ? 'Aplicar (poner en fila)'
+                                                : 'Aplicar (reiniciar instancia)'}
+                                        </button>
+                                      );
+                                    })()}
                                   </div>
 
                                   {(imp.status === 'proposed' || imp.status === 'accepted') && (
@@ -3774,7 +3864,8 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                     </div>
                   </div>
                 </div>
-              )}
+                );
+              })()}
 
               {/* Sub-tab 3: Cambios Aplicados (con Deshacer) */}
               {logsSubTab === 'applied' && (
