@@ -27,6 +27,8 @@ interface AccountItem {
   platform: string;
   email: string;
   vencimiento: string;
+  inviteLink?: string;
+  familyAddress?: string;
   total: number;
   ocupados: number;
   libres: number;
@@ -210,6 +212,9 @@ export const AnalyticsDashboard: React.FC = () => {
   const [expandedPlatforms, setExpandedPlatforms] = useState<Record<string, boolean>>({});
   const [expandedAccounts, setExpandedAccounts] = useState<Record<string, boolean>>({});
   const [copiedEmail, setCopiedEmail] = useState<string | null>(null);
+  const [editingFamilyAcc, setEditingFamilyAcc] = useState<{ id: string; email: string; platform: string; inviteLink: string; familyAddress: string } | null>(null);
+  const [savingFamilyInfo, setSavingFamilyInfo] = useState(false);
+  const [copiedFamilyId, setCopiedFamilyId] = useState<string | null>(null);
   const [trafficTimeframe, setTrafficTimeframe] = useState<'all' | 'today' | '7d' | '30d'>('all');
   const [trafficStats, setTrafficStats] = useState<TrafficStats | null>(null);
   const [loadingTraffic, setLoadingTraffic] = useState(false);
@@ -436,6 +441,58 @@ export const AnalyticsDashboard: React.FC = () => {
     navigator.clipboard.writeText(email);
     setCopiedEmail(email);
     setTimeout(() => setCopiedEmail(null), 2000);
+  };
+
+  const handleCopyFamilyInfo = (acc: AccountItem, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const parts: string[] = [];
+    if (acc.inviteLink) parts.push(`🔗 Enlace: ${acc.inviteLink}`);
+    if (acc.familyAddress) parts.push(`📍 Dirección: ${acc.familyAddress}`);
+    if (parts.length === 0) return;
+    navigator.clipboard.writeText(parts.join('\n'));
+    setCopiedFamilyId(acc.id);
+    setTimeout(() => setCopiedFamilyId(null), 2000);
+  };
+
+  const handleSaveFamilyInfo = async () => {
+    if (!editingFamilyAcc) return;
+    setSavingFamilyInfo(true);
+    const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
+    try {
+      const res = await fetch(`${apiUrl}/api/admin/account-family-info/save`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          password: 'admin123',
+          email: editingFamilyAcc.email,
+          platform: editingFamilyAcc.platform,
+          inviteLink: editingFamilyAcc.inviteLink,
+          familyAddress: editingFamilyAcc.familyAddress
+        })
+      });
+      const data = await res.json();
+      if (!data.success) {
+        alert(data.error || 'No se pudo guardar el enlace / dirección.');
+        return;
+      }
+      setProfilesData(prev => {
+        if (!prev) return prev;
+        const patchAcc = (a: AccountItem) => a.id === editingFamilyAcc.id
+          ? { ...a, inviteLink: data.inviteLink || '', familyAddress: data.familyAddress || '' }
+          : a;
+        return {
+          ...prev,
+          platforms: prev.platforms.map(p => ({ ...p, accounts: p.accounts.map(patchAcc) })),
+          accounts: prev.accounts.map(patchAcc)
+        };
+      });
+      setEditingFamilyAcc(null);
+    } catch (err) {
+      console.error('Error guardando enlace familiar:', err);
+      alert('Error de conexión al guardar enlace / dirección.');
+    } finally {
+      setSavingFamilyInfo(false);
+    }
   };
 
   const togglePlatform = (plat: string) => {
@@ -1776,6 +1833,24 @@ export const AnalyticsDashboard: React.FC = () => {
                                             </span>
                                           )}
                                           <button
+                                            type="button"
+                                            onClick={() => setEditingFamilyAcc(
+                                              editingFamilyAcc?.id === acc.id
+                                                ? null
+                                                : {
+                                                    id: acc.id,
+                                                    email: acc.email,
+                                                    platform: acc.platform,
+                                                    inviteLink: acc.inviteLink || '',
+                                                    familyAddress: acc.familyAddress || ''
+                                                  }
+                                            )}
+                                            className="px-2 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-lg transition-colors cursor-pointer"
+                                            title="Guardar enlace de invitación y dirección familiar"
+                                          >
+                                            🔗 Enlace / Dir
+                                          </button>
+                                          <button
                                             onClick={() => toggleAccount(acc.id)}
                                             className="px-2.5 py-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded-lg transition-colors flex items-center gap-1"
                                           >
@@ -1784,6 +1859,67 @@ export const AnalyticsDashboard: React.FC = () => {
                                           </button>
                                         </div>
                                       </div>
+
+                                      {/* ENLACE / DIRECCIÓN FAMILIAR */}
+                                      {editingFamilyAcc?.id === acc.id ? (
+                                        <div className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/50 space-y-2 text-xs">
+                                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                            <input
+                                              type="text"
+                                              value={editingFamilyAcc.inviteLink}
+                                              onChange={(e) => setEditingFamilyAcc({ ...editingFamilyAcc, inviteLink: e.target.value })}
+                                              placeholder="Enlace de invitación (ej. https://www.spotify.com/...)"
+                                              className="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs text-gray-900 dark:text-white font-mono"
+                                            />
+                                            <input
+                                              type="text"
+                                              value={editingFamilyAcc.familyAddress}
+                                              onChange={(e) => setEditingFamilyAcc({ ...editingFamilyAcc, familyAddress: e.target.value })}
+                                              placeholder="Dirección familiar (ej. Cl. 85, Bogotá, Colombia)"
+                                              className="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs text-gray-900 dark:text-white"
+                                            />
+                                          </div>
+                                          <div className="flex items-center justify-end gap-2">
+                                            <button
+                                              type="button"
+                                              onClick={() => setEditingFamilyAcc(null)}
+                                              className="px-2.5 py-1 rounded-lg text-[11px] font-bold text-gray-500 hover:bg-gray-200/60 dark:hover:bg-gray-700 cursor-pointer"
+                                            >
+                                              Cancelar
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={handleSaveFamilyInfo}
+                                              disabled={savingFamilyInfo}
+                                              className="px-3 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50 cursor-pointer"
+                                            >
+                                              {savingFamilyInfo ? 'Guardando...' : 'Guardar'}
+                                            </button>
+                                          </div>
+                                        </div>
+                                      ) : (acc.inviteLink || acc.familyAddress) ? (
+                                        <div className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-gray-900/50 border border-slate-200/80 dark:border-gray-700 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                          <div className="space-y-0.5 min-w-0 flex-1">
+                                            {acc.inviteLink && (
+                                              <div className="truncate font-mono text-indigo-600 dark:text-indigo-400">
+                                                🔗 {acc.inviteLink}
+                                              </div>
+                                            )}
+                                            {acc.familyAddress && (
+                                              <div className="truncate text-gray-600 dark:text-gray-300">
+                                                📍 {acc.familyAddress}
+                                              </div>
+                                            )}
+                                          </div>
+                                          <button
+                                            type="button"
+                                            onClick={(e) => handleCopyFamilyInfo(acc, e)}
+                                            className="px-2.5 py-1 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-[11px] font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 shrink-0 cursor-pointer"
+                                          >
+                                            {copiedFamilyId === acc.id ? '✅ Copiado' : '📋 Copiar invitación'}
+                                          </button>
+                                        </div>
+                                      ) : null}
 
                                       {/* ACC PROFILE SLOTS */}
                                       {isAccExpanded && (
@@ -1895,6 +2031,16 @@ export const AnalyticsDashboard: React.FC = () => {
                                           <Copy className="w-3 h-3" />
                                         )}
                                       </button>
+                                      {(acc.inviteLink || acc.familyAddress) && (
+                                        <button
+                                          type="button"
+                                          onClick={(e) => handleCopyFamilyInfo(acc, e)}
+                                          className="ml-1 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold hover:bg-emerald-100 cursor-pointer"
+                                          title={`${acc.inviteLink || ''}\n${acc.familyAddress || ''}`.trim()}
+                                        >
+                                          {copiedFamilyId === acc.id ? '✅' : '📋 Invitación'}
+                                        </button>
+                                      )}
                                     </div>
                                   </td>
                                   <td className="px-4 py-3 text-gray-500 dark:text-gray-400 font-mono text-[11px]">
