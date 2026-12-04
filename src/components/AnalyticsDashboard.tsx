@@ -199,6 +199,9 @@ export const AnalyticsDashboard: React.FC = () => {
   const [loadingSupportPain, setLoadingSupportPain] = useState(false);
   const [supportPainDays, setSupportPainDays] = useState<number>(30);
   const [expandedPainPlat, setExpandedPainPlat] = useState<string | null>(null);
+  const [hourlyVolumeData, setHourlyVolumeData] = useState<any>(null);
+  const [loadingHourlyVolume, setLoadingHourlyVolume] = useState(false);
+  const [hourlyVolumeDays, setHourlyVolumeDays] = useState<number>(7);
   const [execData, setExecData] = useState<ExecutiveAnalyticsData | null>(null);
   const [loadingExec, setLoadingExec] = useState(false);
   const [execMonths, setExecMonths] = useState<number>(6);
@@ -552,6 +555,22 @@ export const AnalyticsDashboard: React.FC = () => {
     }
   };
 
+  const fetchHourlyVolume = async (daysParam: number = hourlyVolumeDays) => {
+    setLoadingHourlyVolume(true);
+    try {
+      const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
+      const res = await fetch(`${apiUrl}/api/admin/analytics/hourly-volume?days=${daysParam}`);
+      const data = await res.json();
+      if (data && data.success) {
+        setHourlyVolumeData(data);
+      }
+    } catch (e) {
+      console.error('Error cargando volumen por hora:', e);
+    } finally {
+      setLoadingHourlyVolume(false);
+    }
+  };
+
   useEffect(() => {
     if (subTab === 'free_profiles' && !profilesData) {
       fetchFreeProfiles();
@@ -563,6 +582,12 @@ export const AnalyticsDashboard: React.FC = () => {
       fetchSupportPain(supportPainDays);
     }
   }, [subTab, supportPainDays]);
+
+  useEffect(() => {
+    if (subTab === 'support_pain') {
+      fetchHourlyVolume(hourlyVolumeDays);
+    }
+  }, [subTab, hourlyVolumeDays]);
 
   useEffect(() => {
     if (subTab === 'traffic') {
@@ -2474,6 +2499,132 @@ export const AnalyticsDashboard: React.FC = () => {
 
       {subTab === 'support_pain' && (
         <div className="space-y-6 animate-fadeIn">
+          {/* Tarjeta: Volumen de Mensajes de Clientes por Hora y Franja (Hora Colombia) */}
+          <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h3 className="text-base font-black text-gray-800 dark:text-white flex items-center gap-2">
+                  ⏰ Volumen de Mensajes de Clientes por Hora y Franja (Hora Colombia)
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  Demanda real entrante de clientes (sin grupos ni mensajes del bot) para ubicar el turno de 1 asesor donde más carga absorba.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  value={hourlyVolumeDays}
+                  onChange={(e) => setHourlyVolumeDays(Number(e.target.value))}
+                  className="px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 dark:bg-gray-900 dark:text-white text-xs font-bold"
+                >
+                  <option value={7}>Últimos 7 días</option>
+                  <option value={14}>Últimos 14 días</option>
+                  <option value={30}>Últimos 30 días</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => fetchHourlyVolume(hourlyVolumeDays)}
+                  disabled={loadingHourlyVolume}
+                  className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                >
+                  {loadingHourlyVolume ? 'Cargando...' : 'Actualizar'}
+                </button>
+              </div>
+            </div>
+
+            {loadingHourlyVolume && !hourlyVolumeData ? (
+              <div className="text-center py-8 text-xs text-gray-400">Calculando volumen horario...</div>
+            ) : hourlyVolumeData ? (() => {
+              const blocks: Array<{ key: string; label: string; incomingMsgs: number; uniqueClients: number; pct: number }> = hourlyVolumeData.blocks || [];
+              const hours: Array<{ hour: number; label: string; incomingMsgs: number; uniqueClients: number; avgPerDay: number }> = hourlyVolumeData.hours || [];
+              const maxHourMsgs = Math.max(...hours.map(h => h.incomingMsgs || 0), 1);
+              const peak = hourlyVolumeData.peakHour;
+              const best6h = hourlyVolumeData.best6hWindow;
+
+              return (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {blocks.map((blk) => {
+                      const style = blk.key === 'morning'
+                        ? { icon: '☀️', border: 'border-amber-200 dark:border-amber-900/50', bg: 'bg-amber-50/40 dark:bg-amber-950/15', accent: 'text-amber-600 dark:text-amber-400' }
+                        : blk.key === 'evening'
+                          ? { icon: '🌙', border: 'border-purple-200 dark:border-purple-900/50', bg: 'bg-purple-50/40 dark:bg-purple-950/15', accent: 'text-purple-600 dark:text-purple-400' }
+                          : { icon: '🌌', border: 'border-slate-200 dark:border-slate-700', bg: 'bg-slate-50/60 dark:bg-slate-900/40', accent: 'text-slate-600 dark:text-slate-300' };
+                      return (
+                        <div key={blk.key} className={`p-3.5 rounded-2xl border ${style.border} ${style.bg}`}>
+                          <div className="flex items-center justify-between">
+                            <span className={`text-xs font-extrabold ${style.accent}`}>{style.icon} {blk.label}</span>
+                            <span className="text-lg font-black text-gray-900 dark:text-white">{blk.pct}%</span>
+                          </div>
+                          <div className="mt-1.5 flex items-center justify-between text-xs text-gray-600 dark:text-gray-300 font-medium">
+                            <span>{blk.incomingMsgs.toLocaleString('es-CO')} mensajes</span>
+                            <span>{blk.uniqueClients.toLocaleString('es-CO')} clientes</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/25 border border-indigo-200/70 dark:border-indigo-900/40 text-xs">
+                    <div className="flex flex-wrap items-center gap-4">
+                      {peak && (
+                        <span>
+                          🔥 <strong>Hora pico:</strong> <span className="font-mono font-black text-indigo-700 dark:text-indigo-300">{peak.label}</span> ({peak.incomingMsgs} msgs · ~{peak.avgPerDay}/día)
+                        </span>
+                      )}
+                      {best6h && (
+                        <span>
+                          🎯 <strong>Mejor ventana de 6h para 1 asesor:</strong> <span className="font-mono font-black text-emerald-700 dark:text-emerald-300">{best6h.label}</span> (cubre <strong>{best6h.pct}%</strong> del tráfico: {best6h.incomingMsgs} msgs)
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400">
+                      Total ({hourlyVolumeData.days}d): {(hourlyVolumeData.totalIncoming || 0).toLocaleString('es-CO')} mensajes
+                    </span>
+                  </div>
+
+                  {/* Gráfica de barras 24 horas */}
+                  <div className="bg-gray-50/70 dark:bg-gray-900/50 border dark:border-gray-700 rounded-2xl p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3 text-[11px] font-bold text-gray-500 dark:text-gray-400">
+                      <span>Distribución horaria (00:00 – 23:00 hora Colombia)</span>
+                      <div className="flex items-center gap-3">
+                        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block" /> Mañana (8–14h)</span>
+                        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-purple-500 inline-block" /> Tarde/Noche (15–22h)</span>
+                        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-slate-400 inline-block" /> Madrugada</span>
+                      </div>
+                    </div>
+                    <div className="flex items-end gap-1 sm:gap-1.5 h-44 pt-4">
+                      {hours.map((h) => {
+                        const pctHeight = maxHourMsgs > 0 ? Math.max((h.incomingMsgs / maxHourMsgs) * 100, h.incomingMsgs > 0 ? 5 : 2) : 2;
+                        const isPeak = peak && peak.hour === h.hour && h.incomingMsgs > 0;
+                        const barColor = isPeak
+                          ? 'bg-rose-500 ring-2 ring-rose-300 dark:ring-rose-700'
+                          : h.hour >= 8 && h.hour <= 14
+                            ? 'bg-amber-500 hover:bg-amber-400'
+                            : h.hour >= 15 && h.hour <= 22
+                              ? 'bg-purple-500 hover:bg-purple-400'
+                              : 'bg-slate-400 dark:bg-slate-600 hover:bg-slate-500';
+                        return (
+                          <div key={h.hour} className="flex-1 flex flex-col items-center justify-end h-full group relative min-w-0">
+                            <div
+                              style={{ height: `${pctHeight}%` }}
+                              className={`w-full rounded-t-md transition-all cursor-pointer ${barColor}`}
+                            />
+                            <div className="opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity absolute bottom-full mb-1.5 left-1/2 -translate-x-1/2 z-20 bg-gray-900 text-white text-[10px] font-bold px-2 py-1 rounded-lg shadow-lg whitespace-nowrap">
+                              {h.label} · {h.incomingMsgs} msgs · {h.uniqueClients} clientes (~{h.avgPerDay}/día)
+                            </div>
+                            <span className={`mt-1 text-[9px] font-mono ${isPeak ? 'font-black text-rose-600 dark:text-rose-400' : 'text-gray-400 dark:text-gray-500'}`}>
+                              {String(h.hour).padStart(2, '0')}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              );
+            })() : null}
+          </div>
+
           <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 flex flex-wrap items-center justify-between gap-4">
             <div>
               <h3 className="text-base font-black text-gray-800 dark:text-white flex items-center gap-2">

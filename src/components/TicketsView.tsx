@@ -171,6 +171,24 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
      summaryToday?: { agent: string; count: number }[];
      recent: { id?: number; phone: string; customerName: string; agent: string; category?: string; durationSeconds?: number; claimedAt?: string; resolvedAt: string }[];
      weeklyFlow?: { day_label: string; agent: string; count: number }[];
+     realActivityToday?: {
+       agent: string;
+       ticketsResolved: number;
+       dbActions: number;
+       cuts: number;
+       renewals: number;
+       edits: number;
+       totalRealActions: number;
+       firstActionAt?: string | null;
+       lastActionAt?: string | null;
+     }[];
+     dbActivity7d?: {
+       agent: string;
+       dbActions: number;
+       cuts: number;
+       renewals: number;
+       edits: number;
+     }[];
    } | null>(null);
   const [loadingMetrics, setLoadingMetrics] = useState(false);
   const [hiddenChartAgents, setHiddenChartAgents] = useState<Set<string>>(new Set());
@@ -3931,11 +3949,56 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
                   <div className="col-span-12 lg:col-span-5 space-y-4">
                     <div className="space-y-2">
                       <h4 className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
-                        ⚡ Resoluciones de Hoy
+                        ⚡ Actividad Real de Hoy (Tickets + Base de Datos)
                       </h4>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {!metricsData.summaryToday || metricsData.summaryToday.length === 0 ? (
-                          <p className="text-xs text-gray-450 italic col-span-2">Ningún asesor ha resuelto tickets hoy.</p>
+                      <div className="grid grid-cols-1 gap-2">
+                        {metricsData.realActivityToday && metricsData.realActivityToday.length > 0 ? (
+                          metricsData.realActivityToday.map((row) => {
+                            const fmtHour = (iso?: string | null) => {
+                              if (!iso) return '';
+                              const d = new Date(iso);
+                              return isNaN(d.getTime()) ? '' : d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: true });
+                            };
+                            const firstStr = fmtHour(row.firstActionAt);
+                            const lastStr = fmtHour(row.lastActionAt);
+                            return (
+                              <div key={row.agent} className="p-2.5 rounded-xl bg-emerald-50/40 dark:bg-emerald-950/15 border border-emerald-100 dark:border-emerald-900/30 text-xs space-y-1.5">
+                                <div className="flex justify-between items-center gap-2">
+                                  <span className="font-bold text-gray-800 dark:text-gray-200 truncate">👤 {row.agent}</span>
+                                  <span className="bg-emerald-600 text-white font-black px-2 py-0.5 rounded-full text-[11px] shrink-0">
+                                    {row.totalRealActions} acciones hoy
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                                  <span className="px-2 py-0.5 rounded-md bg-white dark:bg-gray-800 border dark:border-gray-700 text-emerald-700 dark:text-emerald-300">
+                                    ✅ {row.ticketsResolved} tickets
+                                  </span>
+                                  {row.cuts > 0 && (
+                                    <span className="px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 text-rose-700 dark:text-rose-300">
+                                      ✂️ {row.cuts} cortes
+                                    </span>
+                                  )}
+                                  {row.edits > 0 && (
+                                    <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 text-amber-700 dark:text-amber-300">
+                                      ✏️ {row.edits} ediciones
+                                    </span>
+                                  )}
+                                  {row.renewals > 0 && (
+                                    <span className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-900/40 text-indigo-700 dark:text-indigo-300">
+                                      🔄 {row.renewals} renovaciones
+                                    </span>
+                                  )}
+                                  {firstStr && lastStr && (
+                                    <span className="text-gray-400 dark:text-gray-500 font-mono ml-auto">
+                                      {firstStr} – {lastStr}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })
+                        ) : !metricsData.summaryToday || metricsData.summaryToday.length === 0 ? (
+                          <p className="text-xs text-gray-450 italic">Ningún asesor ha registrado actividad hoy.</p>
                         ) : (
                           metricsData.summaryToday.map((row) => (
                             <div key={row.agent} className="flex justify-between items-center p-2 rounded-xl bg-emerald-50/30 dark:bg-emerald-950/10 border border-emerald-100 dark:border-emerald-900/30 text-xs">
@@ -3949,7 +4012,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
 
                     <div className="space-y-2 border-t dark:border-gray-800 pt-3">
                       <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">
-                        Historial Acumulado
+                        Historial Acumulado (Tickets)
                       </h4>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                         {metricsData.summary.length === 0 ? (
@@ -3964,6 +4027,29 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
                         )}
                       </div>
                     </div>
+
+                    {metricsData.dbActivity7d && metricsData.dbActivity7d.length > 0 && (
+                      <div className="space-y-2 border-t dark:border-gray-800 pt-3">
+                        <h4 className="text-xs font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-wider">
+                          🛠️ Operaciones en Base de Datos (Últimos 7 Días)
+                        </h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {metricsData.dbActivity7d.map((row) => (
+                            <div key={row.agent} className="p-2 rounded-xl bg-indigo-50/40 dark:bg-indigo-950/15 border border-indigo-100 dark:border-indigo-900/30 text-xs">
+                              <div className="flex justify-between items-center">
+                                <span className="font-bold text-gray-700 dark:text-gray-300 truncate text-[11px]">👤 {row.agent}</span>
+                                <span className="font-black text-indigo-600 dark:text-indigo-300 text-[11px]">{row.dbActions} ops</span>
+                              </div>
+                              <div className="text-[10px] text-gray-500 dark:text-gray-400 mt-1 flex flex-wrap gap-2">
+                                <span>✂️ {row.cuts} cortes</span>
+                                <span>🔄 {row.renewals} renov.</span>
+                                <span>✏️ {row.edits} edic.</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Recent Resolutions Table (Full Width) */}
