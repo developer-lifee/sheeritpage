@@ -60,7 +60,8 @@ interface AccountingTotals {
   mensual_utilidad: number;
   salaries_projection?: SalariesProjection;
   fixed_infra_monthly?: number;
-  fixed_infra_breakdown?: { vps: number; deepseek: number };
+  fixed_infra_breakdown?: Record<string, number>;
+  fixed_infra_items?: Array<{ key: string; label: string; amount: number }>;
   monthly_refunds?: number;
   monthly_refunds_count?: number;
   mensual_utilidad_post_salarios?: number;
@@ -478,7 +479,7 @@ export function AccountingView({
       ? defaultByRules 
       : customSalaryAmount;
 
-  const fixedInfraMonthly = Number(totals?.fixed_infra_monthly ?? 46000);
+  const fixedInfraMonthly = Number(totals?.fixed_infra_monthly ?? 2411000);
   const monthlyRefunds = Number(totals?.monthly_refunds ?? 0);
   const netProfitPostSalaries = (totals?.mensual_utilidad || 0) - fixedInfraMonthly - monthlyRefunds - (deductSalaries ? activeSalaryAmount : 0);
   const dailyProfitPostSalaries = netProfitPostSalaries / 30;
@@ -695,6 +696,44 @@ export function AccountingView({
               </div>
             </div>
           </div>
+
+          {/* Desglose de Gastos Fijos y Obligaciones Empresariales */}
+          {(() => {
+            const infraItems = (totals.fixed_infra_items && totals.fixed_infra_items.length > 0)
+              ? totals.fixed_infra_items
+              : [
+                  { key: 'deudas_proyectos', label: 'Amortización Deudas / Proyectos Sheerit', amount: 1500000 },
+                  { key: 'manejo_empresarial_ccb', label: 'Manejo Empresarial y CCB', amount: 465000 },
+                  { key: 'arriendo_oficina', label: 'Arriendo Oficina / Operación', amount: 400000 },
+                  { key: 'vps', label: 'Infraestructura VPS', amount: 20000 },
+                  { key: 'deepseek', label: 'API Inteligencia Artificial', amount: 26000 }
+                ];
+            return (
+              <div className="bg-slate-50/80 dark:bg-gray-800/70 border border-slate-200 dark:border-gray-700 rounded-2xl p-4 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                  <span className="font-extrabold text-gray-800 dark:text-gray-100 flex items-center gap-1.5">
+                    🏢 Gastos Fijos y Obligaciones Empresariales
+                  </span>
+                  <span className="font-mono font-black text-rose-600 dark:text-rose-400">
+                    -${Math.round(fixedInfraMonthly).toLocaleString()} COP / mes
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {infraItems.map((it) => (
+                    <div
+                      key={it.key}
+                      className="px-3 py-1.5 rounded-xl bg-white dark:bg-gray-900/70 border border-slate-200 dark:border-gray-700 flex items-center gap-2 shadow-2xs"
+                    >
+                      <span className="text-gray-600 dark:text-gray-300 font-semibold">{it.label}:</span>
+                      <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
+                        -${Math.round(Number(it.amount || 0)).toLocaleString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Desglose desplegable de nómina de asesores */}
           {deductSalaries && showSalariesBreakdown && (
