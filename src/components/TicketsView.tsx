@@ -173,6 +173,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
      weeklyFlow?: { day_label: string; agent: string; count: number }[];
      realActivityToday?: {
        agent: string;
+       isSystem?: boolean;
        ticketsResolved: number;
        dbActions: number;
        cuts: number;
@@ -185,6 +186,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
      }[];
      dbActivity7d?: {
        agent: string;
+       isSystem?: boolean;
        dbActions: number;
        cuts: number;
        renewals: number;
@@ -3854,19 +3856,47 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
               ) : !metricsData ? (
                 <p className="text-center text-sm text-gray-500 italic py-10">No se pudieron cargar los datos.</p>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-                  {/* Weekly Flow Chart - Stacked by Agent with Toggle Filters */}
-                  {metricsData.weeklyFlow && metricsData.weeklyFlow.length > 0 && (() => {
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+                  {(() => {
+                    const formatFeatureDesc = (subject: string) => {
+                      const cleaned = String(subject || '')
+                        .replace(/^(feat|fix|ui|chore|refactor|style|perf|docs)(\([^)]+\))?:\s*/i, '')
+                        .trim();
+                      return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : subject;
+                    };
+
+                    const formatFeatDate = (iso?: string) => {
+                      if (!iso) return '';
+                      const d = new Date(iso);
+                      if (isNaN(d.getTime())) return '';
+                      return d.toLocaleString('es-CO', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: true
+                      });
+                    };
+
+                    const humanTodayRows = (metricsData.realActivityToday || []).filter(r => !r.isSystem);
+                    const systemTodayRow = (metricsData.realActivityToday || []).find(r => r.isSystem);
+
+                    const ticketsTodayTotal = humanTodayRows.reduce((s, r) => s + Number(r.ticketsResolved || 0), 0);
+                    const humanActivityTodayTotal = humanTodayRows.reduce((s, r) => s + Number(r.totalRealActions || 0), 0);
+                    const featuresMonthTotal = Number(metricsData.engineeringActivity?.commitsMonth || 0);
+                    const featuresTodayTotal = Number(metricsData.engineeringActivity?.commitsToday || 0);
+                    const features7dTotal = Number(metricsData.engineeringActivity?.commits7d || 0);
+                    const historicalTicketsTotal = (metricsData.summary || []).reduce((s, r) => s + Number(r.count || 0), 0);
+
+                    // Weekly flow data prep
                     const AGENT_COLORS: Record<string, string> = {};
                     const palette = ['#2dd4bf', '#6366f1', '#f59e0b', '#ec4899', '#3b82f6', '#10b981', '#f43f5e', '#8b5cf6'];
                     const uniqueAgents: string[] = [];
-                    metricsData.weeklyFlow.forEach((r: any) => {
+                    (metricsData.weeklyFlow || []).forEach((r: any) => {
                       if (r.agent && !uniqueAgents.includes(r.agent)) uniqueAgents.push(r.agent);
                     });
                     uniqueAgents.forEach((a, i) => { AGENT_COLORS[a] = palette[i % palette.length]; });
-
                     const visibleAgents = uniqueAgents.filter(a => !hiddenChartAgents.has(a));
-
                     const toggleAgent = (agent: string) => {
                       setHiddenChartAgents(prev => {
                         const next = new Set(prev);
@@ -3874,244 +3904,327 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
                         return next;
                       });
                     };
-
-                    // Group by day_label — only visible agents
                     const dayMap: Record<string, Record<string, number>> = {};
-                    metricsData.weeklyFlow.forEach((r: any) => {
+                    (metricsData.weeklyFlow || []).forEach((r: any) => {
                       if (hiddenChartAgents.has(r.agent)) return;
                       if (!dayMap[r.day_label]) dayMap[r.day_label] = {};
                       dayMap[r.day_label][r.agent || 'Desconocido'] = (dayMap[r.day_label][r.agent || 'Desconocido'] || 0) + r.count;
                     });
-
-                    // Maintain all day_labels even if a day has 0 after filter
                     const allDayLabels: string[] = [];
-                    metricsData.weeklyFlow.forEach((r: any) => {
+                    (metricsData.weeklyFlow || []).forEach((r: any) => {
                       if (!allDayLabels.includes(r.day_label)) allDayLabels.push(r.day_label);
                     });
-
                     const maxDayTotal = Math.max(...allDayLabels.map(d => {
                       if (!dayMap[d]) return 0;
                       return Object.values(dayMap[d]).reduce((s, v) => s + v, 0);
                     }), 1);
 
                     return (
-                      <div className="col-span-12 lg:col-span-7 space-y-3">
-                        <h4 className="text-xs font-bold text-gray-450 uppercase tracking-wider mb-2">
-                          📈 Flujo de Resoluciones Semanal (Últimos 7 Días) — por Asesor
-                        </h4>
-                        {/* Clickable Legend Toggles */}
-                        <div className="flex flex-wrap gap-2 mb-2">
-                          {uniqueAgents.map(a => {
-                            const isHidden = hiddenChartAgents.has(a);
-                            return (
-                              <button
-                                key={a}
-                                onClick={() => toggleAgent(a)}
-                                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all ${
-                                  isHidden
-                                    ? 'border-gray-200 dark:border-gray-700 text-gray-400 dark:text-gray-600 bg-transparent opacity-50'
-                                    : 'border-transparent text-white'
-                                }`}
-                                style={!isHidden ? { backgroundColor: AGENT_COLORS[a] } : undefined}
-                              >
-                                <div
-                                  className={`w-2.5 h-2.5 rounded-sm border ${isHidden ? 'border-gray-300 dark:border-gray-600' : 'border-white/30'}`}
-                                  style={!isHidden ? { backgroundColor: 'rgba(255,255,255,0.3)' } : undefined}
-                                />
-                                {a}
-                              </button>
-                            );
-                          })}
+                      <>
+                        {/* Fila superior de 4 KPIs */}
+                        <div className="col-span-12 grid grid-cols-2 lg:grid-cols-4 gap-3">
+                          <div className="rounded-2xl p-3.5 bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900/40">
+                            <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
+                              Tickets hoy
+                            </div>
+                            <div className="text-2xl font-black text-gray-900 dark:text-white mt-0.5">
+                              {ticketsTodayTotal}
+                            </div>
+                            <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                              Resueltos por el equipo
+                            </div>
+                          </div>
+
+                          <div className="rounded-2xl p-3.5 bg-teal-50/70 dark:bg-teal-950/20 border border-teal-200/70 dark:border-teal-900/40">
+                            <div className="text-[11px] font-bold text-teal-700 dark:text-teal-400 uppercase tracking-wider">
+                              Actividad humana hoy
+                            </div>
+                            <div className="text-2xl font-black text-gray-900 dark:text-white mt-0.5">
+                              {humanActivityTodayTotal}
+                            </div>
+                            <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                              Tickets + BD + features
+                            </div>
+                          </div>
+
+                          <div className="rounded-2xl p-3.5 bg-purple-50/70 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-900/40">
+                            <div className="text-[11px] font-bold text-purple-700 dark:text-purple-400 uppercase tracking-wider">
+                              Features a proyectos (mes)
+                            </div>
+                            <div className="text-2xl font-black text-gray-900 dark:text-white mt-0.5">
+                              {featuresMonthTotal}
+                            </div>
+                            <div className="text-[11px] text-purple-700 dark:text-purple-300 mt-0.5 font-semibold">
+                              +{featuresTodayTotal} hoy · {features7dTotal} en 7d
+                            </div>
+                          </div>
+
+                          <div className="rounded-2xl p-3.5 bg-indigo-50/70 dark:bg-indigo-950/20 border border-indigo-200/70 dark:border-indigo-900/40">
+                            <div className="text-[11px] font-bold text-indigo-700 dark:text-indigo-400 uppercase tracking-wider">
+                              Tickets históricos
+                            </div>
+                            <div className="text-2xl font-black text-gray-900 dark:text-white mt-0.5">
+                              {historicalTicketsTotal.toLocaleString('es-CO')}
+                            </div>
+                            <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                              Acumulado del equipo
+                            </div>
+                          </div>
                         </div>
-                        <div className="flex items-end justify-between gap-2 h-44 bg-gray-50/50 dark:bg-gray-850/50 p-4 rounded-2xl border dark:border-gray-800">
-                          {allDayLabels.map((dayLabel, idx) => {
-                            const agents = dayMap[dayLabel] || {};
-                            const dayTotal = Object.values(agents).reduce((s, v) => s + v, 0);
-                            const pct = maxDayTotal > 0 ? (dayTotal / maxDayTotal) * 100 : 0;
-                            return (
-                              <div key={idx} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
-                                <span className="text-[10px] font-bold text-gray-700 dark:text-gray-300 font-mono">{dayTotal}</span>
-                                <div 
-                                  style={{ height: `${Math.max(pct, dayTotal > 0 ? 5 : 2)}%` }} 
-                                  className="w-full max-w-[32px] rounded-t-lg overflow-hidden flex flex-col-reverse relative group"
-                                  title={Object.entries(agents).map(([a, c]) => `${a}: ${c}`).join(' | ')}
-                                >
-                                  {visibleAgents.map(agent => {
-                                    const agentCount = agents[agent] || 0;
-                                    if (agentCount === 0) return null;
-                                    const agentPct = dayTotal > 0 ? (agentCount / dayTotal) * 100 : 0;
+
+                        {/* Columna Izquierda: Flujo Semanal + Features a Proyectos */}
+                        <div className="col-span-12 lg:col-span-7 space-y-5">
+                          <div className="rounded-2xl bg-gray-50/70 dark:bg-gray-800/40 border border-gray-200/80 dark:border-gray-800 p-4 space-y-3">
+                            <h4 className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                              📈 Flujo de Resoluciones Semanal (Últimos 7 Días) — por Asesor
+                            </h4>
+                            {metricsData.weeklyFlow && metricsData.weeklyFlow.length > 0 ? (
+                              <>
+                                <div className="flex flex-wrap gap-2">
+                                  {uniqueAgents.map(a => {
+                                    const isHidden = hiddenChartAgents.has(a);
                                     return (
-                                      <div
-                                        key={agent}
-                                        style={{ height: `${agentPct}%`, backgroundColor: AGENT_COLORS[agent] }}
-                                        className="w-full transition-all duration-300 hover:brightness-110"
-                                      />
+                                      <button
+                                        key={a}
+                                        onClick={() => toggleAgent(a)}
+                                        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all ${
+                                          isHidden
+                                            ? 'border-gray-200 dark:border-gray-700 text-gray-400 dark:text-gray-600 bg-transparent opacity-50'
+                                            : 'border-transparent text-white'
+                                        }`}
+                                        style={!isHidden ? { backgroundColor: AGENT_COLORS[a] } : undefined}
+                                      >
+                                        <div
+                                          className={`w-2.5 h-2.5 rounded-sm border ${isHidden ? 'border-gray-300 dark:border-gray-600' : 'border-white/30'}`}
+                                          style={!isHidden ? { backgroundColor: 'rgba(255,255,255,0.3)' } : undefined}
+                                        />
+                                        {a}
+                                      </button>
                                     );
                                   })}
-                                  <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 bg-gray-850 text-white text-[9px] px-2 py-1 rounded shadow opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-10">
-                                    {Object.entries(agents).map(([a, c]) => `${a}: ${c}`).join(' · ')}
-                                  </div>
                                 </div>
-                                <span className="text-[9px] text-gray-400 dark:text-gray-500 font-semibold">{dayLabel}</span>
+                                <div className="flex items-end justify-between gap-2 h-44 bg-white/80 dark:bg-gray-900/60 p-4 rounded-xl border border-gray-200/70 dark:border-gray-800">
+                                  {allDayLabels.map((dayLabel, idx) => {
+                                    const agents = dayMap[dayLabel] || {};
+                                    const dayTotal = Object.values(agents).reduce((s, v) => s + v, 0);
+                                    const pct = maxDayTotal > 0 ? (dayTotal / maxDayTotal) * 100 : 0;
+                                    return (
+                                      <div key={idx} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+                                        <span className="text-[10px] font-bold text-gray-700 dark:text-gray-300 font-mono">{dayTotal}</span>
+                                        <div
+                                          style={{ height: `${Math.max(pct, dayTotal > 0 ? 5 : 2)}%` }}
+                                          className="w-full max-w-[34px] rounded-t-lg overflow-hidden flex flex-col-reverse relative group"
+                                          title={Object.entries(agents).map(([a, c]) => `${a}: ${c}`).join(' | ')}
+                                        >
+                                          {visibleAgents.map(agent => {
+                                            const agentCount = agents[agent] || 0;
+                                            if (agentCount === 0) return null;
+                                            const agentPct = dayTotal > 0 ? (agentCount / dayTotal) * 100 : 0;
+                                            return (
+                                              <div
+                                                key={agent}
+                                                style={{ height: `${agentPct}%`, backgroundColor: AGENT_COLORS[agent] }}
+                                                className="w-full transition-all duration-300 hover:brightness-110"
+                                              />
+                                            );
+                                          })}
+                                          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 bg-gray-850 text-white text-[9px] px-2 py-1 rounded shadow opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-10">
+                                            {Object.entries(agents).map(([a, c]) => `${a}: ${c}`).join(' · ')}
+                                          </div>
+                                        </div>
+                                        <span className="text-[9px] text-gray-400 dark:text-gray-500 font-semibold">{dayLabel}</span>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </>
+                            ) : (
+                              <p className="text-xs text-gray-450 italic py-6 text-center">Sin datos semanales todavía.</p>
+                            )}
+                          </div>
+
+                          {/* Tarjeta Features a Proyectos — Esteban */}
+                          {metricsData.engineeringActivity && (featuresMonthTotal > 0 || features7dTotal > 0 || featuresTodayTotal > 0) && (
+                            <div className="rounded-2xl bg-gray-50/70 dark:bg-gray-800/40 border border-gray-200/80 dark:border-gray-800 p-4 space-y-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <h4 className="text-xs font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider">
+                                  🚀 Features a Proyectos — {metricsData.engineeringActivity.owner || 'Esteban'}
+                                </h4>
+                                <span className="text-[10px] font-bold bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2.5 py-0.5 rounded-full">
+                                  {featuresMonthTotal} este mes
+                                </span>
                               </div>
-                            );
-                          })}
+
+                              <div className="grid grid-cols-3 gap-2 text-xs">
+                                <div className="p-2 rounded-xl bg-white/80 dark:bg-gray-900/60 border border-purple-200/60 dark:border-purple-900/40 text-center">
+                                  <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">Hoy</div>
+                                  <div className="font-black text-purple-700 dark:text-purple-300 text-sm">{featuresTodayTotal}</div>
+                                </div>
+                                <div className="p-2 rounded-xl bg-white/80 dark:bg-gray-900/60 border border-purple-200/60 dark:border-purple-900/40 text-center">
+                                  <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">Últimos 7 días</div>
+                                  <div className="font-black text-purple-700 dark:text-purple-300 text-sm">{features7dTotal}</div>
+                                </div>
+                                <div className="p-2 rounded-xl bg-white/80 dark:bg-gray-900/60 border border-purple-200/60 dark:border-purple-900/40 text-center">
+                                  <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">Este mes</div>
+                                  <div className="font-black text-purple-700 dark:text-purple-300 text-sm">{featuresMonthTotal}</div>
+                                </div>
+                              </div>
+
+                              {metricsData.engineeringActivity.recentCommits && metricsData.engineeringActivity.recentCommits.length > 0 && (
+                                <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+                                  {metricsData.engineeringActivity.recentCommits.slice(0, 20).map((cm, idx) => {
+                                    const projectBadge = cm.repo === 'whatbot' ? 'Backend Bot' : cm.repo === 'sheeritpage' ? 'Portal Web' : cm.repo;
+                                    const badgeCls = cm.repo === 'whatbot'
+                                      ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
+                                      : 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300';
+                                    return (
+                                      <div
+                                        key={`${cm.repo}-${cm.hash}-${idx}`}
+                                        className="flex items-start justify-between gap-2.5 text-[11px] bg-white/85 dark:bg-gray-900/70 border border-gray-200/70 dark:border-gray-800 rounded-xl px-3 py-2"
+                                      >
+                                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 mt-0.5 ${badgeCls}`}>
+                                          {projectBadge}
+                                        </span>
+                                        <span className="text-gray-700 dark:text-gray-200 flex-1 leading-snug line-clamp-2">
+                                          {formatFeatureDesc(cm.subject)}
+                                        </span>
+                                        <span className="text-[10px] text-gray-400 dark:text-gray-500 font-mono shrink-0 mt-0.5">
+                                          {formatFeatDate(cm.dateIso)}
+                                        </span>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
-                      </div>
+
+                        {/* Columna Derecha: Actividad Real de Hoy (Equipo) + BD 7d + Historial */}
+                        <div className="col-span-12 lg:col-span-5 space-y-5">
+                          <div className="rounded-2xl bg-gray-50/70 dark:bg-gray-800/40 border border-gray-200/80 dark:border-gray-800 p-4 space-y-3">
+                            <h4 className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                              ⚡ Actividad Real de Hoy (Equipo)
+                            </h4>
+                            <div className="grid grid-cols-1 gap-2.5">
+                              {humanTodayRows.length > 0 ? (
+                                humanTodayRows.map((row) => {
+                                  const fmtHour = (iso?: string | null) => {
+                                    if (!iso) return '';
+                                    const d = new Date(iso);
+                                    return isNaN(d.getTime()) ? '' : d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: true });
+                                  };
+                                  const firstStr = fmtHour(row.firstActionAt);
+                                  const lastStr = fmtHour(row.lastActionAt);
+                                  return (
+                                    <div key={row.agent} className="p-3 rounded-xl bg-white/90 dark:bg-gray-900/70 border border-emerald-200/70 dark:border-emerald-900/40 text-xs space-y-2 shadow-sm">
+                                      <div className="flex justify-between items-center gap-2">
+                                        <span className="font-bold text-gray-800 dark:text-gray-100 truncate">👤 {row.agent}</span>
+                                        <span className="bg-emerald-600 text-white font-black px-2.5 py-0.5 rounded-full text-[11px] shrink-0">
+                                          {row.totalRealActions} acciones hoy
+                                        </span>
+                                      </div>
+                                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/40 text-emerald-700 dark:text-emerald-300">
+                                          ✅ {row.ticketsResolved} tickets
+                                        </span>
+                                        {row.cuts > 0 && (
+                                          <span className="px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 text-rose-700 dark:text-rose-300">
+                                            ✂️ {row.cuts} cortes
+                                          </span>
+                                        )}
+                                        {row.edits > 0 && (
+                                          <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 text-amber-700 dark:text-amber-300">
+                                            ✏️ {row.edits} ediciones
+                                          </span>
+                                        )}
+                                        {row.renewals > 0 && (
+                                          <span className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-900/40 text-indigo-700 dark:text-indigo-300">
+                                            🔄 {row.renewals} renov.
+                                          </span>
+                                        )}
+                                        {(row.commits || 0) > 0 && (
+                                          <span className="px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-900/40 text-purple-700 dark:text-purple-300">
+                                            🚀 {row.commits} features a proyectos
+                                          </span>
+                                        )}
+                                        {firstStr && lastStr && (
+                                          <span className="text-gray-400 dark:text-gray-500 font-mono ml-auto">
+                                            {firstStr} – {lastStr}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  );
+                                })
+                              ) : !metricsData.summaryToday || metricsData.summaryToday.length === 0 ? (
+                                <p className="text-xs text-gray-450 italic">Ningún asesor ha registrado actividad hoy.</p>
+                              ) : (
+                                metricsData.summaryToday.map((row) => (
+                                  <div key={row.agent} className="flex justify-between items-center p-2.5 rounded-xl bg-white/90 dark:bg-gray-900/70 border border-emerald-200/70 dark:border-emerald-900/40 text-xs">
+                                    <span className="font-bold text-gray-700 dark:text-gray-200 truncate">👤 {row.agent}</span>
+                                    <span className="bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 font-black px-2 py-0.5 rounded-full shrink-0">{row.count} hoy</span>
+                                  </div>
+                                ))
+                              )}
+                            </div>
+
+                            {systemTodayRow && (
+                              <div className="pt-2 border-t border-gray-200/70 dark:border-gray-800 text-[11px] text-gray-500 dark:text-gray-400 flex flex-wrap items-center justify-between gap-1">
+                                <span>🤖 {systemTodayRow.agent} hoy:</span>
+                                <span className="font-semibold text-gray-600 dark:text-gray-300">
+                                  {systemTodayRow.totalRealActions} acciones ({systemTodayRow.edits} edic. · {systemTodayRow.renewals} renov.)
+                                </span>
+                              </div>
+                            )}
+                          </div>
+
+                          {metricsData.dbActivity7d && metricsData.dbActivity7d.length > 0 && (
+                            <div className="rounded-2xl bg-gray-50/70 dark:bg-gray-800/40 border border-gray-200/80 dark:border-gray-800 p-4 space-y-2.5">
+                              <h4 className="text-xs font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-wider">
+                                🛠️ Operaciones en Base de Datos (Últimos 7 Días)
+                              </h4>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                {metricsData.dbActivity7d.map((row) => (
+                                  <div key={row.agent} className="p-2.5 rounded-xl bg-white/85 dark:bg-gray-900/60 border border-indigo-200/60 dark:border-indigo-900/35 text-xs">
+                                    <div className="flex justify-between items-center gap-1">
+                                      <span className="font-bold text-gray-700 dark:text-gray-200 truncate text-[11px]">
+                                        {row.isSystem ? '🤖' : '👤'} {row.agent}
+                                      </span>
+                                      <span className="font-black text-indigo-600 dark:text-indigo-300 text-[11px] shrink-0">{row.dbActions} ops</span>
+                                    </div>
+                                    <div className="text-[10px] text-gray-500 dark:text-gray-400 mt-1 flex flex-wrap gap-2">
+                                      <span>✂️ {row.cuts} cortes</span>
+                                      <span>🔄 {row.renewals} renov.</span>
+                                      <span>✏️ {row.edits} edic.</span>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="rounded-2xl bg-gray-50/70 dark:bg-gray-800/40 border border-gray-200/80 dark:border-gray-800 p-4 space-y-2.5">
+                            <h4 className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                              🏆 Historial Acumulado (Tickets)
+                            </h4>
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                              {metricsData.summary.length === 0 ? (
+                                <p className="text-xs text-gray-450 italic col-span-3">Sin registros de resoluciones aún.</p>
+                              ) : (
+                                metricsData.summary.map((row) => (
+                                  <div key={row.agent} className="flex flex-col p-2.5 rounded-xl bg-white/85 dark:bg-gray-900/60 border border-gray-200/70 dark:border-gray-800 text-xs">
+                                    <span className="font-bold text-gray-700 dark:text-gray-200 truncate text-[11px]">👤 {row.agent}</span>
+                                    <span className="text-brand-primary font-black text-xs mt-0.5">{row.count} resueltos</span>
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </>
                     );
                   })()}
-
-                  {/* Summary Leaderboard */}
-                  <div className="col-span-12 lg:col-span-5 space-y-4">
-                    <div className="space-y-2">
-                      <h4 className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
-                        ⚡ Actividad Real de Hoy (Tickets + Base de Datos)
-                      </h4>
-                      <div className="grid grid-cols-1 gap-2">
-                        {metricsData.realActivityToday && metricsData.realActivityToday.length > 0 ? (
-                          metricsData.realActivityToday.map((row) => {
-                            const fmtHour = (iso?: string | null) => {
-                              if (!iso) return '';
-                              const d = new Date(iso);
-                              return isNaN(d.getTime()) ? '' : d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: true });
-                            };
-                            const firstStr = fmtHour(row.firstActionAt);
-                            const lastStr = fmtHour(row.lastActionAt);
-                            return (
-                              <div key={row.agent} className="p-2.5 rounded-xl bg-emerald-50/40 dark:bg-emerald-950/15 border border-emerald-100 dark:border-emerald-900/30 text-xs space-y-1.5">
-                                <div className="flex justify-between items-center gap-2">
-                                  <span className="font-bold text-gray-800 dark:text-gray-200 truncate">👤 {row.agent}</span>
-                                  <span className="bg-emerald-600 text-white font-black px-2 py-0.5 rounded-full text-[11px] shrink-0">
-                                    {row.totalRealActions} acciones hoy
-                                  </span>
-                                </div>
-                                <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-                                  <span className="px-2 py-0.5 rounded-md bg-white dark:bg-gray-800 border dark:border-gray-700 text-emerald-700 dark:text-emerald-300">
-                                    ✅ {row.ticketsResolved} tickets
-                                  </span>
-                                  {row.cuts > 0 && (
-                                    <span className="px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 text-rose-700 dark:text-rose-300">
-                                      ✂️ {row.cuts} cortes
-                                    </span>
-                                  )}
-                                  {row.edits > 0 && (
-                                    <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 text-amber-700 dark:text-amber-300">
-                                      ✏️ {row.edits} ediciones
-                                    </span>
-                                  )}
-                                  {row.renewals > 0 && (
-                                    <span className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-900/40 text-indigo-700 dark:text-indigo-300">
-                                      🔄 {row.renewals} renovaciones
-                                    </span>
-                                  )}
-                                  {(row.commits || 0) > 0 && (
-                                    <span className="px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-900/40 text-purple-700 dark:text-purple-300">
-                                      💻 {row.commits} commits
-                                    </span>
-                                  )}
-                                  {firstStr && lastStr && (
-                                    <span className="text-gray-400 dark:text-gray-500 font-mono ml-auto">
-                                      {firstStr} – {lastStr}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })
-                        ) : !metricsData.summaryToday || metricsData.summaryToday.length === 0 ? (
-                          <p className="text-xs text-gray-450 italic">Ningún asesor ha registrado actividad hoy.</p>
-                        ) : (
-                          metricsData.summaryToday.map((row) => (
-                            <div key={row.agent} className="flex justify-between items-center p-2 rounded-xl bg-emerald-50/30 dark:bg-emerald-950/10 border border-emerald-100 dark:border-emerald-900/30 text-xs">
-                              <span className="font-bold text-gray-700 dark:text-gray-300 truncate">👤 {row.agent}</span>
-                              <span className="bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 font-black px-2 py-0.5 rounded-full shrink-0">{row.count} hoy</span>
-                            </div>
-                          ))
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="space-y-2 border-t dark:border-gray-800 pt-3">
-                      <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">
-                        Historial Acumulado (Tickets)
-                      </h4>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                        {metricsData.summary.length === 0 ? (
-                          <p className="text-xs text-gray-450 italic col-span-3">Sin registros de resoluciones aún.</p>
-                        ) : (
-                          metricsData.summary.map((row) => (
-                            <div key={row.agent} className="flex flex-col p-2 rounded-xl bg-gray-50 dark:bg-gray-850 border dark:border-gray-800 text-xs">
-                              <span className="font-bold text-gray-700 dark:text-gray-300 truncate text-[11px]">👤 {row.agent}</span>
-                              <span className="text-brand-primary font-black text-xs mt-0.5">{row.count} resueltos</span>
-                            </div>
-                          ))
-                        )}
-                      </div>
-                    </div>
-
-                    {metricsData.dbActivity7d && metricsData.dbActivity7d.length > 0 && (
-                      <div className="space-y-2 border-t dark:border-gray-800 pt-3">
-                        <h4 className="text-xs font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-wider">
-                          🛠️ Operaciones en Base de Datos (Últimos 7 Días)
-                        </h4>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          {metricsData.dbActivity7d.map((row) => (
-                            <div key={row.agent} className="p-2 rounded-xl bg-indigo-50/40 dark:bg-indigo-950/15 border border-indigo-100 dark:border-indigo-900/30 text-xs">
-                              <div className="flex justify-between items-center">
-                                <span className="font-bold text-gray-700 dark:text-gray-300 truncate text-[11px]">👤 {row.agent}</span>
-                                <span className="font-black text-indigo-600 dark:text-indigo-300 text-[11px]">{row.dbActions} ops</span>
-                              </div>
-                              <div className="text-[10px] text-gray-500 dark:text-gray-400 mt-1 flex flex-wrap gap-2">
-                                <span>✂️ {row.cuts} cortes</span>
-                                <span>🔄 {row.renewals} renov.</span>
-                                <span>✏️ {row.edits} edic.</span>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {metricsData.engineeringActivity && (metricsData.engineeringActivity.commitsMonth > 0 || metricsData.engineeringActivity.commits7d > 0) && (
-                      <div className="space-y-2.5 border-t dark:border-gray-800 pt-3">
-                        <h4 className="text-xs font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider flex items-center justify-between gap-2">
-                          <span>🚀 Productividad de Ingeniería & Desarrollo — {metricsData.engineeringActivity.owner || 'Esteban'}</span>
-                          <span className="text-[10px] font-mono bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-0.5 rounded-full">
-                            {metricsData.engineeringActivity.commitsMonth} commits este mes
-                          </span>
-                        </h4>
-                        <div className="grid grid-cols-3 gap-2 text-xs">
-                          <div className="p-2 rounded-xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-900/40 text-center">
-                            <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">Hoy</div>
-                            <div className="font-black text-purple-700 dark:text-purple-300 text-sm">{metricsData.engineeringActivity.commitsToday} commits</div>
-                          </div>
-                          <div className="p-2 rounded-xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-900/40 text-center">
-                            <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">Últimos 7 días</div>
-                            <div className="font-black text-purple-700 dark:text-purple-300 text-sm">{metricsData.engineeringActivity.commits7d} commits</div>
-                          </div>
-                          <div className="p-2 rounded-xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-900/40 text-center">
-                            <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">Mes actual</div>
-                            <div className="font-black text-purple-700 dark:text-purple-300 text-sm">{metricsData.engineeringActivity.commitsMonth} commits</div>
-                          </div>
-                        </div>
-                        {metricsData.engineeringActivity.recentCommits && metricsData.engineeringActivity.recentCommits.length > 0 && (
-                          <div className="space-y-1 max-h-36 overflow-y-auto pr-1">
-                            {metricsData.engineeringActivity.recentCommits.slice(0, 5).map((cm) => (
-                              <div key={`${cm.repo}-${cm.hash}`} className="flex items-center gap-1.5 text-[10px] bg-gray-50 dark:bg-gray-850 border dark:border-gray-800 rounded-lg px-2 py-1">
-                                <span className="px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 font-mono font-bold shrink-0">
-                                  {cm.repo}
-                                </span>
-                                <span className="truncate text-gray-700 dark:text-gray-300 flex-1" title={cm.subject}>
-                                  {cm.subject}
-                                </span>
-                                <span className="font-mono text-gray-400 shrink-0">{cm.hash}</span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
 
                   {/* Recent Resolutions Table (Full Width) */}
                   {(() => {
