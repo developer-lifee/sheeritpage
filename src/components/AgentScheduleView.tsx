@@ -369,6 +369,35 @@ export const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({
   const [stubModalOpen, setStubModalOpen] = useState<boolean>(false);
   const [selectedStubAgent, setSelectedStubAgent] = useState<PayrollAgent | null>(null);
 
+  // Visible "Mis Bonos y Adelantos" Section State (for any logged-in advisor/admin)
+  const [myBonuses, setMyBonuses] = useState<Array<{ id: number; bonus_month: string; amount: number; reason: string; created_at?: string }>>([]);
+  const [myBonusesMonth, setMyBonusesMonth] = useState<string>(() => new Date().toISOString().slice(0, 7));
+  const [myBonusesLoading, setMyBonusesLoading] = useState<boolean>(false);
+
+  useEffect(() => {
+    const cleanEmail = (agentEmail || '').trim().toLowerCase();
+    if (!cleanEmail || isDemoMode()) return;
+    let cancelled = false;
+    const loadMyBonuses = async () => {
+      setMyBonusesLoading(true);
+      try {
+        const res = await fetch(`${getApiUrl()}/api/admin/my-bonuses?email=${encodeURIComponent(cleanEmail)}`);
+        const data = await res.json();
+        if (!cancelled && data.success && Array.isArray(data.bonuses)) {
+          setMyBonuses(data.bonuses);
+        }
+      } catch (err) {
+        console.error('Error loading my bonuses:', err);
+      } finally {
+        if (!cancelled) setMyBonusesLoading(false);
+      }
+    };
+    loadMyBonuses();
+    return () => {
+      cancelled = true;
+    };
+  }, [agentEmail]);
+
   // Employment Certificate Modal State
   const [certModalOpen, setCertModalOpen] = useState<boolean>(false);
   const [certInitialEmployee, setCertInitialEmployee] = useState<CertificateEmployeeOption | null>(null);
@@ -1766,6 +1795,121 @@ export const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Sección Visible: Mis Bonos y Adelantos */}
+          {(() => {
+            const currentYYYYMM = new Date().toISOString().slice(0, 7);
+            const distinctMonths = Array.from(
+              new Set([currentYYYYMM, ...myBonuses.map(b => b.bonus_month).filter(Boolean)])
+            ).sort((a, b) => b.localeCompare(a));
+
+            const filteredMyBonuses = myBonusesMonth === 'all'
+              ? myBonuses
+              : myBonuses.filter(b => b.bonus_month === myBonusesMonth);
+
+            const totalPos = filteredMyBonuses.reduce((acc, b) => {
+              const v = parseFloat(b.amount as any) || 0;
+              return v > 0 ? acc + v : acc;
+            }, 0);
+            const totalAdv = filteredMyBonuses.reduce((acc, b) => {
+              const v = parseFloat(b.amount as any) || 0;
+              return v < 0 ? acc + Math.abs(v) : acc;
+            }, 0);
+            const netBonuses = totalPos - totalAdv;
+
+            return (
+              <div className="mb-4 rounded-2xl border border-emerald-200 dark:border-emerald-900/50 bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/40 dark:from-emerald-950/20 dark:via-gray-800 dark:to-gray-850 p-4 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-2 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                      <Gift className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-extrabold text-gray-900 dark:text-white flex items-center gap-2">
+                        <span>🎁 Mis Bonos y Adelantos</span>
+                        {myBonusesLoading && (
+                          <span className="text-[10px] font-medium text-gray-400">Actualizando...</span>
+                        )}
+                      </h3>
+                      <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                        Consulta tus bonos otorgados y adelantos registrados para tu nómina.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={myBonusesMonth}
+                      onChange={(e) => setMyBonusesMonth(e.target.value)}
+                      className="text-xs font-bold bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl px-2.5 py-1.5 text-gray-700 dark:text-gray-200"
+                    >
+                      {distinctMonths.map(m => (
+                        <option key={m} value={m}>
+                          {m === currentYYYYMM ? `${m} (Mes actual)` : m}
+                        </option>
+                      ))}
+                      <option value="all">Todos los meses</option>
+                    </select>
+
+                    <span className="px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 font-mono">
+                      Bonos: +${Math.round(totalPos).toLocaleString('es-CO')}
+                    </span>
+                    {totalAdv > 0 && (
+                      <span className="px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 font-mono">
+                        Adelantos: -${Math.round(totalAdv).toLocaleString('es-CO')}
+                      </span>
+                    )}
+                    <span className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold font-mono ${
+                      netBonuses >= 0
+                        ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900'
+                        : 'bg-rose-600 text-white'
+                    }`}>
+                      Neto: {netBonuses >= 0 ? `+$${Math.round(netBonuses).toLocaleString('es-CO')}` : `-$${Math.round(Math.abs(netBonuses)).toLocaleString('es-CO')}`}
+                    </span>
+                  </div>
+                </div>
+
+                {filteredMyBonuses.length === 0 ? (
+                  <p className="mt-3 text-xs text-gray-500 dark:text-gray-400 italic">
+                    Sin bonos ni adelantos registrados en este periodo.
+                  </p>
+                ) : (
+                  <div className="mt-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {filteredMyBonuses.map((b) => {
+                      const amt = parseFloat(b.amount as any) || 0;
+                      const isAdvance = amt < 0;
+                      return (
+                        <div
+                          key={b.id}
+                          className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs ${
+                            isAdvance
+                              ? 'bg-rose-50/80 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/50 text-rose-900 dark:text-rose-200'
+                              : 'bg-white dark:bg-gray-900/70 border-emerald-200 dark:border-emerald-900/50 text-gray-800 dark:text-gray-100'
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="font-bold truncate" title={b.reason}>
+                              {isAdvance ? '💸' : '🎁'} {b.reason}
+                            </p>
+                            <span className="inline-block mt-0.5 text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400">
+                              {b.bonus_month}
+                            </span>
+                          </div>
+                          <strong className={`font-mono text-xs flex-shrink-0 ${
+                            isAdvance ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
+                          }`}>
+                            {isAdvance
+                              ? `-$${Math.round(Math.abs(amt)).toLocaleString('es-CO')}`
+                              : `+$${Math.round(amt).toLocaleString('es-CO')}`}
+                          </strong>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Banner de Regla de Equidad (15 días máx) */}
           <div className="bg-purple-500/10 border border-purple-500/25 text-purple-800 dark:text-purple-300 rounded-xl p-3 flex items-center justify-between text-xs font-bold mb-4">
