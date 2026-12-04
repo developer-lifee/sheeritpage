@@ -180,6 +180,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
        renewals: number;
        edits: number;
        commits?: number;
+       contentCount?: number;
        totalRealActions: number;
        firstActionAt?: string | null;
        lastActionAt?: string | null;
@@ -206,6 +207,22 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
          sheeritpageMonth: number;
        };
        recentCommits?: { repo: string; hash: string; subject: string; dateIso: string }[];
+     };
+     contentActivity?: {
+       owner: string;
+       contentToday: number;
+       content7d: number;
+       contentMonth: number;
+       recentItems?: {
+         id: number;
+         agent_name: string;
+         network: string;
+         content_type: string;
+         description: string;
+         url?: string | null;
+         has_media?: number;
+         created_at: string;
+       }[];
      };
    } | null>(null);
   const [loadingMetrics, setLoadingMetrics] = useState(false);
@@ -4148,6 +4165,11 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
                                             🚀 {row.commits} features a proyectos
                                           </span>
                                         )}
+                                        {(row.contentCount || 0) > 0 && (
+                                          <span className="px-2 py-0.5 rounded-md bg-pink-50 dark:bg-pink-950/30 border border-pink-200 dark:border-pink-900/40 text-pink-700 dark:text-pink-300">
+                                            🎬 {row.contentCount} contenidos
+                                          </span>
+                                        )}
                                         {firstStr && lastStr && (
                                           <span className="text-gray-400 dark:text-gray-500 font-mono ml-auto">
                                             {firstStr} – {lastStr}
@@ -4176,6 +4198,76 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
                                   {systemTodayRow.totalRealActions} acciones ({systemTodayRow.edits} edic. · {systemTodayRow.renewals} renov.)
                                 </span>
                               </div>
+                            )}
+                          </div>
+
+                          {/* Tarjeta Contenido & Redes — Carol Cubillos */}
+                          <div className="rounded-2xl bg-gray-50/70 dark:bg-gray-800/40 border border-gray-200/80 dark:border-gray-800 p-4 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <h4 className="text-xs font-bold text-pink-600 dark:text-pink-400 uppercase tracking-wider">
+                                🎬 Contenido & Redes — {metricsData.contentActivity?.owner || 'Carol Cubillos'}
+                              </h4>
+                              <span className="text-[10px] font-bold bg-pink-100 dark:bg-pink-900/40 text-pink-700 dark:text-pink-300 px-2.5 py-0.5 rounded-full">
+                                {Number(metricsData.contentActivity?.contentMonth || 0)} este mes
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-3 gap-2 text-xs">
+                              <div className="p-2 rounded-xl bg-white/80 dark:bg-gray-900/60 border border-pink-200/60 dark:border-pink-900/40 text-center">
+                                <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">Hoy</div>
+                                <div className="font-black text-pink-700 dark:text-pink-300 text-sm">
+                                  {Number(metricsData.contentActivity?.contentToday || 0)}
+                                </div>
+                              </div>
+                              <div className="p-2 rounded-xl bg-white/80 dark:bg-gray-900/60 border border-pink-200/60 dark:border-pink-900/40 text-center">
+                                <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">Últimos 7 días</div>
+                                <div className="font-black text-pink-700 dark:text-pink-300 text-sm">
+                                  {Number(metricsData.contentActivity?.content7d || 0)}
+                                </div>
+                              </div>
+                              <div className="p-2 rounded-xl bg-white/80 dark:bg-gray-900/60 border border-pink-200/60 dark:border-pink-900/40 text-center">
+                                <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">Este mes</div>
+                                <div className="font-black text-pink-700 dark:text-pink-300 text-sm">
+                                  {Number(metricsData.contentActivity?.contentMonth || 0)}
+                                </div>
+                              </div>
+                            </div>
+
+                            {metricsData.contentActivity?.recentItems && metricsData.contentActivity.recentItems.length > 0 ? (
+                              <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+                                {metricsData.contentActivity.recentItems.map((item) => (
+                                  <div
+                                    key={item.id}
+                                    className="flex items-start justify-between gap-2 text-[11px] bg-white/85 dark:bg-gray-900/70 border border-gray-200/70 dark:border-gray-800 rounded-xl px-3 py-2"
+                                  >
+                                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 mt-0.5 bg-pink-100 dark:bg-pink-900/40 text-pink-700 dark:text-pink-300">
+                                      {item.network}
+                                    </span>
+                                    <div className="flex-1 min-w-0">
+                                      <p className="text-gray-700 dark:text-gray-200 leading-snug line-clamp-2">
+                                        {item.description}
+                                      </p>
+                                      {item.url && (
+                                        <a
+                                          href={item.url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="text-[10px] text-pink-600 dark:text-pink-400 underline break-all"
+                                        >
+                                          Ver publicación
+                                        </a>
+                                      )}
+                                    </div>
+                                    <span className="text-[10px] text-gray-400 dark:text-gray-500 font-mono shrink-0 mt-0.5">
+                                      {formatFeatDate(item.created_at)}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">
+                                Comparte tus publicaciones en Sheerit General con <code className="px-1 py-0.5 rounded bg-pink-100 dark:bg-pink-900/40 text-pink-700 dark:text-pink-300 font-mono">@contenido</code> para registrarlas aquí automáticamente.
+                              </p>
                             )}
                           </div>
 
