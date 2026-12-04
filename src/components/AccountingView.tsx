@@ -479,7 +479,7 @@ export function AccountingView({
       ? defaultByRules 
       : customSalaryAmount;
 
-  const fixedInfraMonthly = Number(totals?.fixed_infra_monthly ?? 2411000);
+  const fixedInfraMonthly = Number(totals?.fixed_infra_monthly ?? 2011000);
   const monthlyRefunds = Number(totals?.monthly_refunds ?? 0);
   const netProfitPostSalaries = (totals?.mensual_utilidad || 0) - fixedInfraMonthly - monthlyRefunds - (deductSalaries ? activeSalaryAmount : 0);
   const dailyProfitPostSalaries = netProfitPostSalaries / 30;
@@ -704,7 +704,6 @@ export function AccountingView({
               : [
                   { key: 'deudas_proyectos', label: 'Amortización Deudas / Proyectos Sheerit', amount: 1500000 },
                   { key: 'manejo_empresarial_ccb', label: 'Manejo Empresarial y CCB', amount: 465000 },
-                  { key: 'arriendo_oficina', label: 'Arriendo Oficina / Operación', amount: 400000 },
                   { key: 'vps', label: 'Infraestructura VPS', amount: 20000 },
                   { key: 'deepseek', label: 'API Inteligencia Artificial', amount: 26000 }
                 ];
