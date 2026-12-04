@@ -2947,9 +2947,31 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
                                 </button>
                               </div>
                             )}
-                            <span className={`text-[9px] text-right block ml-auto ${isMe ? 'text-gray-500 dark:text-brand-dark/70' : 'text-gray-400 dark:text-gray-500'}`}>
-                              {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                            </span>
+                            <div className="flex items-center justify-end gap-2 mt-0.5 ml-auto">
+                              {isMe && !msg.failed && !msg.sending && !String(msg.id || '').startsWith('optimistic_') && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingMessage({ id: msg.id, body: msg.body || '' })}
+                                    title="Editar mensaje (disponible en WhatsApp hasta 15 min después de enviado)"
+                                    className="text-[10px] font-bold text-gray-500 hover:text-brand-primary dark:text-gray-400 dark:hover:text-brand-light cursor-pointer opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                                  >
+                                    ✏️ Editar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteMessage(msg.id)}
+                                    title="Eliminar para todos"
+                                    className="text-[10px] text-gray-400 hover:text-red-500 cursor-pointer opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                                  >
+                                    🗑️
+                                  </button>
+                                </>
+                              )}
+                              <span className={`text-[9px] text-right block ${isMe ? 'text-gray-500 dark:text-brand-dark/70' : 'text-gray-400 dark:text-gray-500'}`}>
+                                {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              </span>
+                            </div>
                           </div>
                         </React.Fragment>
                       );
