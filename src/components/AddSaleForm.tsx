@@ -287,8 +287,17 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
       });
       
       const result = await response.json();
-      if (result.success) {
-        setMessage(isRenewal ? '✅ Renovación registrada con éxito en Excel.' : '✅ Venta registrada con éxito y cupos asignados.');
+      const itemResults = Array.isArray(result.results) ? result.results : [];
+      const failedItems = itemResults.filter((r: any) => r && r.status !== 'success');
+      const succeededItems = itemResults.filter((r: any) => r && r.status === 'success');
+
+      if (result.success && (itemResults.length === 0 || succeededItems.length > 0)) {
+        if (failedItems.length > 0) {
+          const failTxt = failedItems.map((f: any) => `${f.name || 'Servicio'} (${f.reason || f.status})`).join(', ');
+          setMessage(`⚠️ Registrado parcialmente (${succeededItems.length} asignado(s); fallaron: ${failTxt}).`);
+        } else {
+          setMessage(isRenewal ? '✅ Renovación registrada con éxito en Excel.' : '✅ Venta registrada con éxito y cupos asignados.');
+        }
         setSelectedItems([]);
         if (!initialPhone) setPhone('');
         if (!initialName) setName('');
@@ -306,7 +315,8 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
           }, 1000);
         }
       } else {
-        setMessage('❌ Error: ' + result.message);
+        const errDetail = result.message || result.error || failedItems.map((f: any) => `${f.name || 'Servicio'}: ${f.reason || f.status}`).join(' | ') || 'No se pudo asignar ningún cupo.';
+        setMessage('❌ No se asignó ningún cupo: ' + errDetail);
       }
     } catch (err) {
       setMessage('❌ Error de conexión con el backend.');
@@ -521,7 +531,7 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
                 // ChatGPT / GPT: separar planes 4x/6x de estándar
                 if (/\b(chatgpt|gpt)\b/i.test(combined)) {
                   if (!/\b(chatgpt|gpt)\b/i.test(accS)) return false;
-                  const wantHigh = /\b(4x|6x|pro)\b/i.test(plL);
+                  const wantHigh = /\b(4x|6x|pro)\b/i.test(combined);
                   const accHigh = /\b(4x|6x|pro)\b/i.test(accS);
                   return wantHigh === accHigh;
                 }
@@ -529,13 +539,13 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
                 // Netflix: separar Extra de estándar
                 if (combined.includes('netflix')) {
                   if (!accS.includes('netflix')) return false;
-                  return plL.includes('extra') === accS.includes('extra');
+                  return combined.includes('extra') === accS.includes('extra');
                 }
 
-                // HBO / Max: separar Platino de estándar
-                if (/\b(hbo|max)\b/i.test(pL) && !pL.includes('claude')) {
-                  if (!/\b(hbo|max)\b/i.test(accS) || accS.includes('claude')) return false;
-                  return /platino|platinum/i.test(plL) === /platino|platinum/i.test(accS);
+                // HBO / Max: separar Platino de estándar (soporta "HBOMax" sin espacio)
+                if ((pL.includes('hbo') || /\bmax\b/i.test(pL)) && !pL.includes('claude')) {
+                  if ((!accS.includes('hbo') && !/\bmax\b/i.test(accS)) || accS.includes('claude')) return false;
+                  return /platino|platinum/i.test(combined) === /platino|platinum/i.test(accS);
                 }
 
                 // Apple: separar Apple One de Apple TV
