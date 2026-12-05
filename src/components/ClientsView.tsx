@@ -151,6 +151,35 @@ const getDaysRemaining = (excelDate: any) => {
     return 999;
 };
 
+const getIsoDateString = (excelDate: any): string => {
+    if (!excelDate) return '';
+    const str = excelDate.toString().trim();
+    if (!str) return '';
+    let date: Date | null = null;
+    if (!isNaN(str as any)) {
+        const serial = parseFloat(str);
+        const utcDate = new Date((serial - 25569) * 86400 * 1000);
+        if (!isNaN(utcDate.getTime())) {
+            date = new Date(utcDate.getUTCFullYear(), utcDate.getUTCMonth(), utcDate.getUTCDate());
+        }
+    } else if (str.includes('-')) {
+        const parts = str.split('T')[0].split('-');
+        if (parts.length === 3) {
+            date = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+        }
+    } else if (str.includes('/')) {
+        const parts = str.split('/');
+        if (parts.length === 3) {
+            date = new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
+        }
+    }
+    if (!date || isNaN(date.getTime())) return '';
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+};
+
 // Helper to normalize streaming service names (trims, collapses multiple spaces, fixes common typos)
 const normalizeServiceName = (raw?: any): string => {
     if (!raw) return '';
@@ -390,6 +419,8 @@ export const ClientsView: React.FC = () => {
 
     // Expiration Status Filter (Excel selector style)
     const [filterPaymentStatus, setFilterPaymentStatus] = useState('todos');
+    const [filterDateFrom, setFilterDateFrom] = useState('');
+    const [filterDateTo, setFilterDateTo] = useState('');
 
     // Saldos a Favor (Customer Credits Wallet) States
     const [creditsByPhone10, setCreditsByPhone10] = useState<Record<string, { total: number; credits: any[] }>>({});
@@ -1439,10 +1470,23 @@ export const ClientsView: React.FC = () => {
 
         // Expiration payment filter matches (nunca incluir cupos vacíos sin cliente en Vencidos ni Próximos)
         let statusMatches = true;
-        if (filterPaymentStatus === 'proximos') {
+        if (filterPaymentStatus === 'hoy') {
+            statusMatches = !emptySlot && daysLeft === 0;
+        } else if (filterPaymentStatus === 'manana') {
+            statusMatches = !emptySlot && daysLeft === 1;
+        } else if (filterPaymentStatus === 'hoy_manana') {
+            statusMatches = !emptySlot && (daysLeft === 0 || daysLeft === 1);
+        } else if (filterPaymentStatus === 'proximos') {
             statusMatches = !emptySlot && daysLeft <= 7 && daysLeft >= 0;
+        } else if (filterPaymentStatus === 'vencidos_hoy') {
+            statusMatches = !emptySlot && daysLeft <= 0;
         } else if (filterPaymentStatus === 'vencidos') {
             statusMatches = !emptySlot && daysLeft < 0;
+        } else if (filterPaymentStatus === 'rango') {
+            const expIso = emptySlot ? '' : getIsoDateString(clientExpRaw);
+            statusMatches = !emptySlot && Boolean(expIso)
+                && (!filterDateFrom || expIso >= filterDateFrom)
+                && (!filterDateTo || expIso <= filterDateTo);
         }
 
         // General search matches
@@ -1881,9 +1925,44 @@ export const ClientsView: React.FC = () => {
                         className="px-3 py-2 border rounded-xl dark:bg-gray-700 dark:border-gray-600 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary cursor-pointer font-medium"
                     >
                         <option value="todos">Todos los Vencimientos</option>
+                        <option value="hoy">📅 Vencen Hoy</option>
+                        <option value="manana">⏰ Vencen Mañana (1 día)</option>
+                        <option value="hoy_manana">🔥 Vencen Hoy y Mañana</option>
                         <option value="proximos">⚠️ Próximos a Vencer (7 días o menos)</option>
-                        <option value="vencidos">🚨 Vencidos</option>
+                        <option value="vencidos_hoy">🚨 Vencidos + Hoy</option>
+                        <option value="vencidos">🔴 Solo Vencidos (ayer o antes)</option>
+                        <option value="rango">📆 Rango Personalizado (Fechas)</option>
                     </select>
+
+                    {filterPaymentStatus === 'rango' && (
+                        <div className="flex items-center gap-1.5 px-2.5 py-1.5 border rounded-xl dark:bg-gray-700/80 dark:border-gray-600 text-xs">
+                            <span className="text-gray-500 dark:text-gray-300 font-medium">Desde:</span>
+                            <input
+                                type="date"
+                                value={filterDateFrom}
+                                onChange={(e) => setFilterDateFrom(e.target.value)}
+                                className="bg-transparent dark:text-white text-xs focus:outline-none cursor-pointer"
+                            />
+                            <span className="text-gray-400">–</span>
+                            <span className="text-gray-500 dark:text-gray-300 font-medium">Hasta:</span>
+                            <input
+                                type="date"
+                                value={filterDateTo}
+                                onChange={(e) => setFilterDateTo(e.target.value)}
+                                className="bg-transparent dark:text-white text-xs focus:outline-none cursor-pointer"
+                            />
+                            {(filterDateFrom || filterDateTo) && (
+                                <button
+                                    type="button"
+                                    onClick={() => { setFilterDateFrom(''); setFilterDateTo(''); }}
+                                    title="Limpiar rango de fechas"
+                                    className="ml-1 text-red-400 hover:text-red-300 font-bold cursor-pointer px-1"
+                                >
+                                    ✕
+                                </button>
+                            )}
+                        </div>
+                    )}
 
                     {/* Searchable Multi-Select Streaming/Service Combobox */}
                     <div className="relative min-w-[220px] max-w-[320px]" ref={serviceDropdownRef}>
