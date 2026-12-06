@@ -79,6 +79,7 @@ export const SaasBugTicketsTab: React.FC<SaasBugTicketsTabProps> = ({ apiBase, t
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [steps, setSteps] = useState('');
+  const [instantGuidance, setInstantGuidance] = useState<{ text: string; autoResolved: boolean; ticketId: number } | null>(null);
 
   const fetchTickets = async () => {
     setLoading(true);
@@ -132,11 +133,20 @@ export const SaasBugTicketsTab: React.FC<SaasBugTicketsTabProps> = ({ apiBase, t
       setDescription('');
       setSteps('');
       setTickets(prev => [data.ticket, ...prev]);
+      if (data.auto_suggestion) {
+        setInstantGuidance({
+          text: String(data.auto_suggestion),
+          autoResolved: Boolean(data.auto_resolved),
+          ticketId: Number(data.ticket.id)
+        });
+      }
       onNotify(
         'ok',
-        data.whatsapp_notified
-          ? `Ticket #${data.ticket.id} enviado al equipo técnico de Errors bot. Aquí podrás seguir su estado.`
-          : `Ticket #${data.ticket.id} registrado en el panel técnico.`
+        data.auto_resolved
+          ? `Ticket #${data.ticket.id} resuelto al instante por el asistente de autodiagnóstico.`
+          : data.whatsapp_notified
+            ? `Ticket #${data.ticket.id} enviado al equipo técnico de Errors bot. Aquí podrás seguir su estado.`
+            : `Ticket #${data.ticket.id} registrado en tu panel de autoservicio.`
       );
     } catch (err: any) {
       onNotify('err', err.message || 'Error al registrar ticket');
@@ -239,6 +249,32 @@ export const SaasBugTicketsTab: React.FC<SaasBugTicketsTabProps> = ({ apiBase, t
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Actualizar
           </button>
         </div>
+
+        {instantGuidance && (
+          <div
+            className={`p-4 rounded-xl border text-xs space-y-1.5 ${
+              instantGuidance.autoResolved
+                ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-100'
+                : 'bg-sky-950/40 border-sky-500/40 text-sky-100'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold">
+                {instantGuidance.autoResolved
+                  ? `✅ Solución inmediata aplicada (Ticket #${instantGuidance.ticketId})`
+                  : `💡 Sugerencia rápida mientras revisamos tu Ticket #${instantGuidance.ticketId}`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setInstantGuidance(null)}
+                className="text-[11px] opacity-75 hover:opacity-100 underline cursor-pointer"
+              >
+                Cerrar
+              </button>
+            </div>
+            <p className="leading-relaxed opacity-95">{instantGuidance.text}</p>
+          </div>
+        )}
 
         {loading && tickets.length === 0 ? (
           <div className="py-12 text-center text-xs text-slate-400">Cargando tickets...</div>
