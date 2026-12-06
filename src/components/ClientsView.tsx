@@ -1277,7 +1277,6 @@ export const ClientsView: React.FC = () => {
                     resetDevices: hasAnyAi ? resetDevices : false,
                     leaveSlotVirgin: true,
                     saveOverdueDebt,
-                    agentName: currentAgentName,
                     ...getCurrentActor(),
                     password: 'admin123'
                 })
