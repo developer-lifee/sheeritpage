@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bell, CheckCheck, Gift, Info, Wallet } from 'lucide-react';
+import { Bell, CheckCheck, Gift, Info, MessageSquare, Wallet } from 'lucide-react';
 
 export interface AgentNotification {
   id: number;
@@ -68,7 +68,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 
   useEffect(() => {
     fetchNotifications();
-    const timer = setInterval(fetchNotifications, 60000);
+    const timer = setInterval(fetchNotifications, 30000);
     return () => clearInterval(timer);
   }, [agentEmail]);
 
@@ -204,6 +204,8 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                         <Gift className="w-4 h-4" />
                       ) : n.type === 'advance' ? (
                         <Wallet className="w-4 h-4" />
+                      ) : n.type === 'heavy_comment' || n.type === 'heavy_update' ? (
+                        <MessageSquare className="w-4 h-4" />
                       ) : (
                         <Info className="w-4 h-4" />
                       )}

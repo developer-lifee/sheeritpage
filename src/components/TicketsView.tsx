@@ -650,6 +650,8 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
           priority: newHeavyPriority,
           assigned_agent: newHeavyAgent,
           initial_comment: newHeavyInitialComment,
+          created_by_email: agentEmail || '',
+          created_by_name: agentName || '',
           password: 'admin123'
         })
       });
@@ -680,6 +682,8 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
       priority: activeHeavyTicket.priority,
       status: activeHeavyTicket.status,
       assigned_agent: activeHeavyTicket.assigned_agent,
+      actor_email: agentEmail || '',
+      actor_name: agentName || '',
       password: 'admin123',
       ...updatedFields
     };
@@ -729,6 +733,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           agent_name: agentName || 'Asesor',
+          agent_email: agentEmail || '',
           comment: newHeavyCommentText,
           password: 'admin123'
         })
