@@ -70,7 +70,7 @@ interface AIPanelAssistantProps {
 }
 
 const renderInlineMarkdown = (text: string): React.ReactNode[] => {
-  const tokenRegex = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*|https?:\/\/[^\s)]+)/g;
+  const tokenRegex = /(\[[^\]]+\]\(https?:\/\/[^\s)]+\)|\*\*[^*\n]+\*\*|`[^`\n]+`|\*[^*\s][^*\n]*[^*\s]\*|\*[^*\s]\*|https?:\/\/[^\s)]+)/g;
   const parts: React.ReactNode[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
@@ -81,7 +81,18 @@ const renderInlineMarkdown = (text: string): React.ReactNode[] => {
       parts.push(text.slice(lastIndex, match.index));
     }
     const token = match[0];
-    if (token.startsWith('**') && token.endsWith('**')) {
+    if (token.startsWith('[') && token.includes('](') && token.endsWith(')')) {
+      const mdLink = token.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+      if (mdLink) {
+        parts.push(
+          <a key={keyIdx++} href={mdLink[2]} target="_blank" rel="noopener noreferrer" className="text-indigo-300 underline hover:text-indigo-200 break-all">
+            {mdLink[1]}
+          </a>
+        );
+      } else {
+        parts.push(token);
+      }
+    } else if (token.startsWith('**') && token.endsWith('**')) {
       parts.push(<strong key={keyIdx++} className="font-bold text-white">{token.slice(2, -2)}</strong>);
     } else if (token.startsWith('`') && token.endsWith('`')) {
       parts.push(
@@ -368,11 +379,39 @@ export const AIPanelAssistant: React.FC<AIPanelAssistantProps> = ({
                   <div className="whitespace-pre-wrap leading-relaxed font-sans text-[13px] space-y-1">
                     {msg.text.split('\n').map((line, idx) => {
                       const trimmed = line.trim();
-                      if (trimmed.startsWith('• ') || trimmed.startsWith('- ')) {
+                      if (/^(?:---|\*\*\*|___)$/.test(trimmed)) {
+                        return <hr key={idx} className="my-2 border-slate-700/70" />;
+                      }
+                      const headingMatch = trimmed.match(/^(#{1,6})\s+(.+)$/);
+                      if (headingMatch) {
                         return (
-                          <div key={idx} className="ml-2 flex gap-1.5 items-start">
-                            <span className="text-indigo-400 mt-0.5">•</span>
-                            <span className="flex-1">{renderInlineMarkdown(trimmed.substring(2))}</span>
+                          <div
+                            key={idx}
+                            className={
+                              headingMatch[1].length <= 2
+                                ? 'text-sm font-extrabold text-white mt-2 mb-1'
+                                : 'text-[13px] font-bold text-indigo-200 mt-2 mb-0.5'
+                            }
+                          >
+                            {renderInlineMarkdown(headingMatch[2])}
+                          </div>
+                        );
+                      }
+                      const bulletMatch = line.match(/^(\s*)(?:•|-|\*)\s+(.+)$/);
+                      if (bulletMatch) {
+                        return (
+                          <div key={idx} className={`${bulletMatch[1].length >= 2 ? 'ml-5' : 'ml-2'} flex gap-1.5 items-start`}>
+                            <span className="text-indigo-400 mt-0.5 shrink-0">•</span>
+                            <span className="flex-1">{renderInlineMarkdown(bulletMatch[2])}</span>
+                          </div>
+                        );
+                      }
+                      const orderedMatch = line.match(/^(\s*)(\d+)\.\s+(.+)$/);
+                      if (orderedMatch) {
+                        return (
+                          <div key={idx} className={`${orderedMatch[1].length >= 2 ? 'ml-5' : 'ml-2'} flex gap-1.5 items-start`}>
+                            <span className="text-indigo-300 font-bold shrink-0">{orderedMatch[2]}.</span>
+                            <span className="flex-1">{renderInlineMarkdown(orderedMatch[3])}</span>
                           </div>
                         );
                       }
