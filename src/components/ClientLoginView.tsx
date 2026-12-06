@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Shield, Phone, Key, Tv, Lock, Eye, EyeOff, RefreshCw, CheckCircle, AlertCircle, Copy, LogOut, ExternalLink, Check, Smartphone, Globe } from 'lucide-react';
+import { useWhatsAppContact } from '../hooks/useWhatsAppContact';
 
 interface ClientAccount {
   id: number;
@@ -31,6 +32,7 @@ interface Account2faResult {
 }
 
 export default function ClientLoginView() {
+  const { getWaLink } = useWhatsAppContact();
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [step, setStep] = useState<1 | 2 | 3>(1); // 1: Input Phone, 2: Input OTP, 3: Dashboard
@@ -1069,7 +1071,7 @@ export default function ClientLoginView() {
                           <span>Límite de 3 dispositivos alcanzado</span>
                         </div>
                         <a
-                          href={`https://wa.me/573118587974?text=Hola,%20alcanc%C3%A9%20el%20l%C3%ADmite%20de%203%20dispositivos%20en%20mi%20perfil%20de%20${encodeURIComponent(acc.platform)}%20(${encodeURIComponent(acc.email)})`}
+                          href={getWaLink(`Hola, alcancé el límite de 3 dispositivos en mi perfil de ${acc.platform} (${acc.email})`)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="w-full py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl transition-all flex items-center justify-center gap-1.5"
@@ -1090,7 +1092,7 @@ export default function ClientLoginView() {
                           </p>
                         </div>
                         <a
-                          href={`https://wa.me/573118587974?text=Hola,%20solicito%20c%C3%B3digo%20para%20mi%20servicio%20de%20${encodeURIComponent(acc.platform)}%20(${encodeURIComponent(acc.email)})%20perfil%20${encodeURIComponent(acc.profile)}`}
+                          href={getWaLink(`Hola, solicito código para mi servicio de ${acc.platform} (${acc.email}) perfil ${acc.profile}`)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/15"

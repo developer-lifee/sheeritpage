@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { X, Printer, Award, Copy, Check, UserCheck, Calendar, DollarSign, FileText, Upload, RotateCcw } from 'lucide-react';
+import { useWhatsAppContact } from '../hooks/useWhatsAppContact';
 
 export interface CertificateEmployeeOption {
   id: number;
@@ -63,6 +64,7 @@ export const EmploymentCertificateModal: React.FC<EmploymentCertificateModalProp
 }) => {
   const storageKey = `cert_brand_config_${tenantKey}`;
   const logoInputRef = useRef<HTMLInputElement | null>(null);
+  const { getFormattedPhone, waNumber } = useWhatsAppContact();
 
   const todayIso = useMemo(() => {
     const now = new Date();
@@ -103,8 +105,14 @@ export const EmploymentCertificateModal: React.FC<EmploymentCertificateModalProp
   const [companyName, setCompanyName] = useState<string>(savedBrand.companyName ?? defaultCompanyName);
   const [companyNit, setCompanyNit] = useState<string>(savedBrand.companyNit ?? '');
   const [companyContact, setCompanyContact] = useState<string>(
-    savedBrand.companyContact ?? 'sheerit.co · WhatsApp +57 311 858 7974'
+    savedBrand.companyContact ?? `sheerit.co · WhatsApp ${getFormattedPhone()}`
   );
+
+  useEffect(() => {
+    if (!savedBrand.companyContact) {
+      setCompanyContact(`sheerit.co · WhatsApp ${getFormattedPhone()}`);
+    }
+  }, [waNumber]);
   const [logoUrl, setLogoUrl] = useState<string>(savedBrand.logoUrl ?? defaultLogoUrl);
   const [showLogo, setShowLogo] = useState<boolean>(savedBrand.showLogo ?? true);
   const [accentColor, setAccentColor] = useState<string>(savedBrand.accentColor ?? '#0d9488');

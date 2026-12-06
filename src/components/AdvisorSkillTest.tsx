@@ -5,6 +5,7 @@ import {
   ThumbsUp, UserCheck, MessageSquare, AlertCircle, Play, Pause, 
   Volume2, VolumeX, ShieldCheck, EyeOff, Lock, Shuffle
 } from 'lucide-react';
+import { useWhatsAppContact } from '../hooks/useWhatsAppContact';
 
 interface RealCase {
   id: string;
@@ -613,6 +614,7 @@ function shuffleArray<T>(array: T[]): T[] {
 }
 
 export const AdvisorSkillTest: React.FC = () => {
+  const { getWaLink } = useWhatsAppContact();
   // Estado de evaluación
   const [step, setStep] = useState<'profile' | 'test' | 'completed'>('profile');
   
@@ -1338,9 +1340,9 @@ export const AdvisorSkillTest: React.FC = () => {
                 Has superado con éxito todos los casos técnicos y notas de voz. Comunícate directamente con nuestro equipo de Talento Humano para continuar con tu proceso:
               </p>
               <a
-                href={`https://wa.me/573118587974?text=${encodeURIComponent(
+                href={getWaLink(
                   `¡Hola! Acabo de finalizar la prueba técnica de selección en sheerit.co/evaluacion con un puntaje del ${finalAccuracy}%. Mi nombre es ${advisorName} (+57 ${advisorPhone}). Quedo atento a la entrevista técnica.`
-                )}`}
+                )}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-2 w-full py-3.5 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm shadow-lg shadow-emerald-600/30 transition-transform active:scale-95"

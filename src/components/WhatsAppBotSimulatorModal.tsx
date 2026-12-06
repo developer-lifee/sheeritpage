@@ -34,7 +34,7 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
   onClose,
   onSelectPlan
 }) => {
-  const { getWaLink } = useWhatsAppContact();
+  const { getWaLink, getFormattedPhone } = useWhatsAppContact();
 
   // Estados generales: 'interview' | 'chat'
   const [step, setStep] = useState<'interview' | 'chat'>('interview');
@@ -917,7 +917,7 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                   onClick={handleCheckoutWhatsAppAdvisor}
                   className="w-full py-2.5 px-4 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 font-bold rounded-xl border border-emerald-200 dark:border-emerald-800 transition-all flex items-center justify-center gap-1.5 text-xs cursor-pointer"
                 >
-                  <MessageSquare className="w-3.5 h-3.5" /> Enviar Comprobante por WhatsApp (+57 311 858 7974)
+                  <MessageSquare className="w-3.5 h-3.5" /> Enviar Comprobante por WhatsApp ({getFormattedPhone()})
                 </button>
 
                 <p className="text-[11px] text-gray-500 dark:text-gray-400">
