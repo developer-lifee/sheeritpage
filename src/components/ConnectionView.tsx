@@ -38,6 +38,7 @@ const COUNTRIES: Country[] = [
 interface WhatsappState {
   status: string;
   qr: string | null;
+  qrDataUrl?: string | null;
   pairingCode: string | null;
   reason?: string;
 }
@@ -76,10 +77,9 @@ export default function ConnectionView() {
       console.error('SSE Connection failed, falling back to polling...');
     };
 
-    // Polling fallback to ensure it works even if SSE is buffered or server restarts
-    const pollInterval = setInterval(async () => {
+    const pollStatus = async () => {
       try {
-        const res = await fetch(`${API_BASE}/api/whatsapp/status`);
+        const res = await fetch(`${API_BASE}/api/whatsapp/status`, { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
           setState(data);
@@ -87,7 +87,11 @@ export default function ConnectionView() {
       } catch (err) {
         // Silent catch during server restart
       }
-    }, 3000);
+    };
+
+    pollStatus();
+    // Polling fallback to ensure it works even if SSE is buffered or server restarts
+    const pollInterval = setInterval(pollStatus, 2000);
 
     return () => {
       eventSource.close();
@@ -298,14 +302,14 @@ export default function ConnectionView() {
                 <RefreshCw size={12} className={loading ? "animate-spin" : ""} /> Cambiar / Desvincular Número (Nuevo QR)
               </button>
             </div>
-          ) : state.status === 'QR_READY' && state.qr ? (
+          ) : state.status === 'QR_READY' && (state.qrDataUrl || state.qr) ? (
             <div className="text-center space-y-6">
               <h3 className="text-lg font-semibold text-slate-850 dark:text-slate-200">Escanea el Código QR</h3>
-              <div className="bg-white p-4 rounded-xl inline-block shadow-lg border border-slate-100 dark:border-slate-800">
+              <div className="bg-white p-3 rounded-xl inline-block shadow-lg border border-slate-100 dark:border-slate-800">
                 <img
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(state.qr)}`}
+                  src={state.qrDataUrl || `https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=12&data=${encodeURIComponent(state.qr || '')}`}
                   alt="WhatsApp QR Code"
-                  className="w-48 h-48 md:w-56 md:h-56"
+                  className="w-56 h-56 md:w-64 md:h-64"
                 />
               </div>
               <p className="text-xs text-slate-550 dark:text-slate-400 max-w-xs mx-auto">
