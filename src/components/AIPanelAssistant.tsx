@@ -6,9 +6,60 @@ interface Message {
   id: string;
   sender: 'user' | 'assistant';
   text: string;
+  images?: string[];
   timestamp: string;
   actionButtons?: Array<{ label: string; action: () => void }>;
 }
+
+interface AttachedImage {
+  id: string;
+  dataUrl: string;
+  base64: string;
+  mimeType: string;
+  name: string;
+}
+
+const compressImageFile = (file: File): Promise<AttachedImage> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('No se pudo leer la imagen'));
+    reader.onload = () => {
+      const src = String(reader.result || '');
+      const img = new Image();
+      img.onerror = () => reject(new Error('Formato de imagen no válido'));
+      img.onload = () => {
+        const MAX_DIM = 1600;
+        let { width, height } = img;
+        if (width > MAX_DIM || height > MAX_DIM) {
+          const ratio = Math.min(MAX_DIM / width, MAX_DIM / height);
+          width = Math.max(1, Math.round(width * ratio));
+          height = Math.max(1, Math.round(height * ratio));
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('No se pudo procesar la imagen'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const mimeType = 'image/jpeg';
+        const dataUrl = canvas.toDataURL(mimeType, 0.85);
+        const base64 = dataUrl.split(',')[1] || '';
+        resolve({
+          id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          dataUrl,
+          base64,
+          mimeType,
+          name: file.name || 'captura.jpg'
+        });
+      };
+      img.src = src;
+    };
+    reader.readAsDataURL(file);
+  });
+};
 
 interface AIPanelAssistantProps {
   activeTab?: string;
@@ -68,10 +119,12 @@ export const AIPanelAssistant: React.FC<AIPanelAssistantProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [inputQuery, setInputQuery] = useState('');
+  const [attachedImages, setAttachedImages] = useState<AttachedImage[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const isDemo = isDemoMode();
 
@@ -80,7 +133,7 @@ export const AIPanelAssistant: React.FC<AIPanelAssistantProps> = ({
       id: 'init-1',
       sender: 'assistant',
       text: isDemo
-        ? `🌐 ¡Bienvenido al **Modo Demo Comercial de Sheerit**!\n\nSoy tu **Asistente Virtual Sheerit**. En este entorno de presentación puedes probar:\n- ⚡ **Asistencia Conversacional Inteligente**.\n- 📅 **Consulta de Horarios Históricos & Nómina**.\n- 🤖 **Supervisión de Automatizaciones RPA**.\n- 📊 **Balances y Métricas Contables**.\n- 🖼️ **Generación de Contenido Gráfico con Gemini**.\n\nPrueba los atajos rápidos de presentación a continuación:`
+        ? `🌐 ¡Bienvenido al **Modo Demo Comercial de Sheerit**!\n\nSoy tu **Asistente Virtual Sheerit**. En este entorno de presentación puedes probar:\n- ⚡ **Asistencia Conversacional Inteligente**.\n- 📅 **Consulta de Horarios Históricos & Nómina**.\n- 🤖 **Supervisión de Automatizaciones RPA**.\n- 📊 **Balances y Métricas Contables**.\n\nPrueba los atajos rápidos de presentación a continuación:`
         : `👋 ¡Hola **${agentName || 'Asesor'}**! Soy tu **Asistente Sheerit** con control directo sobre todos los módulos del panel:\n- 🗂️ **Base de Datos:** buscar clientes, cambiar vencimientos, editar claves o cortar servicios.\n- 📊 **Contabilidad y Caja:** registrar renovaciones maestras, gastos o ingresos en 1 mensaje.\n- 📦 **Stock y Dispositivos IA:** ver cupos libres en vivo, consultar o resetear dispositivos de Claude/GPT.\n- 📋 **Labores y Recordatorios:** asignar o completar tareas y programar avisos en grupos.\n- 💬 **WhatsApp y Win-Back:** ver quién se quejó hoy, enviar avisos con confirmación previa o controlar la campaña Win-Back.\n- 🔐 **Bóveda de Correos y Bots SaaS:** consultar/guardar claves AES-256 y revisar estado de \`/mi-bot\`.\n\n¿Qué hacemos hoy?`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
@@ -108,18 +161,51 @@ export const AIPanelAssistant: React.FC<AIPanelAssistantProps> = ({
       : window.location.origin;
   };
 
-  const processQuery = async (queryText: string) => {
-    if (!queryText.trim()) return;
+  const handleAddImageFiles = async (files: FileList | File[]) => {
+    const imageFiles = Array.from(files).filter(f => f && f.type.startsWith('image/'));
+    if (imageFiles.length === 0) return;
+    try {
+      const processed = await Promise.all(imageFiles.slice(0, 3).map(compressImageFile));
+      setAttachedImages(prev => [...prev, ...processed].slice(0, 3));
+    } catch (err) {
+      console.error('Error procesando imagen adjunta:', err);
+    }
+  };
+
+  const handlePaste = (e: React.ClipboardEvent) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    const pastedImages: File[] = [];
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type && items[i].type.startsWith('image/')) {
+        const file = items[i].getAsFile();
+        if (file) pastedImages.push(file);
+      }
+    }
+    if (pastedImages.length > 0) {
+      e.preventDefault();
+      handleAddImageFiles(pastedImages);
+    }
+  };
+
+  const processQuery = async (queryText: string, customImages?: AttachedImage[]) => {
+    const imgsToSend = customImages ?? attachedImages;
+    const trimmedQuery = queryText.trim();
+    if (!trimmedQuery && imgsToSend.length === 0) return;
 
     const userMsg: Message = {
       id: `msg-${Date.now()}`,
       sender: 'user',
-      text: queryText,
+      text: trimmedQuery || '📎 Imagen adjunta para análisis',
+      images: imgsToSend.length > 0 ? imgsToSend.map(img => img.dataUrl) : undefined,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
 
     setMessages(prev => [...prev, userMsg]);
     setInputQuery('');
+    if (!customImages) {
+      setAttachedImages([]);
+    }
     setIsTyping(true);
 
     try {
@@ -134,7 +220,8 @@ export const AIPanelAssistant: React.FC<AIPanelAssistantProps> = ({
           Authorization: `Bearer ${localStorage.getItem('ticket_agent_token') || ''}`
         },
         body: JSON.stringify({
-          query: queryText,
+          query: trimmedQuery,
+          images: imgsToSend.map(img => ({ data: img.base64, mimeType: img.mimeType, name: img.name })),
           activeTab,
           agentName: currentName,
           agentEmail: currentEmail,
@@ -209,6 +296,7 @@ export const AIPanelAssistant: React.FC<AIPanelAssistantProps> = ({
       {/* Assistant Window */}
       {isOpen && (
         <div
+          onPaste={handlePaste}
           className={`fixed z-50 transition-all duration-300 flex flex-col bg-slate-900 text-slate-100 shadow-2xl border border-slate-700/80 backdrop-blur-xl ${
             isExpanded
               ? 'inset-3 sm:inset-5 rounded-3xl'
@@ -265,6 +353,18 @@ export const AIPanelAssistant: React.FC<AIPanelAssistantProps> = ({
                       : 'bg-slate-800/90 text-slate-200 border border-slate-700/60 rounded-bl-none'
                   }`}
                 >
+                  {msg.images && msg.images.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mb-2">
+                      {msg.images.map((src, iIdx) => (
+                        <img
+                          key={iIdx}
+                          src={src}
+                          alt={`Adjunto ${iIdx + 1}`}
+                          className="max-h-40 max-w-full rounded-xl border border-white/20 object-contain bg-slate-950/40"
+                        />
+                      ))}
+                    </div>
+                  )}
                   <div className="whitespace-pre-wrap leading-relaxed font-sans text-[13px] space-y-1">
                     {msg.text.split('\n').map((line, idx) => {
                       const trimmed = line.trim();
@@ -349,13 +449,39 @@ export const AIPanelAssistant: React.FC<AIPanelAssistantProps> = ({
             </button>
 
             <button
-              onClick={() => processQuery('Generar un banner publicitario en imagen')}
+              onClick={() => processQuery('¿Qué cuentas y perfiles libres tenemos disponibles en stock ahora?')}
               className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/60 rounded-full whitespace-nowrap transition-all flex items-center gap-1 text-[11px]"
             >
-              <ImageIcon className="w-3 h-3 text-amber-400" />
-              Imagen Gemini
+              <TrendingUp className="w-3 h-3 text-indigo-400" />
+              Stock libre
             </button>
           </div>
+
+          {/* Attached Images Preview Strip */}
+          {attachedImages.length > 0 && (
+            <div className="px-3 py-2 bg-slate-900/95 border-t border-slate-800 flex items-center gap-2 overflow-x-auto">
+              {attachedImages.map((img) => (
+                <div key={img.id} className="relative shrink-0 group/att">
+                  <img
+                    src={img.dataUrl}
+                    alt={img.name}
+                    className="h-14 w-14 object-cover rounded-xl border border-indigo-500/50 bg-slate-950"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setAttachedImages(prev => prev.filter(i => i.id !== img.id))}
+                    className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow"
+                    title="Quitar imagen"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+              <span className="text-[11px] text-slate-400 whitespace-nowrap">
+                {attachedImages.length}/3 imagen{attachedImages.length > 1 ? 'es' : ''} lista{attachedImages.length > 1 ? 's' : ''}
+              </span>
+            </div>
+          )}
 
           {/* Input Form */}
           <form
@@ -366,15 +492,35 @@ export const AIPanelAssistant: React.FC<AIPanelAssistantProps> = ({
             className="p-3 bg-slate-950 border-t border-slate-800 flex items-center gap-2 rounded-b-2xl"
           >
             <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files) handleAddImageFiles(e.target.files);
+                e.target.value = '';
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isTyping || attachedImages.length >= 3}
+              className="p-2.5 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/80 rounded-xl disabled:opacity-40 transition-all"
+              title="Adjuntar imagen (o pega con Ctrl+V)"
+            >
+              <ImageIcon className="w-4 h-4" />
+            </button>
+            <input
               type="text"
               value={inputQuery}
               onChange={(e) => setInputQuery(e.target.value)}
-              placeholder="Escribe tu consulta o pide una imagen..."
+              placeholder="Escribe tu consulta o pega una imagen (Ctrl+V)..."
               className="flex-1 bg-slate-900 border border-slate-700/80 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
             />
             <button
               type="submit"
-              disabled={!inputQuery.trim() || isTyping}
+              disabled={(!inputQuery.trim() && attachedImages.length === 0) || isTyping}
               className="p-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl disabled:opacity-40 transition-all shadow-md"
             >
               <Send className="w-4 h-4" />
