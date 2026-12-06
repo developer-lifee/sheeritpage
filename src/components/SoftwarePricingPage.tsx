@@ -10,7 +10,7 @@ import {
   type BasePlanId,
   type ModuleId
 } from './BotModulesLandingPage';
-import { Bot, Heart, MessageCircle, Film, Send } from 'lucide-react';
+import { Bot, Megaphone, Volume2, Mic, Sliders, Send } from 'lucide-react';
 import { Shield, Sparkles, Server, Clock, Code, Award, CheckCircle2, MessageSquare, ArrowRight, Database, Settings, Zap, ArrowLeftRight, Check, ChevronLeft, ChevronRight, Laptop, Globe, Smartphone, ExternalLink } from 'lucide-react';
 
 interface AiPlanRecommendation {
@@ -72,13 +72,13 @@ function buildAiRecommendation(rawText: string): AiPlanRecommendation {
   let reasoning = '';
   if (planId === 'scale') {
     reasoning =
-      'Por tu volumen u operación multi-módulo te conviene el Plan Scale ($60k): incluye el Módulo Automejorable, Flujos Audio+Imagen, 2.000 mensajes IA y hasta 3 módulos avanzados a gusto incluidos ($0).';
+      'Por tu volumen u operación multi-módulo te conviene el Plan Scale & Multiagente ($140k): incluye Flujos Audio+Imagen, transcripción de voz, 3.000 mensajes IA, panel multiagente y hasta 3 módulos avanzados a gusto incluidos ($0).';
   } else if (planId === 'pro') {
     reasoning =
-      'El Plan Pro ($30k) encaja ideal contigo: ya incluye Módulo Automejorable, Flujos Audio+Imagen sin reenviado, Modo Semiautomático y 1 módulo avanzado a gusto sin costo extra ($0).';
+      'El Plan Pro Tiendas & Audios ($90k) encaja ideal contigo: incluye Flujos Audio+Imagen sin reenviado, transcripción de notas de voz, 1.200 mensajes IA, Modo Semiautomático y 1 módulo avanzado a gusto sin costo extra ($0).';
   } else {
     reasoning =
-      'Para arrancar ágil y económico te armamos el Plan Starter ($10k): incluye menús programables, 50 mensajes IA y el Módulo Automejorable con IA integrado (y puedes sumarle módulos cuando quieras).';
+      'Para arrancar tu negocio ágil te armamos el Plan Negocio Esencial ($60k): incluye 500 mensajes IA, detección de anuncios Clic a WhatsApp, Modo Semiautomático y el Módulo Automejorable con IA integrado (y puedes sumarle módulos cuando quieras).';
   }
 
   return {
@@ -486,7 +486,7 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
               onClick={() => goToTrack('bot', 'bot-whatsapp')}
               className="hover:text-teal-300 transition font-medium cursor-pointer"
             >
-              Planes Bot ($10k – $60k)
+              Planes Bot ($60k – $140k)
             </button>
             <span className="text-slate-700">·</span>
             <button
@@ -597,10 +597,10 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
               <Sparkles className="w-4 h-4" /> Paso 1 · Elige tu Plan Base WhatsApp IA
             </div>
             <h2 className="text-3xl md:text-5xl font-black text-white">
-              Tu Asistente Personal & Negocio en WhatsApp
+              Tu Bot de Ventas y Atención 24/7 en WhatsApp
             </h2>
             <p className="text-sm md:text-base text-slate-300 mt-3 max-w-3xl mx-auto leading-relaxed">
-              Diseñado para clientes reales: configura tu bot por audio o texto, pruébalo con <strong className="text-white">20 mensajes gratis en vivo</strong> y luego elige los módulos avanzados que quieras sumar abajo.
+              Diseñado para tiendas y negocios reales: atiende clientes de tus anuncios en segundos, pruébalo con <strong className="text-white">20 mensajes gratis en vivo</strong> y luego activa los módulos avanzados que tu operación necesite.
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button
@@ -610,18 +610,28 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
                 <Sparkles className="w-4 h-4" /> <span>Probar Demo Gratis (20 Mensajes IA)</span>
               </button>
             </div>
+            <div className="mt-4 inline-flex flex-wrap items-center justify-center gap-2 px-4 py-1.5 rounded-full bg-slate-900/70 border border-slate-800 text-xs text-slate-400">
+              <span>¿Buscas un bot solo para uso personal (recordatorios o charlas aburridas desde $10.000/mes)?</span>
+              <button
+                type="button"
+                onClick={() => (onNavigate ? onNavigate('home') : (window.location.href = '/'))}
+                className="text-teal-300 hover:text-teal-200 font-bold underline cursor-pointer"
+              >
+                Ver Bot Personal →
+              </button>
+            </div>
           </div>
 
-          {/* 4 Modos Cotidianos */}
+          {/* 4 Ventajas B2B */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-12">
             <div className="bg-slate-900/80 p-5 rounded-2xl border border-slate-800 hover:border-teal-500/35 transition flex flex-col justify-between">
               <div>
                 <div className="w-10 h-10 rounded-xl bg-teal-500/15 text-teal-400 flex items-center justify-center mb-3">
-                  <Heart className="w-5 h-5" />
+                  <Megaphone className="w-5 h-5" />
                 </div>
-                <h4 className="font-bold text-white text-base">Modo Pareja / Personal</h4>
+                <h4 className="font-bold text-white text-base">Anuncios Clic a WhatsApp</h4>
                 <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                  Respuestas cercanas si estás ocupado o manejando, recuerdos de fechas y mensajes programados.
+                  Atiende al instante a quienes llegan desde tu pauta en Facebook/Instagram sin pausar el chat por el saludo automático.
                 </p>
               </div>
             </div>
@@ -629,11 +639,11 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
             <div className="bg-slate-900/80 p-5 rounded-2xl border border-slate-800 hover:border-cyan-500/35 transition flex flex-col justify-between">
               <div>
                 <div className="w-10 h-10 rounded-xl bg-cyan-500/15 text-cyan-400 flex items-center justify-center mb-3">
-                  <Clock className="w-5 h-5" />
+                  <Volume2 className="w-5 h-5" />
                 </div>
-                <h4 className="font-bold text-white text-base">Recordatorios & Citas</h4>
+                <h4 className="font-bold text-white text-base">Notas de Voz Humanas</h4>
                 <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                  "Acuérdame pagar mañana a las 9am". Tu bot te manda un WhatsApp puntual con lo que tengas pendiente.
+                  Envía audios pregrabados sin etiqueta de &quot;Reenviado&quot;, junto con fotos y precios de tu catálogo 24/7.
                 </p>
               </div>
             </div>
@@ -641,11 +651,11 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
             <div className="bg-slate-900/80 p-5 rounded-2xl border border-slate-800 hover:border-indigo-500/35 transition flex flex-col justify-between">
               <div>
                 <div className="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center mb-3">
-                  <Film className="w-5 h-5" />
+                  <Mic className="w-5 h-5" />
                 </div>
-                <h4 className="font-bold text-white text-base">Cinéfilo Sheerit</h4>
+                <h4 className="font-bold text-white text-base">Escucha Audios Entrantes</h4>
                 <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                  Recomendaciones de películas y series en Netflix, Max o Disney+ según lo que tengas ganas de ver hoy.
+                  Transcribe automáticamente las notas de voz de tus clientes para responderles con precisión sin dejarlos en visto.
                 </p>
               </div>
             </div>
@@ -653,11 +663,11 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
             <div className="bg-slate-900/80 p-5 rounded-2xl border border-slate-800 hover:border-emerald-500/35 transition flex flex-col justify-between">
               <div>
                 <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mb-3">
-                  <Bot className="w-5 h-5" />
+                  <Sliders className="w-5 h-5" />
                 </div>
-                <h4 className="font-bold text-white text-base">Ventas & Catálogo</h4>
+                <h4 className="font-bold text-white text-base">Control Semiautomático</h4>
                 <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                  Entrega audios, imágenes y precios 24/7 sin etiqueta de reenviado ni dejar a nadie en visto.
+                  Si tú o un asesor responde desde el celular, el bot cede el control al instante y vuelve solo cuando decidas.
                 </p>
               </div>
             </div>
@@ -665,7 +675,7 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
 
           {/* Planes del Bot */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch">
-            {/* Starter */}
+            {/* Negocio Esencial ($60.000) */}
             <div
               className={`bg-slate-900/85 rounded-3xl p-8 shadow-xl border transition-all flex flex-col justify-between relative overflow-hidden ${
                 selectedPlanId === 'starter'
@@ -675,15 +685,15 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
             >
               <div>
                 <span className="px-3 py-1 text-xs font-mono font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 rounded-full uppercase">
-                  Plan Starter
+                  Plan Negocio
                 </span>
-                <h3 className="text-2xl font-black text-white mt-3">Starter WhatsApp</h3>
+                <h3 className="text-2xl font-black text-white mt-3">Negocio Esencial</h3>
                 <p className="text-xs text-slate-400 mt-1 mb-6">
-                  Ideal para empezar: mensajes programables y la cuota justa de inteligencia artificial.
+                  Ideal para tiendas y negocios que arrancan con respuestas IA 24/7 en texto sobre su WhatsApp oficial.
                 </p>
                 <div className="mb-6">
                   <div className="flex items-baseline gap-2">
-                    <span className="text-4xl font-black text-white">$10.000 COP</span>
+                    <span className="text-4xl font-black text-white">$60.000 COP</span>
                     <span className="text-slate-400 text-sm">/ mes</span>
                   </div>
                   <p className="text-xs text-emerald-400 font-semibold mt-1">
@@ -698,19 +708,19 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
                   </li>
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
-                    <span><strong className="text-white">50 Mensajes con IA</strong> incluidos al mes</span>
+                    <span><strong className="text-white">500 Mensajes con IA</strong> incluidos al mes</span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
-                    <span><strong className="text-white">Mensajes Programables Ilimitados:</strong> menús fijos, bienvenida y horarios</span>
+                    <span><strong className="text-white">Detección de anuncios Clic a WhatsApp:</strong> atiende leads de pauta sin falsos bloqueos</span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
-                    <span>1 Número oficial de WhatsApp conectado</span>
+                    <span><strong className="text-white">Modo Semiautomático + Chats en Vivo:</strong> auto-pausa al intervenir tú</span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
-                    <span>Entrevista interactiva con soporte de voz</span>
+                    <span>Conexión WhatsApp Web real anti-bloqueo 24/7</span>
                   </li>
                 </ul>
               </div>
@@ -729,12 +739,12 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
                 {selectedPlanId === 'starter' ? (
                   <>✓ Plan Seleccionado (Ir a Módulos ↓)</>
                 ) : (
-                  <>Elegir Plan Starter ($10k)</>
+                  <>Elegir Negocio Esencial ($60k)</>
                 )}
               </button>
             </div>
 
-            {/* Pro ($30.000) — Plan Estrella */}
+            {/* Pro Tiendas ($90.000) — Plan Estrella */}
             <div
               className={`bg-gradient-to-b from-teal-950/50 to-slate-900 rounded-3xl p-8 shadow-2xl border-2 transition-all flex flex-col justify-between relative overflow-hidden ${
                 selectedPlanId === 'pro'
@@ -747,15 +757,15 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
               </div>
               <div>
                 <span className="px-3 py-1 text-xs font-mono font-bold text-teal-300 bg-teal-500/15 border border-teal-500/35 rounded-full uppercase">
-                  Plan Pro Negocio
+                  Plan Pro Tiendas
                 </span>
-                <h3 className="text-2xl font-black text-white mt-3">Pro Asistente IA</h3>
+                <h3 className="text-2xl font-black text-white mt-3">Pro Tiendas &amp; Audios</h3>
                 <p className="text-xs text-slate-300 mt-1 mb-6">
-                  Para negocios con flujo constante que venden con audios naturales, cierres semiautomáticos y 1 módulo a gusto.
+                  Para tiendas con pauta constante que venden con audios naturales, escuchan notas de voz y suman 1 módulo gratis.
                 </p>
                 <div className="mb-6">
                   <div className="flex items-baseline gap-2">
-                    <span className="text-4xl font-black text-teal-300">$30.000 COP</span>
+                    <span className="text-4xl font-black text-teal-300">$90.000 COP</span>
                     <span className="text-slate-400 text-sm">/ mes</span>
                   </div>
                   <p className="text-xs text-emerald-400 font-semibold mt-1">
@@ -764,7 +774,7 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
                 </div>
                 <hr className="border-slate-800 my-6" />
                 <div className="mb-3 text-[11px] font-mono font-bold text-teal-300 bg-teal-500/10 border border-teal-500/25 rounded-xl px-3 py-1.5">
-                  ✨ Todo lo del Plan Starter ($10k), más:
+                  ✨ Todo lo de Negocio Esencial ($60k), más:
                 </div>
                 <ul className="space-y-3 mb-8 text-xs sm:text-sm text-slate-300">
                   <li className="flex items-start gap-2.5">
@@ -773,19 +783,19 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
                   </li>
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
-                    <span><strong className="text-white">500 Mensajes con IA</strong> incluidos al mes</span>
+                    <span><strong className="text-white">1.200 Mensajes con IA</strong> incluidos al mes</span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
-                    <span><strong className="text-white">Flujos Audio + Imagen + Texto:</strong> notas de voz naturales sin etiqueta de "Reenviado" + envío automático de fotos y texto</span>
+                    <span><strong className="text-white">Flujos Audio + Imagen + Texto:</strong> notas de voz naturales sin etiqueta de &quot;Reenviado&quot; + envío automático de fotos y texto</span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
-                    <span><strong className="text-white">Modo Semiautomático + 1 Clic:</strong> auto-pausa al intervenir tú y botones rápidos para disparar audios en vivo</span>
+                    <span><strong className="text-white">Transcripción automática de notas de voz entrantes</strong> de tus clientes</span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
-                    <span><strong className="text-white">Conexión WhatsApp Web real anti-bloqueo</strong> (QR o código de 8 dígitos) y servidor 24/7</span>
+                    <span><strong className="text-white">Botones rápidos en 1 clic</strong> para disparar audios manuales en vivo</span>
                   </li>
                 </ul>
               </div>
@@ -804,12 +814,12 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
                 {selectedPlanId === 'pro' ? (
                   <>✓ Plan Seleccionado (Ir a Módulos ↓)</>
                 ) : (
-                  <>Elegir Plan Pro ($30k)</>
+                  <>Elegir Pro Tiendas ($90k)</>
                 )}
               </button>
             </div>
 
-            {/* Scale */}
+            {/* Scale ($140.000) */}
             <div
               className={`bg-slate-900/85 rounded-3xl p-8 shadow-xl border transition-all flex flex-col justify-between ${
                 selectedPlanId === 'scale'
@@ -821,13 +831,13 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
                 <span className="px-3 py-1 text-xs font-mono font-bold text-cyan-300 bg-cyan-500/15 border border-cyan-500/30 rounded-full uppercase">
                   Plan Scale
                 </span>
-                <h3 className="text-2xl font-black text-white mt-3">Scale & Alto Volumen</h3>
+                <h3 className="text-2xl font-black text-white mt-3">Scale &amp; Multiagente</h3>
                 <p className="text-xs text-slate-400 mt-1 mb-6">
                   Para alto tráfico, 3 módulos avanzados a gusto incluidos y múltiples operadores.
                 </p>
                 <div className="mb-6">
                   <div className="flex items-baseline gap-2">
-                    <span className="text-4xl font-black text-white">$60.000 COP</span>
+                    <span className="text-4xl font-black text-white">$140.000 COP</span>
                     <span className="text-slate-400 text-sm">/ mes</span>
                   </div>
                   <p className="text-xs text-cyan-400 font-semibold mt-1">
@@ -836,7 +846,7 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
                 </div>
                 <hr className="border-slate-800 my-6" />
                 <div className="mb-3 text-[11px] font-mono font-bold text-cyan-300 bg-cyan-500/10 border border-cyan-500/25 rounded-xl px-3 py-1.5">
-                  🚀 Todo lo del Plan Pro ($30k), más:
+                  🚀 Todo lo de Pro Tiendas ($90k), más:
                 </div>
                 <ul className="space-y-3 mb-8 text-xs sm:text-sm text-slate-300">
                   <li className="flex items-start gap-2.5">
@@ -845,7 +855,7 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
                   </li>
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
-                    <span><strong className="text-white">2.000 Mensajes con IA</strong> incluidos al mes (4x más capacidad)</span>
+                    <span><strong className="text-white">3.000 Mensajes con IA</strong> incluidos al mes</span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
@@ -872,7 +882,7 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
                 {selectedPlanId === 'scale' ? (
                   <>✓ Plan Seleccionado (Ir a Módulos ↓)</>
                 ) : (
-                  <>Elegir Plan Scale ($60k)</>
+                  <>Elegir Plan Scale ($140k)</>
                 )}
               </button>
             </div>
@@ -1578,7 +1588,8 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
       <WhatsAppBotSimulatorModal
         isOpen={isBotModalOpen}
         onClose={() => setIsBotModalOpen(false)}
-        onSelectPlan={(plan, price) => handleContactWhatsApp()}
+        mode="business"
+        onSelectPlan={() => handleContactWhatsApp('Plan Negocio WhatsApp IA ($60.000 COP/mes)')}
       />
     </div>
   );

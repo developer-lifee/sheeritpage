@@ -27,14 +27,21 @@ interface WhatsAppBotSimulatorModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSelectPlan?: (planName: string, price: string) => void;
+  mode?: 'personal' | 'business';
 }
 
 export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps> = ({
   isOpen,
   onClose,
-  onSelectPlan
+  onSelectPlan,
+  mode = 'personal'
 }) => {
   const { getWaLink, getFormattedPhone } = useWhatsAppContact();
+  const isBusiness = mode === 'business';
+  const planPriceNum = isBusiness ? 60000 : 10000;
+  const planPriceStr = isBusiness ? '$60.000 COP' : '$10.000 COP';
+  const planShortPrice = isBusiness ? '$60.000/mes' : '$10.000/mes';
+  const planDisplayName = isBusiness ? 'Plan Negocio Esencial' : 'Plan Personal Esencial';
 
   // Estados generales: 'interview' | 'chat'
   const [step, setStep] = useState<'interview' | 'chat'>('interview');
@@ -314,7 +321,7 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
   };
 
   const handleCheckoutWhatsAppAdvisor = () => {
-    const msg = `¡Hola Sheerit! Probé el demo de mi bot "${persona.name || 'Mi Bot'}" (tel: ${persona.phone || ''}). Quiero activar el Plan Starter de $10.000 COP/mes y vincular mi sesión de WhatsApp.`;
+    const msg = `¡Hola Sheerit! Probé el demo de mi bot "${persona.name || 'Mi Bot'}" (tel: ${persona.phone || ''}). Quiero activar el ${planDisplayName} de ${planPriceStr}/mes y vincular mi sesión de WhatsApp.`;
     window.open(getWaLink(msg), '_blank');
   };
 
@@ -736,7 +743,7 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                 onClick={handleOpenLinking}
                 className="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-3 py-1 rounded-xl text-xs transition-all shadow-sm flex items-center gap-1 shrink-0 cursor-pointer"
               >
-                <Zap className="w-3.5 h-3.5" /> Vincular a $10.000/mes
+                <Zap className="w-3.5 h-3.5" /> Vincular a {planShortPrice}
               </button>
             </div>
 
@@ -812,7 +819,7 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                   onClick={handleOpenLinking}
                   className="px-3.5 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-bold rounded-xl text-xs transition-all shadow flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Zap className="w-3.5 h-3.5" /> Vincular ($10.000 COP)
+                  <Zap className="w-3.5 h-3.5" /> Vincular ({planPriceStr})
                 </button>
               </div>
             )}
@@ -840,18 +847,28 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
               </h3>
               
               <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                Tu bot <strong>"{persona.name || 'Mi Negocio'}"</strong> está configurado con tus instrucciones. Con el <strong>Plan Starter ($10.000 COP/mes)</strong> se enlazará a tu número de WhatsApp para atender a tus clientes 24/7.
+                Tu bot <strong>"{persona.name || (isBusiness ? 'Mi Negocio' : 'Mi Asistente')}"</strong> está configurado con tus instrucciones. Con el <strong>{planDisplayName} ({planPriceStr}/mes)</strong> se enlazará a tu número de WhatsApp para responder 24/7.
               </p>
 
               <div className="p-3 bg-gray-50 dark:bg-gray-700/50 rounded-2xl border border-gray-200 dark:border-gray-600 text-left text-xs space-y-1.5 text-gray-700 dark:text-gray-300">
                 <div className="flex justify-between font-bold">
-                  <span>Plan Starter WhatsApp</span>
-                  <span className="text-emerald-600 dark:text-emerald-400">$10.000 COP / mes</span>
+                  <span>{planDisplayName}</span>
+                  <span className="text-emerald-600 dark:text-emerald-400">{planPriceStr} / mes</span>
                 </div>
                 <div className="text-[11px] text-gray-500 dark:text-gray-400">
-                  • 50 Mensajes con IA al mes<br/>
-                  • Respuestas automáticas y catálogo ilimitado<br/>
-                  • Generación de código QR para conectar tu WhatsApp
+                  {isBusiness ? (
+                    <>
+                      • 500 Mensajes con IA al mes<br/>
+                      • Detección de anuncios + Modo Semiautomático + Chats en Vivo<br/>
+                      • Generación de código QR o código de 8 dígitos para conectar tu WhatsApp
+                    </>
+                  ) : (
+                    <>
+                      • 150 Mensajes con IA al mes (solo texto • 100% autoservicio)<br/>
+                      • Recordatorios, mensajes programados y charlas aburridas<br/>
+                      • Generación de código QR para conectar tu WhatsApp
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -862,14 +879,14 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                   onClick={() => setShowCustomerFormModal(true)}
                   className="w-full py-3.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer transform hover:-translate-y-0.5 active:scale-95"
                 >
-                  <CreditCard className="w-4 h-4" /> Pagar en Línea con PSE / Tarjeta / Nequi ($10.000 COP)
+                  <CreditCard className="w-4 h-4" /> Pagar en Línea con PSE / Tarjeta / Nequi ({planPriceStr})
                 </button>
 
                 {/* Opción 2: Transferencia Bancaria Directa (Bre-V / Bancolombia) */}
                 <div className="p-3.5 bg-gray-50 dark:bg-gray-800/80 rounded-2xl border border-gray-200 dark:border-gray-700 text-left space-y-2">
                   <div className="flex items-center justify-between text-xs font-bold text-gray-800 dark:text-gray-200">
                     <span className="flex items-center gap-1.5">
-                      ⚡ Transferencia Directa ($10.000 COP)
+                      ⚡ Transferencia Directa ({planPriceStr})
                     </span>
                     <span className="text-[10px] bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full font-bold">
                       Entrega Inmediata
@@ -907,7 +924,7 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                   </div>
 
                   <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-tight pt-1">
-                    Envía tu comprobante de $10.000 COP al WhatsApp del bot para activar la sesión de inmediato.
+                    Envía tu comprobante de {planPriceStr} al WhatsApp del bot para activar la sesión de inmediato.
                   </p>
                 </div>
 
@@ -921,7 +938,7 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                 </button>
 
                 <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                  🔒 El código QR de vinculación se generará automáticamente en tu sesión tras confirmar el pago de $10.000 COP.
+                  🔒 El código QR de vinculación se generará automáticamente en tu sesión tras confirmar el pago de {planPriceStr}.
                 </p>
               </div>
             </div>
@@ -932,8 +949,8 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
       {showCustomerFormModal && (
         <CustomerFormModal
           onClose={() => setShowCustomerFormModal(false)}
-          platformName={`Bot de WhatsApp IA - Plan Starter (${persona.name || 'Mi Negocio'})`}
-          platformPrice={10000}
+          platformName={`${planDisplayName} WhatsApp IA (${persona.name || (isBusiness ? 'Mi Negocio' : 'Personal')})`}
+          platformPrice={planPriceNum}
         />
       )}
     </div>

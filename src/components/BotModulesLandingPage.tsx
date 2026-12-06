@@ -76,28 +76,28 @@ export interface ModuleSpec {
 export const BASE_PLANS: BasePlan[] = [
   {
     id: 'starter',
-    name: 'Starter WhatsApp',
-    price: 10000,
-    messages: '50 Mensajes IA + Programables ilimitados',
+    name: 'Negocio Esencial',
+    price: 60000,
+    messages: '500 Mensajes IA / mes',
     includedAddonSlots: 0,
-    desc: 'Ideal para empezar: menús fijos, bienvenida, Módulo Automejorable con IA y 50 mensajes IA/mes.'
+    desc: 'Para tiendas y negocios que arrancan: WhatsApp Web 24/7, detección de anuncios, Modo Semiautomático, Módulo Automejorable y 500 mensajes IA/mes.'
   },
   {
     id: 'pro',
-    name: 'Pro Asistente IA',
-    price: 30000,
-    messages: '500 Mensajes IA / mes',
+    name: 'Pro Tiendas & Audios',
+    price: 90000,
+    messages: '1.200 Mensajes IA / mes',
     includedAddonSlots: 1,
     badge: 'Más elegido',
-    desc: 'Todo lo de Starter + Flujos Audio+Imagen + Modo Semiautomático + 1 módulo avanzado a gusto incluido.'
+    desc: 'Todo lo de Negocio Esencial + Flujos Audio+Imagen sin reenviado + transcripción de notas de voz + 1 módulo avanzado a gusto incluido.'
   },
   {
     id: 'scale',
-    name: 'Scale & Alto Volumen',
-    price: 60000,
-    messages: '2.000 Mensajes IA / mes',
+    name: 'Scale & Multiagente',
+    price: 140000,
+    messages: '3.000 Mensajes IA / mes',
     includedAddonSlots: 3,
-    desc: 'Todo lo de Pro + 2.000 mensajes IA + 3 módulos avanzados a gusto incluidos + panel multiagente.'
+    desc: 'Todo lo de Pro Tiendas + 3.000 mensajes IA + 3 módulos avanzados a gusto incluidos + panel multiagente y soporte prioritario.'
   }
 ];
 
@@ -109,7 +109,7 @@ export const MODULES_CATALOG: ModuleSpec[] = [
     title: 'Flujos Audio + Imagen + Texto (Sin "Reenviado")',
     subtitle: 'Simulación humana de grabación en tiempo real + material visual automático',
     price: 0,
-    tag: 'INCLUIDO EN PRO ($30k)+',
+    tag: 'INCLUIDO EN PRO ($90k)+',
     accent: 'emerald',
     description:
       'Sube tus audios en MP3/OGG y adjunta una imagen o texto complementario a cada flujo. El motor recodifica el audio al instante sin metadatos heredados, marca "grabando audio..." y lo entrega junto con la foto de tu catálogo o precios.',
@@ -130,7 +130,7 @@ export const MODULES_CATALOG: ModuleSpec[] = [
     title: 'Modo Semiautomático + Chats en Vivo 1 Clic',
     subtitle: 'Toma el control de cualquier venta sin pelear con el bot',
     price: 0,
-    tag: 'INCLUIDO EN PRO ($30k)+',
+    tag: 'INCLUIDO EN TODOS ($60k)+',
     accent: 'teal',
     description:
       'Atención híbrida inteligente: el bot responde en piloto automático hasta que tú escribes desde tu celular o desde la consola web. En ese instante, el bot pausa ese chat durante los minutos que elijas y te deja cerrar la venta.',
@@ -624,7 +624,7 @@ export function BotModulesShowcase({
           </h2>
 
           <p className="text-sm sm:text-base text-slate-300 max-w-3xl mx-auto leading-relaxed">
-            Empieza con tu bot desde <strong className="text-white">$10.000 o $30.000 COP/mes</strong> y enciende módulos avanzados solo cuando tu operación los pida: <strong className="text-teal-300">OCR de pagos bancarios</strong>, <strong className="text-cyan-300">Ticketera multiagente</strong>, <strong className="text-emerald-300">Cobros automáticos</strong>, <strong className="text-sky-300">CRM</strong>, <strong className="text-teal-300">Contabilidad</strong> y <strong className="text-indigo-300">RPA 2FA</strong>.
+            Empieza con tu bot de negocio desde <strong className="text-white">$60.000 o $90.000 COP/mes</strong> y enciende módulos avanzados solo cuando tu operación los pida: <strong className="text-teal-300">OCR de pagos bancarios</strong>, <strong className="text-cyan-300">Ticketera multiagente</strong>, <strong className="text-emerald-300">Cobros automáticos</strong>, <strong className="text-sky-300">CRM</strong>, <strong className="text-teal-300">Contabilidad</strong> y <strong className="text-indigo-300">RPA 2FA</strong>.
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
@@ -711,7 +711,9 @@ export function BotModulesShowcase({
                           {mod.shortTitle}
                         </div>
                         <div className="text-[10px] font-mono text-slate-400 truncate">
-                          {mod.includedInBase ? 'Incluido desde Plan Pro ($30k)' : `+${formatCop(mod.price)} / mes`}
+                          {mod.includedInBase
+                            ? (mod.id === 'semi' ? 'Incluido desde Negocio Esencial ($60k)' : 'Incluido desde Plan Pro ($90k)')
+                            : `+${formatCop(mod.price)} / mes`}
                         </div>
                       </div>
                     </div>
@@ -719,7 +721,7 @@ export function BotModulesShowcase({
                     <div className="shrink-0">
                       {mod.includedInBase ? (
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                          PRO $30K+
+                          {mod.id === 'semi' ? 'DESDE $60K' : 'PRO $90K+'}
                         </span>
                       ) : (
                         <button
@@ -951,18 +953,18 @@ export function BotModulesShowcase({
                 </div>
                 {selectedPlanId === 'scale' ? (
                   <div className="text-[11px] text-emerald-400 space-y-0.5">
-                    <div>✓ Incluye todo lo del Plan Pro ($30k) + 2.000 Mensajes IA + Multiagente</div>
+                    <div>✓ Incluye todo lo del Plan Pro ($90k) + 3.000 Mensajes IA + Multiagente</div>
                     <div>✓ Incluye 3 módulos avanzados a gusto ($0)</div>
                   </div>
                 ) : selectedPlanId === 'pro' ? (
                   <div className="text-[11px] text-emerald-400 space-y-0.5">
-                    <div>✓ Incluye todo lo de Starter + Flujos Audio+Imagen + Modo Semiautomático 1 Clic</div>
+                    <div>✓ Incluye todo lo de Negocio Esencial + Flujos Audio+Imagen + Transcripción de voz</div>
                     <div>✓ Incluye 1 módulo avanzado a gusto ($0)</div>
                   </div>
                 ) : (
                   <div className="text-[11px] text-emerald-400 space-y-0.5">
-                    <div>✓ Incluye Módulo Automejorable con IA (Ajustes de Mejora en 1 clic)</div>
-                    <div className="text-slate-400">• Sube a Pro ($30k) para tener Flujos Audio+Imagen y 1 módulo gratis</div>
+                    <div>✓ Incluye Módulo Automejorable con IA + Modo Semiautomático + Anuncios CTWA</div>
+                    <div className="text-slate-400">• Sube a Pro ($90k) para tener Flujos Audio+Imagen, transcripción de voz y 1 módulo gratis</div>
                   </div>
                 )}
 
@@ -1005,7 +1007,7 @@ export function BotModulesShowcase({
               </button>
 
               <p className="text-[11px] text-slate-500 text-center leading-relaxed">
-                ¿Ya tienes el Bot de $30.000? Los nuevos módulos se encienden directo sobre tu cuenta sin perder tus audios ni tu sesión.
+                ¿Ya tienes el Bot activo? Los nuevos módulos se encienden directo sobre tu cuenta sin perder tus audios ni tu sesión.
               </p>
             </div>
           </div>
@@ -1086,7 +1088,7 @@ export function BotModulesLandingPage({ onNavigate }: { onNavigate?: (view: any)
               <RefreshCw className="w-4 h-4" /> Crecimiento sin Migrar
             </div>
             <p className="text-slate-400 leading-relaxed">
-              Empieza desde $10.000 o $30.000/mes y enciende OCR, Cobros, Ticketera o Contabilidad cuando tu negocio lo pida.
+              Empieza desde $60.000 o $90.000/mes y enciende OCR, Cobros, Ticketera o Contabilidad cuando tu negocio lo pida.
             </p>
           </div>
         </div>
