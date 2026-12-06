@@ -104,7 +104,7 @@ export default function ConnectionView() {
     const cleanDial = dialCode.replace(/\D/g, '');
     let cleanNumber = phoneNumber.replace(/\D/g, '');
 
-    // Si el usuario por error volvió a pegar el indicativo en el campo del teléfono (ej: si pegó 573107946794)
+    // Si el usuario por error volvió a pegar el indicativo en el campo del teléfono (ej: si pegó 573118587974)
     if (cleanDial && cleanNumber.startsWith(cleanDial) && cleanNumber.length > cleanDial.length + 6) {
       cleanNumber = cleanNumber.slice(cleanDial.length);
     }
@@ -420,7 +420,7 @@ export default function ConnectionView() {
                 <div className="relative">
                   <input
                     type="tel"
-                    placeholder="Ej: 310 794 6794"
+                    placeholder="Ej: 311 858 7974"
                     value={phoneNumber}
                     onChange={(e) => setPhoneNumber(e.target.value)}
                     required

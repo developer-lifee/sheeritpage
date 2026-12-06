@@ -62,7 +62,7 @@ export function StoreBuilderPage({ onNavigateHome, onNavigateBotStudio }: StoreB
   const [storeName, setStoreName] = useState<string>('Café de la Sierra');
   const [slug, setSlug] = useState<string>('cafe-de-la-sierra');
   const [businessType, setBusinessType] = useState<'coffee' | 'retail' | 'services' | 'general'>('coffee');
-  const [ownerPhone, setOwnerPhone] = useState<string>('3107946794');
+  const [ownerPhone, setOwnerPhone] = useState<string>('3118587974');
   const [city, setCity] = useState<string>('Bogotá');
   const [logoUrl, setLogoUrl] = useState<string>('');
   const [accentColor, setAccentColor] = useState<string>('#0d9488');
@@ -547,7 +547,7 @@ export function StoreBuilderPage({ onNavigateHome, onNavigateBotStudio }: StoreB
                     type="tel"
                     value={ownerPhone}
                     onChange={(e) => setOwnerPhone(e.target.value.replace(/\D/g, ''))}
-                    placeholder="3107946794"
+                    placeholder="3118587974"
                     className="w-full px-4 py-3 rounded-r-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-750 text-sm font-semibold focus:ring-2 focus:ring-brand-primary outline-hidden"
                   />
                 </div>

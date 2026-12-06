@@ -147,7 +147,7 @@ export const TenantStorefrontPage: React.FC<TenantStorefrontPageProps> = ({
 
   const handleWhatsAppCheckout = () => {
     if (!store || cart.length === 0) return;
-    const cleanPhone = (store.ownerPhone || '3107946794').replace(/\D/g, '');
+    const cleanPhone = (store.ownerPhone || '3118587974').replace(/\D/g, '');
     const fullPhone = cleanPhone.startsWith('57') ? cleanPhone : `57${cleanPhone}`;
     const lines = [
       `🛒 *Nuevo Pedido - ${store.storeName}*`,

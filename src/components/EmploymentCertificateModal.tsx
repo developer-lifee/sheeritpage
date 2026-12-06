@@ -103,7 +103,7 @@ export const EmploymentCertificateModal: React.FC<EmploymentCertificateModalProp
   const [companyName, setCompanyName] = useState<string>(savedBrand.companyName ?? defaultCompanyName);
   const [companyNit, setCompanyNit] = useState<string>(savedBrand.companyNit ?? '');
   const [companyContact, setCompanyContact] = useState<string>(
-    savedBrand.companyContact ?? 'sheerit.co · WhatsApp +57 310 794 6794'
+    savedBrand.companyContact ?? 'sheerit.co · WhatsApp +57 311 858 7974'
   );
   const [logoUrl, setLogoUrl] = useState<string>(savedBrand.logoUrl ?? defaultLogoUrl);
   const [showLogo, setShowLogo] = useState<boolean>(savedBrand.showLogo ?? true);

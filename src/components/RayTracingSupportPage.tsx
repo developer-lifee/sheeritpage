@@ -158,7 +158,7 @@ export const RayTracingSupportPage: React.FC = () => {
                   </div>
                   <div className="flex-1 min-w-0">
                     <h4 className="font-bold text-white text-sm mb-1">WhatsApp</h4>
-                    <p className="text-emerald-300 text-sm font-mono">+57 310 794 6794</p>
+                    <p className="text-emerald-300 text-sm font-mono">+57 311 858 7974</p>
                     <p className="text-gray-500 text-xs mt-2">Chat en vivo · Respuesta inmediata</p>
                   </div>
                 </div>
