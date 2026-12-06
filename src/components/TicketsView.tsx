@@ -751,28 +751,60 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
     }
   };
 
-  // Poll for tickets
+  // Poll for tickets (paused when tab is in background to save server load)
   useEffect(() => {
-    if (agentEmail) {
-      if (chatFilter === 'heavy') {
-        fetchHeavyTickets(false);
-        const interval = setInterval(() => fetchHeavyTickets(true), 10000);
-        return () => clearInterval(interval);
-      } else {
-        fetchTickets(false, chatFilter);
-        const interval = setInterval(() => fetchTickets(true, chatFilter), 10000);
-        return () => clearInterval(interval);
-      }
+    if (!agentEmail) return;
+    const isHeavy = chatFilter === 'heavy';
+    if (isHeavy) {
+      fetchHeavyTickets(false);
+    } else {
+      fetchTickets(false, chatFilter);
     }
+
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      if (isHeavy) {
+        fetchHeavyTickets(true);
+      } else {
+        fetchTickets(true, chatFilter);
+      }
+    }, 15000);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        if (isHeavy) fetchHeavyTickets(true);
+        else fetchTickets(true, chatFilter);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, [agentEmail, chatFilter]);
 
-  // Poll chat messages if a chat is active
+  // Poll chat messages if a chat is active (paused when tab is in background)
   useEffect(() => {
     if (!activeChatTicket) return;
-    
+
     fetchChatMessages(false); // Carga inicial no silenciosa para mostrar el spinner de carga
-    const interval = setInterval(() => fetchChatMessages(true), 4000); // Polling silencioso
-    return () => clearInterval(interval);
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      fetchChatMessages(true);
+    }, 6000);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        fetchChatMessages(true);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, [activeChatTicket?.phone]);
 
   // Check which accounts of the active ticket have RPA recipes configured
