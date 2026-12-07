@@ -401,14 +401,26 @@ export const ClaudeUsersAdminTab: React.FC = () => {
     setTimeout(() => setCopiedCreds(false), 2000);
   };
 
+  const modalInputClass =
+    'w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 outline-none focus:ring-2 focus:ring-[#d97757]/70 focus:border-[#d97757] [color-scheme:light] dark:[color-scheme:dark]';
+  const modalLabelClass = 'block font-bold mb-1 text-gray-700 dark:text-gray-200';
+  const modalCloseBtnClass =
+    'p-1.5 rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-white transition-colors cursor-pointer';
+  const modelPillClass = (checked: boolean) =>
+    `inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border transition-colors cursor-pointer ${
+      checked
+        ? 'bg-[#d97757]/15 border-[#d97757] text-[#b45334] dark:text-[#f3a68c]'
+        : 'bg-gray-50 dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600'
+    }`;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-gray-900 dark:text-gray-100">
       {/* Header */}
       <div className="bg-gradient-to-r from-[#1f1e1b] via-[#2b2622] to-[#3a261e] rounded-2xl p-6 text-white shadow-lg border border-[#d97757]/30 flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#d97757]/20 border border-[#d97757]/40 text-[#f3a68c] text-xs font-extrabold mb-2">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>CLAUDE WORKSPACE · \$60.000 COP/MES</span>
+            <span>CLAUDE WORKSPACE · $60.000 COP/MES</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-black tracking-tight">
             Gestión de Usuarios y Seguridad · sheerit.co/claude
@@ -509,7 +521,7 @@ export const ClaudeUsersAdminTab: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
           <div className="md:col-span-6">
-            <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">
+            <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300 uppercase mb-1">
               {apiConfigured ? 'Reemplazar API Key de Anthropic (opcional)' : 'Pegar API Key de Anthropic'}
             </label>
             <div className="relative">
@@ -518,7 +530,7 @@ export const ClaudeUsersAdminTab: React.FC = () => {
                 value={newApiKeyInput}
                 onChange={(e) => setNewApiKeyInput(e.target.value)}
                 placeholder="sk-ant-api03-..."
-                className="w-full pl-3 pr-10 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 text-xs font-mono outline-none focus:ring-2 focus:ring-[#d97757]"
+                className="w-full pl-3 pr-10 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 text-xs font-mono outline-none focus:ring-2 focus:ring-[#d97757]"
               />
               <button
                 type="button"
@@ -531,11 +543,11 @@ export const ClaudeUsersAdminTab: React.FC = () => {
           </div>
 
           <div className="md:col-span-4">
-            <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">Modelo por Defecto</label>
+            <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300 uppercase mb-1">Modelo por Defecto</label>
             <select
               value={defaultModel}
               onChange={(e) => setDefaultModel(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 text-xs font-semibold outline-none"
+              className="w-full px-3 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#d97757] [color-scheme:light] dark:[color-scheme:dark]"
             >
               {(models.length > 0 ? models : [
                 { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' },
@@ -570,7 +582,7 @@ export const ClaudeUsersAdminTab: React.FC = () => {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Buscar por usuario, nombre o WhatsApp..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 text-xs outline-none"
+              className="w-full pl-9 pr-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 text-xs outline-none focus:ring-2 focus:ring-[#d97757]"
             />
           </div>
 
@@ -603,7 +615,7 @@ export const ClaudeUsersAdminTab: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-gray-50 dark:bg-gray-900/60 border-b dark:border-gray-700 text-[10px] uppercase text-gray-500">
+              <tr className="bg-gray-50 dark:bg-gray-900/60 border-b border-gray-200 dark:border-gray-700 text-[10px] uppercase text-gray-500 dark:text-gray-400">
                 <th className="py-3 px-4 font-extrabold">Cliente / Usuario</th>
                 <th className="py-3 px-3 font-extrabold">Estado y Vencimiento</th>
                 <th className="py-3 px-3 font-extrabold">Consumo Hoy / Mes</th>
@@ -612,7 +624,7 @@ export const ClaudeUsersAdminTab: React.FC = () => {
                 <th className="py-3 px-4 font-extrabold text-right">Acciones</th>
               </tr>
             </thead>
-            <tbody className="divide-y dark:divide-gray-700">
+            <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
               {filteredUsers.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-10 text-center text-gray-400 italic">
@@ -632,7 +644,7 @@ export const ClaudeUsersAdminTab: React.FC = () => {
                         : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300';
 
                   return (
-                    <tr key={u.id} className="hover:bg-gray-50/70 dark:hover:bg-gray-750/40">
+                    <tr key={u.id} className="hover:bg-gray-50/70 dark:hover:bg-gray-700/40">
                       <td className="py-3 px-4">
                         <div className="font-extrabold text-gray-900 dark:text-white">{u.display_name}</div>
                         <div className="font-mono text-[11px] text-[#d97757]">{u.username}</div>
@@ -644,10 +656,10 @@ export const ClaudeUsersAdminTab: React.FC = () => {
                         <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${statusBadge}`}>
                           {u.status}
                         </span>
-                        <div className="text-[11px] text-gray-500 mt-1">Vence: {expLabel}</div>
+                        <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">Vence: {expLabel}</div>
                       </td>
                       <td className="py-3 px-3">
-                        <div className="font-semibold">
+                        <div className="font-semibold text-gray-900 dark:text-gray-100">
                           Hoy: {u.messages_today} / {u.daily_message_limit}
                         </div>
                         <div className="text-[11px] text-gray-400">
@@ -655,14 +667,14 @@ export const ClaudeUsersAdminTab: React.FC = () => {
                         </div>
                       </td>
                       <td className="py-3 px-3 font-mono">
-                        <div>
+                        <div className="text-gray-900 dark:text-gray-100">
                           ${u.cost_month_usd.toFixed(2)} / ${(u.monthly_budget_usd ?? 16.67).toFixed(2)} USD
                         </div>
                         <div className="text-[10px] text-gray-400">
                           ${u.cost_month_cop.toLocaleString('es-CO')} COP ({u.budget_used_pct ?? 0}%)
                         </div>
                       </td>
-                      <td className="py-3 px-3">
+                      <td className="py-3 px-3 text-gray-900 dark:text-gray-100">
                         <span className="font-bold">{u.active_sessions}</span> / {u.max_concurrent_sessions}
                         {u.last_login_ip && <div className="text-[10px] text-gray-400 font-mono">{u.last_login_ip}</div>}
                       </td>
@@ -737,52 +749,52 @@ export const ClaudeUsersAdminTab: React.FC = () => {
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleCreateUser}
-            className="w-full max-w-lg bg-white dark:bg-gray-800 rounded-2xl border dark:border-gray-700 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+            className="w-full max-w-lg bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-black text-gray-900 dark:text-white">
                 Crear Usuario Claude Workspace
               </h3>
-              <button type="button" onClick={() => setCreateOpen(false)} className="cursor-pointer">
+              <button type="button" onClick={() => setCreateOpen(false)} className={modalCloseBtnClass}>
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
-                <label className="block font-bold mb-1">Nombre del cliente *</label>
+                <label className={modalLabelClass}>Nombre del cliente *</label>
                 <input
                   type="text"
                   required
                   value={cDisplayName}
                   onChange={(e) => setCDisplayName(e.target.value)}
                   placeholder="Ej: Andrés Gómez"
-                  className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 outline-none"
+                  className={modalInputClass}
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1">Usuario / Correo de acceso *</label>
+                <label className={modalLabelClass}>Usuario / Correo de acceso *</label>
                 <input
                   type="text"
                   required
                   value={cUsername}
                   onChange={(e) => setCUsername(e.target.value)}
                   placeholder="ej. andres.gomez"
-                  className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 font-mono outline-none"
+                  className={`${modalInputClass} font-mono`}
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1">WhatsApp (opcional)</label>
+                <label className={modalLabelClass}>WhatsApp (opcional)</label>
                 <input
                   type="text"
                   value={cPhone}
                   onChange={(e) => setCPhone(e.target.value)}
                   placeholder="573001234567"
-                  className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 outline-none"
+                  className={modalInputClass}
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1">Contraseña (bcrypt en BD)</label>
+                <label className={modalLabelClass}>Contraseña (bcrypt en BD)</label>
                 <div className="flex gap-1.5">
                   <input
                     type="text"
@@ -790,12 +802,12 @@ export const ClaudeUsersAdminTab: React.FC = () => {
                     minLength={6}
                     value={cPassword}
                     onChange={(e) => setCPassword(e.target.value)}
-                    className="flex-1 px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 font-mono outline-none"
+                    className={`flex-1 ${modalInputClass} font-mono`}
                   />
                   <button
                     type="button"
                     onClick={() => setCPassword(generateClientRandomPass(12))}
-                    className="px-2.5 rounded-xl bg-gray-200 dark:bg-gray-700 font-bold cursor-pointer"
+                    className="px-2.5 rounded-xl bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-100 font-bold transition-colors cursor-pointer"
                     title="Generar clave aleatoria"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
@@ -803,16 +815,16 @@ export const ClaudeUsersAdminTab: React.FC = () => {
                 </div>
               </div>
               <div>
-                <label className="block font-bold mb-1">Plan</label>
+                <label className={modalLabelClass}>Plan</label>
                 <input
                   type="text"
                   value={cPlanName}
                   onChange={(e) => setCPlanName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 outline-none"
+                  className={modalInputClass}
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1">Precio mensual (COP)</label>
+                <label className={modalLabelClass}>Precio mensual (COP)</label>
                 <input
                   type="number"
                   value={cPrice}
@@ -821,73 +833,74 @@ export const ClaudeUsersAdminTab: React.FC = () => {
                     setCPrice(nextPrice);
                     setCMonthlyBudgetUsd(nextPrice <= 60000 ? 16.67 : Number((nextPrice / 4200).toFixed(2)));
                   }}
-                  className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 outline-none"
+                  className={modalInputClass}
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1">Saldo mensual (USD · $70k créditos)</label>
+                <label className={modalLabelClass}>Saldo mensual (USD · $70k créditos)</label>
                 <input
                   type="number"
                   step="0.01"
                   min="1"
                   value={cMonthlyBudgetUsd}
                   onChange={(e) => setCMonthlyBudgetUsd(parseFloat(e.target.value) || 16.67)}
-                  className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 outline-none"
+                  className={modalInputClass}
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1">Días de vigencia</label>
+                <label className={modalLabelClass}>Días de vigencia</label>
                 <input
                   type="number"
                   value={cDays}
                   onChange={(e) => setCDays(parseInt(e.target.value, 10) || 30)}
-                  className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 outline-none"
+                  className={modalInputClass}
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1">Sesiones simultáneas máx.</label>
+                <label className={modalLabelClass}>Sesiones simultáneas máx.</label>
                 <input
                   type="number"
                   min={1}
                   max={10}
                   value={cMaxSessions}
                   onChange={(e) => setCMaxSessions(parseInt(e.target.value, 10) || 2)}
-                  className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 outline-none"
+                  className={modalInputClass}
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1">Límite mensajes / día (anti-abuso)</label>
+                <label className={modalLabelClass}>Límite mensajes / día (anti-abuso)</label>
                 <input
                   type="number"
                   value={cDailyLimit}
                   onChange={(e) => setCDailyLimit(parseInt(e.target.value, 10) || 300)}
-                  className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 outline-none"
+                  className={modalInputClass}
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1">Referencia tokens / mes</label>
+                <label className={modalLabelClass}>Referencia tokens / mes</label>
                 <input
                   type="number"
                   step={100000}
                   value={cMonthlyTokens}
                   onChange={(e) => setCMonthlyTokens(parseInt(e.target.value, 10) || 2000000)}
-                  className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 outline-none"
+                  className={modalInputClass}
                 />
               </div>
             </div>
 
             <div className="text-xs">
-              <label className="block font-bold mb-1.5">
-                Modelos permitidos <span className="font-normal text-gray-400">(por defecto: Sonnet 5.5 + Haiku 5.5)</span>
+              <label className="block font-bold mb-1.5 text-gray-700 dark:text-gray-200">
+                Modelos permitidos <span className="font-normal text-gray-500 dark:text-gray-400">(por defecto: Sonnet 5.5 + Haiku 5.5)</span>
               </label>
               <div className="flex flex-wrap gap-2">
                 {models.map((m) => {
                   const checked = cAllowedModels.includes(m.id);
                   return (
-                    <label key={m.id} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border dark:border-gray-700 cursor-pointer">
+                    <label key={m.id} className={modelPillClass(checked)}>
                       <input
                         type="checkbox"
                         checked={checked}
+                        className="accent-[#d97757]"
                         onChange={(e) =>
                           setCAllowedModels((prev) =>
                             e.target.checked ? [...prev, m.id] : prev.filter((x) => x !== m.id)
@@ -902,13 +915,13 @@ export const ClaudeUsersAdminTab: React.FC = () => {
             </div>
 
             <div className="text-xs">
-              <label className="block font-bold mb-1">Notas internas</label>
+              <label className={modalLabelClass}>Notas internas</label>
               <input
                 type="text"
                 value={cNotes}
                 onChange={(e) => setCNotes(e.target.value)}
                 placeholder="Ej. Pagó Nequi el 7 dic"
-                className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 outline-none"
+                className={modalInputClass}
               />
             </div>
 
@@ -916,7 +929,7 @@ export const ClaudeUsersAdminTab: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
-                className="px-4 py-2 rounded-xl bg-gray-200 dark:bg-gray-700 text-xs font-bold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-100 text-xs font-bold transition-colors cursor-pointer"
               >
                 Cancelar
               </button>
@@ -937,48 +950,48 @@ export const ClaudeUsersAdminTab: React.FC = () => {
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleSaveEdit}
-            className="w-full max-w-md bg-white dark:bg-gray-800 rounded-2xl border dark:border-gray-700 p-6 shadow-2xl space-y-4 text-xs"
+            className="w-full max-w-md bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 p-6 shadow-2xl space-y-4 text-xs"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black">Editar límites · {editUser.username}</h3>
-              <button type="button" onClick={() => setEditUser(null)} className="cursor-pointer">
+              <h3 className="text-sm font-black text-gray-900 dark:text-white">Editar límites · {editUser.username}</h3>
+              <button type="button" onClick={() => setEditUser(null)} className={modalCloseBtnClass}>
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block font-bold mb-1">Mensajes / día</label>
+                <label className={modalLabelClass}>Mensajes / día</label>
                 <input
                   type="number"
                   value={eDailyLimit}
                   onChange={(e) => setEDailyLimit(parseInt(e.target.value, 10) || 300)}
-                  className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700"
+                  className={modalInputClass}
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1">Saldo mensual (USD · $70k créditos)</label>
+                <label className={modalLabelClass}>Saldo mensual (USD · $70k créditos)</label>
                 <input
                   type="number"
                   step="0.01"
                   min="1"
                   value={eMonthlyBudgetUsd}
                   onChange={(e) => setEMonthlyBudgetUsd(parseFloat(e.target.value) || 16.67)}
-                  className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700"
+                  className={modalInputClass}
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1">Sesiones simultáneas</label>
+                <label className={modalLabelClass}>Sesiones simultáneas</label>
                 <input
                   type="number"
                   min={1}
                   max={10}
                   value={eMaxSessions}
                   onChange={(e) => setEMaxSessions(parseInt(e.target.value, 10) || 2)}
-                  className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700"
+                  className={modalInputClass}
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1">Precio COP</label>
+                <label className={modalLabelClass}>Precio COP</label>
                 <input
                   type="number"
                   value={ePrice}
@@ -987,43 +1000,51 @@ export const ClaudeUsersAdminTab: React.FC = () => {
                     setEPrice(nextPrice);
                     setEMonthlyBudgetUsd(nextPrice <= 60000 ? 16.67 : Number((nextPrice / 4200).toFixed(2)));
                   }}
-                  className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700"
+                  className={modalInputClass}
                 />
               </div>
             </div>
             <div>
-              <label className="block font-bold mb-1">Modelos permitidos</label>
+              <label className="block font-bold mb-1.5 text-gray-700 dark:text-gray-200">Modelos permitidos</label>
               <div className="flex flex-wrap gap-2">
-                {models.map((m) => (
-                  <label key={m.id} className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border dark:border-gray-700 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={eAllowedModels.includes(m.id)}
-                      onChange={(e) =>
-                        setEAllowedModels((prev) =>
-                          e.target.checked ? [...prev, m.id] : prev.filter((x) => x !== m.id)
-                        )
-                      }
-                    />
-                    <span>{m.name}</span>
-                  </label>
-                ))}
+                {models.map((m) => {
+                  const checked = eAllowedModels.includes(m.id);
+                  return (
+                    <label key={m.id} className={modelPillClass(checked)}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        className="accent-[#d97757]"
+                        onChange={(e) =>
+                          setEAllowedModels((prev) =>
+                            e.target.checked ? [...prev, m.id] : prev.filter((x) => x !== m.id)
+                          )
+                        }
+                      />
+                      <span>{m.name}</span>
+                    </label>
+                  );
+                })}
               </div>
             </div>
             <div>
-              <label className="block font-bold mb-1">Notas</label>
+              <label className={modalLabelClass}>Notas</label>
               <input
                 type="text"
                 value={eNotes}
                 onChange={(e) => setENotes(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700"
+                className={modalInputClass}
               />
             </div>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setEditUser(null)} className="px-4 py-2 rounded-xl bg-gray-200 dark:bg-gray-700 font-bold cursor-pointer">
+              <button
+                type="button"
+                onClick={() => setEditUser(null)}
+                className="px-4 py-2 rounded-xl bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-100 font-bold transition-colors cursor-pointer"
+              >
                 Cancelar
               </button>
-              <button type="submit" className="px-4 py-2 rounded-xl bg-[#d97757] text-white font-black cursor-pointer">
+              <button type="submit" className="px-4 py-2 rounded-xl bg-[#d97757] hover:bg-[#c86646] text-white font-black transition-colors cursor-pointer">
                 Guardar
               </button>
             </div>
@@ -1034,20 +1055,20 @@ export const ClaudeUsersAdminTab: React.FC = () => {
       {/* Revealed Credentials Modal */}
       {revealedCreds && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white dark:bg-gray-800 rounded-2xl border border-emerald-400/50 p-6 shadow-2xl space-y-4">
+          <div className="w-full max-w-md bg-white dark:bg-gray-800 rounded-2xl border border-emerald-400/50 text-gray-900 dark:text-gray-100 p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-black text-emerald-600 dark:text-emerald-400">
                 ✅ Credenciales Listas (se muestran una sola vez)
               </h3>
-              <button type="button" onClick={() => setRevealedCreds(null)} className="cursor-pointer">
+              <button type="button" onClick={() => setRevealedCreds(null)} className={modalCloseBtnClass}>
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 text-xs font-mono space-y-1.5">
-              <div><span className="text-gray-400">URL:</span> {revealedCreds.url}</div>
-              <div><span className="text-gray-400">Usuario:</span> {revealedCreds.username}</div>
-              <div><span className="text-gray-400">Clave:</span> {revealedCreds.password}</div>
+            <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 text-xs font-mono space-y-1.5">
+              <div><span className="text-gray-500 dark:text-gray-400">URL:</span> {revealedCreds.url}</div>
+              <div><span className="text-gray-500 dark:text-gray-400">Usuario:</span> {revealedCreds.username}</div>
+              <div><span className="text-gray-500 dark:text-gray-400">Clave:</span> {revealedCreds.password}</div>
             </div>
 
             <button
