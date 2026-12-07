@@ -299,7 +299,7 @@ function CodeFenceBlock({
           </button>
         </div>
       </div>
-      <pre className="p-3.5 overflow-x-auto text-[12.5px] leading-relaxed font-mono">
+      <pre className="p-3 sm:p-3.5 overflow-x-auto max-w-full text-[12px] sm:text-[12.5px] leading-relaxed font-mono">
         <code>{code}</code>
       </pre>
     </div>
@@ -432,7 +432,9 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   const [loginLoading, setLoginLoading] = useState(false);
 
   // Sidebar & conversations
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
   const [chatSearch, setChatSearch] = useState('');
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [activeConvId, setActiveConvId] = useState<string>('');
@@ -605,6 +607,9 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
 
   const handleOpenConversation = async (convId: string) => {
     if (isStreaming) return;
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setSidebarOpen(false);
+    }
     setActiveConvId(convId);
     setArtifact(null);
     try {
@@ -624,6 +629,9 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
 
   const handleNewChat = () => {
     if (isStreaming) return;
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setSidebarOpen(false);
+    }
     setActiveConvId('');
     setMessages([]);
     setAttachments([]);
@@ -941,7 +949,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
 
   if (authChecking) {
     return (
-      <div className={`min-h-screen flex flex-col items-center justify-center gap-3 ${bgMain}`}>
+      <div className={`min-h-[100dvh] flex flex-col items-center justify-center gap-3 ${bgMain}`}>
         <ClaudeStarburst size={36} />
         <p className={`text-sm font-medium ${bgMutedText}`}>Cargando tu espacio de Claude...</p>
       </div>
@@ -950,8 +958,8 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
 
   if (!user) {
     return (
-      <div className={`min-h-screen flex flex-col items-center justify-center px-4 py-10 ${bgMain}`}>
-        <div className={`w-full max-w-md rounded-3xl border p-8 shadow-2xl ${bgCard}`}>
+      <div className={`min-h-[100dvh] flex flex-col items-center justify-center px-4 py-8 sm:py-10 ${bgMain}`}>
+        <div className={`w-full max-w-md rounded-3xl border p-6 sm:p-8 shadow-2xl ${bgCard}`}>
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-2.5">
               <ClaudeStarburst size={30} />
@@ -1237,7 +1245,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
         </div>
       )}
 
-      <div className="px-4 pt-3.5 pb-2">
+      <div className="px-3 sm:px-4 pt-3 pb-1.5">
         <textarea
           ref={textareaRef}
           rows={centered ? 3 : 2}
@@ -1250,13 +1258,13 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
               sendMessageNow();
             }
           }}
-          placeholder="¿En qué te puedo ayudar hoy? (Pega capturas con Ctrl+V o escribe y encola mensajes)"
+          placeholder="¿En qué te puedo ayudar hoy?"
           className="w-full bg-transparent outline-none resize-none text-[15px] leading-relaxed placeholder:opacity-55"
         />
       </div>
 
       {/* Bottom toolbar */}
-      <div className="px-3 pb-3 pt-1 flex flex-wrap items-center justify-between gap-2">
+      <div className="px-2.5 sm:px-3 pb-2.5 sm:pb-3 pt-1 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <input
             ref={fileInputRef}
@@ -1335,12 +1343,12 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-2">
           {/* Model dropdown */}
           <select
             value={selectedModel}
             onChange={(e) => setSelectedModel(e.target.value)}
-            className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold outline-none cursor-pointer ${
+            className={`flex-1 sm:flex-none min-w-0 max-w-full sm:max-w-[260px] truncate px-2.5 py-1.5 rounded-xl border text-xs font-semibold outline-none cursor-pointer ${
               isDark ? 'bg-[#1e1d1b] border-[#3b3934] text-[#edece8]' : 'bg-[#faf9f5] border-[#dedad0] text-gray-800'
             }`}
           >
@@ -1356,7 +1364,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
           </select>
 
           {isStreaming ? (
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               {(input.trim() || attachments.length > 0) && (
                 <button
                   type="button"
@@ -1371,7 +1379,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                 type="button"
                 onClick={() => abortControllerRef.current?.abort()}
                 title="Detener generación"
-                className="p-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white transition-colors cursor-pointer"
+                className="p-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white transition-colors cursor-pointer shrink-0"
               >
                 <Square className="w-4 h-4 fill-current" />
               </button>
@@ -1381,7 +1389,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
               type="button"
               disabled={!input.trim() && attachments.length === 0}
               onClick={() => sendMessageNow()}
-              className="p-2.5 rounded-xl bg-[#d97757] hover:bg-[#c86646] disabled:opacity-35 text-white transition-all shadow-sm cursor-pointer"
+              className="p-2.5 rounded-xl bg-[#d97757] hover:bg-[#c86646] disabled:opacity-35 text-white transition-all shadow-sm cursor-pointer shrink-0"
               title="Enviar (Enter)"
             >
               <Send className="w-4 h-4" />
@@ -1392,7 +1400,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
 
       {activeEstimate && (
         <div
-          className={`mt-2 px-3 py-1.5 rounded-xl border text-[11px] flex flex-wrap items-center justify-between gap-2 ${
+          className={`mt-2 px-2.5 sm:px-3 py-1.5 rounded-xl border text-[10.5px] sm:text-[11px] flex flex-wrap items-center justify-between gap-2 ${
             activeEstimate.modelId.includes('haiku') || activeEstimate.relativeMultiplier <= 1.2
               ? isDark
                 ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
@@ -1437,10 +1445,18 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   );
 
   return (
-    <div className={`h-screen w-screen overflow-hidden flex ${bgMain}`}>
+    <div className={`h-[100dvh] w-full overflow-hidden flex relative ${bgMain}`}>
+      {/* Mobile Sidebar Backdrop */}
+      {sidebarOpen && (
+        <div
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-[1px] md:hidden"
+        />
+      )}
+
       {/* Left Sidebar */}
       {sidebarOpen && (
-        <aside className={`w-72 shrink-0 border-r flex flex-col justify-between ${bgSidebar}`}>
+        <aside className={`fixed inset-y-0 left-0 z-40 w-[85vw] max-w-[300px] shadow-2xl md:static md:z-auto md:w-72 md:shadow-none shrink-0 border-r flex flex-col justify-between ${bgSidebar}`}>
           <div className="p-3 flex flex-col min-h-0 flex-1">
             <div className="flex items-center justify-between gap-2 px-1 mb-3">
               <div className="flex items-center gap-2">
@@ -1616,37 +1632,51 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
       {/* Center Chat Area */}
       <main className="flex-1 flex flex-col min-w-0 relative">
         {/* Top bar */}
-        <header className={`h-13 shrink-0 px-4 py-2.5 border-b flex items-center justify-between gap-3 ${isDark ? 'border-[#2e2c28]' : 'border-[#dedad0]'}`}>
-          <div className="flex items-center gap-2.5 min-w-0">
+        <header className={`h-12 sm:h-13 shrink-0 px-3 sm:px-4 py-2 border-b flex items-center justify-between gap-2 ${isDark ? 'border-[#2e2c28]' : 'border-[#dedad0]'}`}>
+          <div className="flex items-center gap-2 min-w-0">
             {!sidebarOpen && (
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
-                className={`p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer`}
+                className="p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer shrink-0"
+                title="Abrir menú y saldo"
               >
                 <Menu className="w-4 h-4" />
               </button>
             )}
             <ClaudeStarburst size={20} />
-            <span className="text-sm font-bold truncate" style={{ fontFamily: 'Georgia, Cambria, serif' }}>
+            <span className="text-xs sm:text-sm font-bold truncate" style={{ fontFamily: 'Georgia, Cambria, serif' }}>
               {conversations.find((c) => c.id === activeConvId)?.title || 'Claude Workspace · Sheerit'}
             </span>
           </div>
 
-          {!apiConfigured && (
-            <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-400 text-[11px] font-bold">
-              API Key pendiente en panel admin
-            </span>
-          )}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className={`md:hidden px-2 py-1 rounded-full border text-[10px] font-bold cursor-pointer ${
+                isDark ? 'bg-[#2a2925] border-[#3b3934] text-[#d97757]' : 'bg-white border-[#dedad0] text-[#c05d3d]'
+              }`}
+              title="Ver saldo y comparativa de modelos"
+            >
+              ${remainingBudgetCop.toLocaleString('es-CO')} · {remainingBudgetPct}%
+            </button>
+
+            {!apiConfigured && (
+              <span className="px-2 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-400 text-[10px] sm:text-[11px] font-bold">
+                API pendiente
+              </span>
+            )}
+          </div>
         </header>
 
         {messages.length === 0 ? (
-          <div className="flex-1 overflow-y-auto flex flex-col items-center justify-center px-4 py-10">
-            <div className="w-full max-w-3xl space-y-6">
-              <div className="flex flex-col items-center text-center space-y-3">
-                <ClaudeStarburst size={40} />
+          <div className="flex-1 overflow-y-auto flex flex-col items-center justify-center px-3 sm:px-4 py-6 sm:py-10">
+            <div className="w-full max-w-3xl space-y-5 sm:space-y-6">
+              <div className="flex flex-col items-center text-center space-y-2.5 sm:space-y-3">
+                <ClaudeStarburst size={36} />
                 <h1
-                  className="text-3xl sm:text-4xl font-normal tracking-tight"
+                  className="text-2xl sm:text-4xl font-normal tracking-tight px-2"
                   style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
                 >
                   {getGreetingByHour(user.displayName)}
@@ -1661,7 +1691,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                     key={idx}
                     type="button"
                     onClick={() => sendMessageNow(item.prompt, [])}
-                    className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
+                    className={`text-left p-3 sm:p-3.5 rounded-2xl border transition-all cursor-pointer ${
                       isDark
                         ? 'bg-[#252420] border-[#35332e] hover:border-[#d97757]/60'
                         : 'bg-white border-[#dedad0] hover:border-[#d97757]'
@@ -1679,9 +1709,9 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
             <div
               ref={scrollContainerRef}
               onScroll={handleScroll}
-              className="flex-1 overflow-y-auto px-4 sm:px-6 py-6 space-y-6"
+              className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5 sm:space-y-6"
             >
-              <div className="max-w-3xl mx-auto space-y-6">
+              <div className="max-w-3xl mx-auto space-y-5 sm:space-y-6">
                 {messages.map((msg, idx) => {
                   const isUser = msg.role === 'user';
                   const hasThinking = Boolean(msg.thinking && msg.thinking.trim());
@@ -1691,7 +1721,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                     return (
                       <div key={idx} className="flex justify-end">
                         <div
-                          className={`max-w-[85%] rounded-2xl px-4 py-3 text-[15px] leading-relaxed shadow-sm ${
+                          className={`max-w-[90%] sm:max-w-[85%] rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-[14px] sm:text-[15px] leading-relaxed shadow-sm break-words ${
                             isDark ? 'bg-[#2f2e29] text-[#f5f4ef]' : 'bg-[#e7e4d8] text-[#1f1e1b]'
                           }`}
                         >
@@ -1718,7 +1748,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                   }
 
                   return (
-                    <div key={idx} className="flex items-start gap-3.5">
+                    <div key={idx} className="flex items-start gap-2.5 sm:gap-3.5">
                       <div className="pt-1 shrink-0">
                         <ClaudeStarburst size={22} />
                       </div>
@@ -1789,14 +1819,14 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
               <button
                 type="button"
                 onClick={() => scrollToBottom(true)}
-                className={`absolute bottom-36 right-8 p-2.5 rounded-full border shadow-lg cursor-pointer ${bgCard}`}
+                className={`absolute bottom-32 sm:bottom-36 right-4 sm:right-8 p-2.5 rounded-full border shadow-lg cursor-pointer ${bgCard}`}
                 title="Ir al final"
               >
                 <ArrowDown className="w-4 h-4" />
               </button>
             )}
 
-            <div className="px-4 sm:px-6 pb-4 pt-2 shrink-0">
+            <div className="px-3 sm:px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1.5 sm:pt-2 shrink-0">
               {renderComposer(false)}
             </div>
           </>
@@ -1805,7 +1835,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
 
       {/* Right Artifacts Drawer */}
       {artifact && (
-        <aside className={`w-full md:w-[44%] lg:w-[42%] shrink-0 border-l flex flex-col ${bgSidebar}`}>
+        <aside className={`fixed inset-0 z-40 md:static md:z-auto w-full md:w-[44%] lg:w-[42%] shrink-0 md:border-l flex flex-col ${bgSidebar}`}>
           <div className={`px-4 py-3 border-b flex items-center justify-between gap-2 ${isDark ? 'border-[#2e2c28]' : 'border-[#dedad0]'}`}>
             <div className="flex items-center gap-2 min-w-0">
               <Code2 className="w-4 h-4 text-[#d97757] shrink-0" />
