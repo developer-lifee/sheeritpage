@@ -345,7 +345,11 @@ function CodeFenceBlock({
 }) {
   const [copied, setCopied] = useState(false);
   const cleanLang = (language || 'text').toLowerCase().trim();
-  const isArtifactEligible = ['html', 'htm', 'svg', 'jsx', 'tsx', 'react', 'css', 'js', 'javascript', 'python', 'py'].includes(cleanLang) || code.split('\n').length >= 10;
+  const isPlainText = ['text', 'plaintext', 'txt', 'md', 'markdown'].includes(cleanLang);
+  const isArtifactEligible =
+    ['html', 'htm', 'svg', 'jsx', 'tsx', 'react', 'css', 'js', 'javascript', 'python', 'py'].includes(cleanLang) ||
+    (!isPlainText && code.split('\n').length >= 10) ||
+    (isPlainText && code.split('\n').length >= 18);
 
   const handleCopy = () => {
     navigator.clipboard?.writeText(code).catch(() => {});
@@ -364,7 +368,7 @@ function CodeFenceBlock({
           isDark ? 'bg-[#1c1b18] border-[#35332e] text-[#b4b0a6]' : 'bg-[#efede5] border-[#e2dfd5] text-[#5c5950]'
         }`}
       >
-        <span className="font-mono font-semibold uppercase tracking-wider text-[11px]">{cleanLang || 'código'}</span>
+        <span className="font-mono font-semibold uppercase tracking-wider text-[11px]">{isPlainText ? 'Texto' : (cleanLang || 'código')}</span>
         <div className="flex items-center gap-2">
           {isArtifactEligible && (
             <button
@@ -392,7 +396,13 @@ function CodeFenceBlock({
           </button>
         </div>
       </div>
-      <pre className="p-3 sm:p-3.5 overflow-x-auto max-w-full text-[12px] sm:text-[12.5px] leading-relaxed font-mono">
+      <pre
+        className={
+          isPlainText
+            ? 'p-3 sm:p-3.5 whitespace-pre-wrap break-words text-[13.5px] leading-relaxed font-sans'
+            : 'p-3 sm:p-3.5 overflow-x-auto max-w-full text-[12px] sm:text-[12.5px] leading-relaxed font-mono'
+        }
+      >
         <code>{code}</code>
       </pre>
     </div>
