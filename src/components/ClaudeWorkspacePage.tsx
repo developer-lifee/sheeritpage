@@ -424,7 +424,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
-  const [selectedModel, setSelectedModel] = useState('claude-sonnet-4-6');
+  const [selectedModel, setSelectedModel] = useState('claude-sonnet-5-5');
   const [thinkingLevel, setThinkingLevel] = useState<'off' | 'low' | 'medium' | 'high'>('off');
   const [verbosity, setVerbosity] = useState<'concise' | 'balanced' | 'detailed'>('balanced');
   const [customSystemPrompt, setCustomSystemPrompt] = useState('');
@@ -517,7 +517,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
         if (status === 200 && d?.success && d.user) {
           setUser(d.user);
           setApiConfigured(d.apiConfigured !== false);
-          setSelectedModel(d.user.defaultModel || d.user.allowedModels?.[0]?.id || 'claude-sonnet-4-6');
+          setSelectedModel(d.user.defaultModel || d.user.allowedModels?.[0]?.id || 'claude-sonnet-5-5');
           loadConversations(token);
         } else {
           localStorage.removeItem(TOKEN_STORAGE_KEY);
@@ -556,7 +556,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
       localStorage.setItem(TOKEN_STORAGE_KEY, data.token);
       setToken(data.token);
       setUser(data.user);
-      setSelectedModel(data.user.defaultModel || 'claude-sonnet-4-6');
+      setSelectedModel(data.user.defaultModel || 'claude-sonnet-5-5');
       setLoginPassword('');
       loadConversations(data.token);
     } catch {
