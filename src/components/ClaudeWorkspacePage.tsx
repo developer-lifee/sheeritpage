@@ -22,6 +22,7 @@ import {
   Lock,
   LogOut,
   Menu,
+  Mic,
   Monitor,
   Moon,
   Paperclip,
@@ -39,6 +40,8 @@ import {
   Sun,
   Terminal,
   Trash2,
+  Volume2,
+  VolumeX,
   Wand2,
   X
 } from 'lucide-react';
@@ -89,6 +92,7 @@ interface QuotaInfo {
   window7dUsedPct?: number;
   window7dResetAt?: string | null;
   window7dResetInHours?: number;
+  unlimitedPace?: boolean;
   usdToCop?: number;
   modelEstimates?: ModelEstimateItem[];
 }
@@ -395,6 +399,139 @@ function CodeFenceBlock({
   );
 }
 
+const ESCAPED_PIPE_TOKEN = '__SHEERIT_ESCAPED_PIPE__';
+
+function parseMarkdownTableRow(line: string): string[] {
+  const safe = line.trim().replace(/\\\|/g, ESCAPED_PIPE_TOKEN);
+  const stripped = safe.replace(/^\|/, '').replace(/\|$/, '');
+  return stripped.split('|').map((cell) => cell.trim().replace(new RegExp(ESCAPED_PIPE_TOKEN, 'g'), '|'));
+}
+
+function isTableSeparatorLine(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed.includes('|')) return false;
+  const cells = parseMarkdownTableRow(trimmed);
+  return cells.length > 0 && cells.every((c) => /^:?-{2,}:?$/.test(c));
+}
+
+function parseTableAlignments(sepLine: string): Array<'left' | 'center' | 'right'> {
+  return parseMarkdownTableRow(sepLine).map((cell) => {
+    const c = cell.trim();
+    if (c.startsWith(':') && c.endsWith(':')) return 'center';
+    if (c.endsWith(':')) return 'right';
+    return 'left';
+  });
+}
+
+function MarkdownTableBlock({
+  headers,
+  alignments,
+  rows,
+  isDark
+}: {
+  headers: string[];
+  alignments: Array<'left' | 'center' | 'right'>;
+  rows: string[][];
+  isDark: boolean;
+}) {
+  const [copiedTable, setCopiedTable] = useState(false);
+
+  const handleCopyTsv = () => {
+    const cleanCell = (v: string) => v.replace(/\t/g, ' ').replace(/\r?\n/g, ' ').trim();
+    const tsv = [
+      headers.map(cleanCell).join('\t'),
+      ...rows.map((r) => headers.map((_, idx) => cleanCell(r[idx] || '')).join('\t'))
+    ].join('\n');
+    navigator.clipboard?.writeText(tsv).catch(() => {});
+    setCopiedTable(true);
+    window.setTimeout(() => setCopiedTable(false), 1800);
+  };
+
+  const alignClass = (idx: number) => {
+    const a = alignments[idx] || 'left';
+    if (a === 'center') return 'text-center';
+    if (a === 'right') return 'text-right';
+    return 'text-left';
+  };
+
+  return (
+    <div
+      className={`my-3 rounded-xl overflow-hidden border max-w-full ${
+        isDark ? 'border-[#3b3934] bg-[#1b1a18]' : 'border-[#dedad0] bg-white'
+      }`}
+    >
+      <div
+        className={`flex items-center justify-between px-3 py-1.5 text-[11px] border-b ${
+          isDark
+            ? 'bg-[#252420] border-[#3b3934] text-[#b4b0a6]'
+            : 'bg-[#f4f2eb] border-[#dedad0] text-[#5e5a51]'
+        }`}
+      >
+        <span className="font-semibold">
+          Tabla · {rows.length} {rows.length === 1 ? 'fila' : 'filas'} × {headers.length}{' '}
+          {headers.length === 1 ? 'col' : 'cols'}
+        </span>
+        <button
+          type="button"
+          onClick={handleCopyTsv}
+          title="Copiar tabla lista para pegar en Excel o Google Sheets"
+          className={`flex items-center gap-1 px-2 py-0.5 rounded-md cursor-pointer transition-colors ${
+            isDark ? 'hover:bg-white/10' : 'hover:bg-black/5'
+          }`}
+        >
+          {copiedTable ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+          <span>{copiedTable ? 'Copiada (Excel)' : 'Copiar tabla'}</span>
+        </button>
+      </div>
+      <div className="overflow-x-auto max-w-full">
+        <table className="w-full border-collapse text-[13px] leading-snug">
+          <thead
+            className={
+              isDark ? 'bg-[#262521] text-[#edece8]' : 'bg-[#f4f2eb] text-gray-900'
+            }
+          >
+            <tr>
+              {headers.map((h, hIdx) => (
+                <th
+                  key={hIdx}
+                  className={`px-3 py-2 font-semibold border-b whitespace-nowrap ${
+                    isDark ? 'border-[#3b3934]' : 'border-[#dedad0]'
+                  } ${alignClass(hIdx)}`}
+                >
+                  {formatInlineMarkdown(h)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, rIdx) => (
+              <tr
+                key={rIdx}
+                className={
+                  isDark
+                    ? `${rIdx % 2 === 1 ? 'bg-[#201f1c]' : ''} hover:bg-[#2a2824]`
+                    : `${rIdx % 2 === 1 ? 'bg-[#faf9f5]' : ''} hover:bg-[#f2efe6]`
+                }
+              >
+                {headers.map((_, cIdx) => (
+                  <td
+                    key={cIdx}
+                    className={`px-3 py-2 border-b align-top ${
+                      isDark ? 'border-[#2e2c28] text-[#e5e3dc]' : 'border-[#ebe8df] text-gray-800'
+                    } ${alignClass(cIdx)}`}
+                  >
+                    {formatInlineMarkdown(row[cIdx] ?? '')}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function RichMarkdown({
   content,
   isDark,
@@ -438,52 +575,78 @@ function RichMarkdown({
         }
 
         const lines = seg.content.split('\n');
+        const nodes: React.ReactNode[] = [];
+        for (let i = 0; i < lines.length; ) {
+          if (i + 1 < lines.length && lines[i].includes('|') && isTableSeparatorLine(lines[i + 1])) {
+            const headers = parseMarkdownTableRow(lines[i]);
+            const alignments = parseTableAlignments(lines[i + 1]);
+            i += 2;
+            const rows: string[][] = [];
+            while (i < lines.length && lines[i].trim() !== '' && lines[i].includes('|')) {
+              const parsedRow = parseMarkdownTableRow(lines[i]);
+              while (parsedRow.length < headers.length) parsedRow.push('');
+              rows.push(parsedRow);
+              i += 1;
+            }
+            nodes.push(
+              <MarkdownTableBlock
+                key={`tbl_${idx}_${i}`}
+                headers={headers}
+                alignments={alignments}
+                rows={rows}
+                isDark={isDark}
+              />
+            );
+            continue;
+          }
+
+          const line = lines[i];
+          const lIdx = i;
+          i += 1;
+          const trimmed = line.trim();
+          if (!trimmed) {
+            nodes.push(<div key={lIdx} className="h-1.5" />);
+          } else if (trimmed.startsWith('### ')) {
+            nodes.push(<h3 key={lIdx} className="text-base font-bold pt-2">{formatInlineMarkdown(trimmed.slice(4))}</h3>);
+          } else if (trimmed.startsWith('## ')) {
+            nodes.push(<h2 key={lIdx} className="text-lg font-bold pt-2">{formatInlineMarkdown(trimmed.slice(3))}</h2>);
+          } else if (trimmed.startsWith('# ')) {
+            nodes.push(<h1 key={lIdx} className="text-xl font-bold pt-2">{formatInlineMarkdown(trimmed.slice(2))}</h1>);
+          } else if (trimmed.startsWith('> ')) {
+            nodes.push(
+              <blockquote
+                key={lIdx}
+                className={`pl-3 border-l-2 border-[#d97757] italic ${isDark ? 'text-[#c2beb4]' : 'text-[#5b584f]'}`}
+              >
+                {formatInlineMarkdown(trimmed.slice(2))}
+              </blockquote>
+            );
+          } else if (/^[-*•]\s+/.test(trimmed)) {
+            nodes.push(
+              <div key={lIdx} className="flex items-start gap-2 pl-1">
+                <span className="text-[#d97757] font-bold mt-0.5">•</span>
+                <div className="flex-1">{formatInlineMarkdown(trimmed.replace(/^[-*•]\s+/, ''))}</div>
+              </div>
+            );
+          } else {
+            const ordered = trimmed.match(/^(\d+\.)\s+(.*)$/);
+            if (ordered) {
+              nodes.push(
+                <div key={lIdx} className="flex items-start gap-2 pl-1">
+                  <span className="text-[#d97757] font-semibold min-w-[1.2rem]">{ordered[1]}</span>
+                  <div className="flex-1">{formatInlineMarkdown(ordered[2])}</div>
+                </div>
+              );
+            } else if (trimmed === '---') {
+              nodes.push(<hr key={lIdx} className={isDark ? 'border-[#35332e] my-2' : 'border-[#e2dfd5] my-2'} />);
+            } else {
+              nodes.push(<p key={lIdx} className="whitespace-pre-wrap">{formatInlineMarkdown(line)}</p>);
+            }
+          }
+        }
         return (
           <div key={idx} className="space-y-1.5">
-            {lines.map((line, lIdx) => {
-              const trimmed = line.trim();
-              if (!trimmed) return <div key={lIdx} className="h-1.5" />;
-              if (trimmed.startsWith('### ')) {
-                return <h3 key={lIdx} className="text-base font-bold pt-2">{formatInlineMarkdown(trimmed.slice(4))}</h3>;
-              }
-              if (trimmed.startsWith('## ')) {
-                return <h2 key={lIdx} className="text-lg font-bold pt-2">{formatInlineMarkdown(trimmed.slice(3))}</h2>;
-              }
-              if (trimmed.startsWith('# ')) {
-                return <h1 key={lIdx} className="text-xl font-bold pt-2">{formatInlineMarkdown(trimmed.slice(2))}</h1>;
-              }
-              if (trimmed.startsWith('> ')) {
-                return (
-                  <blockquote
-                    key={lIdx}
-                    className={`pl-3 border-l-2 border-[#d97757] italic ${isDark ? 'text-[#c2beb4]' : 'text-[#5b584f]'}`}
-                  >
-                    {formatInlineMarkdown(trimmed.slice(2))}
-                  </blockquote>
-                );
-              }
-              if (/^[-*•]\s+/.test(trimmed)) {
-                return (
-                  <div key={lIdx} className="flex items-start gap-2 pl-1">
-                    <span className="text-[#d97757] font-bold mt-0.5">•</span>
-                    <div className="flex-1">{formatInlineMarkdown(trimmed.replace(/^[-*•]\s+/, ''))}</div>
-                  </div>
-                );
-              }
-              const ordered = trimmed.match(/^(\d+\.)\s+(.*)$/);
-              if (ordered) {
-                return (
-                  <div key={lIdx} className="flex items-start gap-2 pl-1">
-                    <span className="text-[#d97757] font-semibold min-w-[1.2rem]">{ordered[1]}</span>
-                    <div className="flex-1">{formatInlineMarkdown(ordered[2])}</div>
-                  </div>
-                );
-              }
-              if (trimmed === '---') {
-                return <hr key={lIdx} className={isDark ? 'border-[#35332e] my-2' : 'border-[#e2dfd5] my-2'} />;
-              }
-              return <p key={lIdx} className="whitespace-pre-wrap">{formatInlineMarkdown(line)}</p>;
-            })}
+            {nodes}
           </div>
         );
       })}
@@ -615,6 +778,10 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   const [newPassInput, setNewPassInput] = useState('');
   const [passMsg, setPassMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
+  // Unlimited pace (deslimitar ventanas 5h/7d) modal
+  const [paceModalOpen, setPaceModalOpen] = useState(false);
+  const [paceSaving, setPaceSaving] = useState(false);
+
   // Scroll refs
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const isAutoScrollRef = useRef(true);
@@ -622,6 +789,40 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   const abortControllerRef = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // Voz: dictado con IA (MediaRecorder -> Gemini) + lectura en voz alta (TTS)
+  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+  const [isTranscribingVoice, setIsTranscribingVoice] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [speakingMsgIdx, setSpeakingMsgIdx] = useState<number | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const recordingTimerRef = useRef<number | null>(null);
+  const recordingStreamRef = useRef<MediaStream | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (recordingTimerRef.current !== null) {
+        window.clearInterval(recordingTimerRef.current);
+        recordingTimerRef.current = null;
+      }
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {}
+      }
+      if (recordingStreamRef.current) {
+        recordingStreamRef.current.getTracks().forEach((t) => t.stop());
+        recordingStreamRef.current = null;
+      }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {}
+      }
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -1130,6 +1331,167 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
     }
   };
 
+  const showTempVoiceError = (msg: string) => {
+    setVoiceError(msg);
+    window.setTimeout(() => {
+      setVoiceError((prev) => (prev === msg ? null : prev));
+    }, 4500);
+  };
+
+  const stopVoiceRecording = () => {
+    if (recordingTimerRef.current !== null) {
+      window.clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {}
+    }
+    setIsRecordingVoice(false);
+  };
+
+  const startVoiceRecording = async () => {
+    setVoiceError(null);
+    if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof window.MediaRecorder === 'undefined') {
+      showTempVoiceError('Tu navegador no permite grabar audio desde el micrófono.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recordingStreamRef.current = stream;
+      const preferredMime =
+        ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find((t) =>
+          MediaRecorder.isTypeSupported(t)
+        ) || '';
+      const recorder = preferredMime ? new MediaRecorder(stream, { mimeType: preferredMime }) : new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+      audioChunksRef.current = [];
+
+      recorder.ondataavailable = (evt: BlobEvent) => {
+        if (evt.data && evt.data.size > 0) {
+          audioChunksRef.current.push(evt.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        if (recordingTimerRef.current !== null) {
+          window.clearInterval(recordingTimerRef.current);
+          recordingTimerRef.current = null;
+        }
+        if (recordingStreamRef.current) {
+          recordingStreamRef.current.getTracks().forEach((t) => t.stop());
+          recordingStreamRef.current = null;
+        }
+        setIsRecordingVoice(false);
+
+        const chunks = audioChunksRef.current;
+        audioChunksRef.current = [];
+        if (!chunks.length) return;
+
+        const blobType = chunks[0]?.type || recorder.mimeType || preferredMime || 'audio/webm';
+        const blob = new Blob(chunks, { type: blobType });
+        if (blob.size < 400) return;
+
+        setIsTranscribingVoice(true);
+        try {
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+            reader.onerror = () => reject(new Error('Error leyendo el audio grabado'));
+            reader.readAsDataURL(blob);
+          });
+          const res = await fetch(`${getApiUrl()}/api/claude-workspace/transcribe`, {
+            method: 'POST',
+            headers: authHeaders(),
+            body: JSON.stringify({ audioBase64: dataUrl, mimeType: blobType })
+          });
+          const data = await res.json();
+          if (!res.ok || !data?.success) {
+            showTempVoiceError(data?.message || 'No se pudo transcribir el audio.');
+            return;
+          }
+          const transcribed = String(data.text || '').trim();
+          if (!transcribed) {
+            showTempVoiceError('No se detectó voz clara en el audio.');
+            return;
+          }
+          setInput((prev) => (prev.trim() ? `${prev.trim()} ${transcribed}` : transcribed));
+          window.setTimeout(() => textareaRef.current?.focus(), 40);
+        } catch {
+          showTempVoiceError('Error de conexión al transcribir el audio.');
+        } finally {
+          setIsTranscribingVoice(false);
+        }
+      };
+
+      setRecordingSeconds(0);
+      setIsRecordingVoice(true);
+      recorder.start();
+      recordingTimerRef.current = window.setInterval(() => {
+        setRecordingSeconds((prev) => {
+          const next = prev + 1;
+          if (next >= 120) {
+            stopVoiceRecording();
+          }
+          return next;
+        });
+      }, 1000);
+    } catch {
+      showTempVoiceError('Permiso de micrófono denegado o dispositivo no disponible.');
+      setIsRecordingVoice(false);
+    }
+  };
+
+  const toggleVoiceRecording = () => {
+    if (isTranscribingVoice) return;
+    if (isRecordingVoice) {
+      stopVoiceRecording();
+    } else {
+      startVoiceRecording();
+    }
+  };
+
+  const cleanTextForSpeech = (raw: string) =>
+    raw
+      .replace(/```[\s\S]*?```/g, ' bloque de código ')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/^#{1,6}\s+/gm, '')
+      .replace(/[*_~>-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const toggleSpeakMessage = (idx: number, rawText: string) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (speakingMsgIdx === idx) {
+      window.speechSynthesis.cancel();
+      setSpeakingMsgIdx(null);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const clean = cleanTextForSpeech(rawText);
+    if (!clean) {
+      setSpeakingMsgIdx(null);
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(clean);
+    const voices = window.speechSynthesis.getVoices();
+    const preferredVoice =
+      voices.find((v) => v.lang.toLowerCase().startsWith('es-co')) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith('es-419')) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith('es-mx')) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith('es-es')) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith('es'));
+    if (preferredVoice) utterance.voice = preferredVoice;
+    utterance.lang = preferredVoice?.lang || 'es-CO';
+    utterance.rate = 1.03;
+    utterance.onend = () => setSpeakingMsgIdx((cur) => (cur === idx ? null : cur));
+    utterance.onerror = () => setSpeakingMsgIdx((cur) => (cur === idx ? null : cur));
+    setSpeakingMsgIdx(idx);
+    window.speechSynthesis.speak(utterance);
+  };
+
   const sendMessageNow = async (customText?: string, customAtts?: AttachmentItem[]) => {
     const textToSend = (typeof customText === 'string' ? customText : input).trim();
     const attsToSend = Array.isArray(customAtts) ? customAtts : [...attachments];
@@ -1511,6 +1873,25 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   const cost7dUsd = user.quota.cost7dUsd ?? 0;
   const window7dUsedPct = user.quota.window7dUsedPct ?? 0;
   const window7dResetInHours = user.quota.window7dResetInHours ?? 0;
+  const unlimitedPace = Boolean(user.quota.unlimitedPace);
+
+  const updatePaceMode = async (nextUnlimited: boolean) => {
+    setPaceSaving(true);
+    try {
+      const res = await fetch(`${getApiUrl()}/api/claude-workspace/pace-mode`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ unlimitedPace: nextUnlimited })
+      });
+      const data = await res.json();
+      if (res.ok && data?.success && data.quota) {
+        setUser((prev) => (prev ? { ...prev, quota: data.quota } : prev));
+        setPaceModalOpen(false);
+      }
+    } catch {} finally {
+      setPaceSaving(false);
+    }
+  };
 
   // Pronóstico de gasto día a día vs promedio ideal mensual (hora Colombia UTC-5)
   const nowBogota = new Date(Date.now() - 5 * 3600 * 1000);
@@ -1751,6 +2132,17 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
         />
       </div>
 
+      {voiceError && (
+        <div className={`mx-3 sm:mx-4 mb-1 px-2.5 py-1.5 rounded-lg border text-[11px] flex items-center justify-between gap-2 ${
+          isDark ? 'bg-rose-500/10 border-rose-500/30 text-rose-300' : 'bg-rose-50 border-rose-200 text-rose-700'
+        }`}>
+          <span>{voiceError}</span>
+          <button type="button" onClick={() => setVoiceError(null)} className="cursor-pointer opacity-75 hover:opacity-100">
+            <X className="w-3 h-3" />
+          </button>
+        </div>
+      )}
+
       {/* Bottom toolbar */}
       <div className="px-2.5 sm:px-3 pb-2.5 sm:pb-3 pt-1 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -1774,6 +2166,39 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
             }`}
           >
             <Paperclip className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleVoiceRecording}
+            disabled={isTranscribingVoice}
+            title={
+              isTranscribingVoice
+                ? 'Transcribiendo audio...'
+                : isRecordingVoice
+                  ? 'Detener y transcribir'
+                  : 'Dictar por voz (IA)'
+            }
+            className={`inline-flex items-center gap-1.5 px-2 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait ${
+              isRecordingVoice
+                ? 'border-rose-500 bg-rose-500/15 text-rose-500 animate-pulse'
+                : isDark
+                  ? 'border-[#3b3934] hover:bg-[#35332e]'
+                  : 'border-[#dedad0] hover:bg-[#f0eee6]'
+            }`}
+          >
+            {isTranscribingVoice ? (
+              <Loader2 className="w-4 h-4 animate-spin text-[#d97757]" />
+            ) : isRecordingVoice ? (
+              <>
+                <Square className="w-3.5 h-3.5 fill-current" />
+                <span className="text-[11px] tabular-nums">
+                  {Math.floor(recordingSeconds / 60)}:{String(recordingSeconds % 60).padStart(2, '0')}
+                </span>
+              </>
+            ) : (
+              <Mic className="w-4 h-4" />
+            )}
           </button>
 
           {/* Thinking slider pill */}
@@ -2157,63 +2582,96 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                 <span>Hoy: {user.quota.messagesToday}/{user.quota.dailyLimit}</span>
               </div>
 
-              {/* Ventanas de uso (5 horas + Semanal 7 días) */}
+              {/* Ventanas de uso (5 horas + Semanal 7 días) o Modo Libre */}
               {monthlyBudgetUsd >= 3 && (
                 <div className={`p-2 rounded-lg border space-y-1.5 text-[10px] ${isDark ? 'bg-[#252420] border-[#35332e]' : 'bg-[#f4f2eb] border-[#e2ded3]'}`}>
-                  <div>
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-bold">⏱️ Ventana 5h</span>
-                      <span className="font-mono opacity-85">
-                        ${cost5hUsd.toFixed(2)} / ${window5hBudgetUsd.toFixed(2)} USD
-                      </span>
+                  {unlimitedPace ? (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="font-bold text-amber-500">⚡ Modo Libre (sin ventanas)</span>
+                        <button
+                          type="button"
+                          disabled={paceSaving}
+                          onClick={() => updatePaceMode(false)}
+                          className="px-1.5 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-500 font-bold text-[9.5px] cursor-pointer disabled:opacity-50"
+                        >
+                          Reactivar 5h/7d
+                        </button>
+                      </div>
+                      <p className="text-[9.5px] opacity-80 leading-snug">
+                        Puedes gastar todo tu saldo (${remainingBudgetUsd.toFixed(2)} USD) sin esperas. Si se agota antes del corte deberás recargar.
+                      </p>
                     </div>
-                    <div className="w-full h-1 rounded-full bg-black/15 dark:bg-white/10 overflow-hidden mt-1">
-                      <div
-                        className={`h-full transition-all ${
-                          window5hUsedPct >= 95 ? 'bg-rose-500' : window5hUsedPct >= 75 ? 'bg-amber-500' : 'bg-emerald-500'
-                        }`}
-                        style={{ width: `${Math.min(100, Math.max(window5hUsedPct, cost5hUsd > 0 ? 4 : 0))}%` }}
-                      />
-                    </div>
-                    {window5hRemainingUsd <= 0 && (
-                      <div className="mt-1 flex items-center justify-between gap-1.5 text-[9.5px] text-amber-500 font-semibold">
-                        <span>
-                          Renueva en {window5hResetInMinutes >= 60 ? `${Math.floor(window5hResetInMinutes / 60)}h ${window5hResetInMinutes % 60}m` : `${Math.max(1, window5hResetInMinutes)}m`}
-                        </span>
-                        {haikuEstimate && selectedModel !== haikuEstimate.modelId && (
-                          <button
-                            type="button"
-                            onClick={() => setSelectedModel(haikuEstimate.modelId)}
-                            className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-500 font-bold cursor-pointer"
-                          >
-                            Usar Haiku
-                          </button>
+                  ) : (
+                    <>
+                      <div>
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-bold">⏱️ Ventana 5h</span>
+                          <span className="font-mono opacity-85">
+                            ${cost5hUsd.toFixed(2)} / ${window5hBudgetUsd.toFixed(2)} USD
+                          </span>
+                        </div>
+                        <div className="w-full h-1 rounded-full bg-black/15 dark:bg-white/10 overflow-hidden mt-1">
+                          <div
+                            className={`h-full transition-all ${
+                              window5hUsedPct >= 95 ? 'bg-rose-500' : window5hUsedPct >= 75 ? 'bg-amber-500' : 'bg-emerald-500'
+                            }`}
+                            style={{ width: `${Math.min(100, Math.max(window5hUsedPct, cost5hUsd > 0 ? 4 : 0))}%` }}
+                          />
+                        </div>
+                        {window5hRemainingUsd <= 0 && (
+                          <div className="mt-1 flex items-center justify-between gap-1.5 text-[9.5px] text-amber-500 font-semibold">
+                            <span>
+                              Renueva en {window5hResetInMinutes >= 60 ? `${Math.floor(window5hResetInMinutes / 60)}h ${window5hResetInMinutes % 60}m` : `${Math.max(1, window5hResetInMinutes)}m`}
+                            </span>
+                            {haikuEstimate && selectedModel !== haikuEstimate.modelId && (
+                              <button
+                                type="button"
+                                onClick={() => setSelectedModel(haikuEstimate.modelId)}
+                                className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-500 font-bold cursor-pointer"
+                              >
+                                Usar Haiku
+                              </button>
+                            )}
+                          </div>
                         )}
                       </div>
-                    )}
-                  </div>
 
-                  <div>
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-bold">📅 Semanal (7d)</span>
-                      <span className="font-mono opacity-85">
-                        ${cost7dUsd.toFixed(2)} / ${window7dBudgetUsd.toFixed(2)} USD
-                      </span>
-                    </div>
-                    <div className="w-full h-1 rounded-full bg-black/15 dark:bg-white/10 overflow-hidden mt-1">
-                      <div
-                        className={`h-full transition-all ${
-                          window7dUsedPct >= 95 ? 'bg-rose-500' : window7dUsedPct >= 75 ? 'bg-amber-500' : 'bg-sky-500'
-                        }`}
-                        style={{ width: `${Math.min(100, Math.max(window7dUsedPct, cost7dUsd > 0 ? 4 : 0))}%` }}
-                      />
-                    </div>
-                    {window7dUsedPct >= 100 && window7dResetInHours > 0 && (
-                      <div className="mt-0.5 text-[9.5px] text-rose-400 font-semibold">
-                        Cupo semanal lleno · se libera en ~{window7dResetInHours >= 24 ? `${Math.ceil(window7dResetInHours / 24)}d` : `${window7dResetInHours}h`}
+                      <div>
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-bold">📅 Semanal (7d)</span>
+                          <span className="font-mono opacity-85">
+                            ${cost7dUsd.toFixed(2)} / ${window7dBudgetUsd.toFixed(2)} USD
+                          </span>
+                        </div>
+                        <div className="w-full h-1 rounded-full bg-black/15 dark:bg-white/10 overflow-hidden mt-1">
+                          <div
+                            className={`h-full transition-all ${
+                              window7dUsedPct >= 95 ? 'bg-rose-500' : window7dUsedPct >= 75 ? 'bg-amber-500' : 'bg-sky-500'
+                            }`}
+                            style={{ width: `${Math.min(100, Math.max(window7dUsedPct, cost7dUsd > 0 ? 4 : 0))}%` }}
+                          />
+                        </div>
+                        {window7dUsedPct >= 100 && window7dResetInHours > 0 && (
+                          <div className="mt-0.5 text-[9.5px] text-rose-400 font-semibold">
+                            Cupo semanal lleno · se libera en ~{window7dResetInHours >= 24 ? `${Math.ceil(window7dResetInHours / 24)}d` : `${window7dResetInHours}h`}
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setPaceModalOpen(true)}
+                        className={`w-full mt-1 py-1 px-2 rounded-md border text-[9.5px] font-bold text-center transition-colors cursor-pointer ${
+                          isDark
+                            ? 'border-amber-500/35 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
+                            : 'border-amber-400/60 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                        }`}
+                      >
+                        ⚡ Deslimitar consumo (quitar topes 5h/7d)
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
               <div
@@ -2740,6 +3198,26 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                               {copiedMsgIdx === idx ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
                               <span>{copiedMsgIdx === idx ? 'Copiado' : 'Copiar respuesta'}</span>
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleSpeakMessage(idx, msg.content)}
+                              className={`inline-flex items-center gap-1 text-[11px] hover:underline cursor-pointer ${
+                                speakingMsgIdx === idx ? 'text-[#d97757] font-semibold' : bgMutedText
+                              }`}
+                              title={speakingMsgIdx === idx ? 'Detener lectura' : 'Escuchar respuesta en voz alta'}
+                            >
+                              {speakingMsgIdx === idx ? (
+                                <>
+                                  <VolumeX className="w-3 h-3 text-[#d97757]" />
+                                  <span>Detener</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Volume2 className="w-3 h-3" />
+                                  <span>Escuchar</span>
+                                </>
+                              )}
+                            </button>
                           </div>
                         )}
                       </div>
@@ -2831,6 +3309,61 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
             )}
           </div>
         </aside>
+      )}
+
+      {/* Unlimited Pace Warning Modal */}
+      {paceModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className={`w-full max-w-md rounded-2xl border p-5 sm:p-6 shadow-2xl space-y-4 ${bgCard}`}>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-amber-500">
+                <AlertCircle className="w-5 h-5 shrink-0" />
+                <h3 className="font-bold text-sm">Deslimitar consumo (Modo Libre)</h3>
+              </div>
+              <button type="button" onClick={() => setPaceModalOpen(false)} className="cursor-pointer p-1">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className={`p-3.5 rounded-xl border text-xs leading-relaxed space-y-2 ${
+              isDark ? 'bg-amber-500/10 border-amber-500/35 text-amber-100' : 'bg-amber-50 border-amber-300 text-amber-950'
+            }`}>
+              <p className="font-bold">
+                ⚠️ Advertencia antes de quitar las ventanas de 5 horas y semanal:
+              </p>
+              <p>
+                Podrás usar todo tu saldo mensual disponible (<strong>${remainingBudgetUsd.toFixed(2)} USD / ~${remainingBudgetCop.toLocaleString('es-CO')} COP</strong>) al ritmo que quieras, sin pausas de 5 horas ni tope semanal.
+              </p>
+              <p>
+                <strong>Si consumes todo tu saldo antes de tu fecha de vencimiento</strong> (por ejemplo usando <em>Pensar Profundo</em>, <em>Control de Pantalla</em> o <em>Claude Code CLI</em>), <strong>el acceso se pausará al llegar a $0 y tendrás que comprar saldo adicional o un nuevo plan</strong> para continuar.
+              </p>
+            </div>
+
+            <p className={`text-[11px] ${bgMutedText}`}>
+              Puedes volver a activar las ventanas de protección (5h y 7d) en cualquier momento desde tu barra lateral.
+            </p>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setPaceModalOpen(false)}
+                className={`px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer ${
+                  isDark ? 'border-[#3b3934] hover:bg-[#35332e]' : 'border-[#dedad0] hover:bg-[#f0eee6]'
+                }`}
+              >
+                Mantener ventanas
+              </button>
+              <button
+                type="button"
+                disabled={paceSaving}
+                onClick={() => updatePaceMode(true)}
+                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-black cursor-pointer disabled:opacity-50"
+              >
+                {paceSaving ? 'Activando...' : 'Sí, deslimitar mi saldo'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Change password modal */}
