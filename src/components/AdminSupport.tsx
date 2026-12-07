@@ -192,6 +192,7 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
   const [role, setRole] = useState<'admin' | 'agent' | 'supervisor'>(() => {
     return agentEmail.trim().toLowerCase() === 'estebanavila182@outlook.com' ? 'admin' : 'agent';
   });
+  const isAdminOrSupervisor = role === 'admin' || role === 'supervisor';
 
   useEffect(() => {
     const fetchRole = async () => {
@@ -471,9 +472,9 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
   const visibleGroups = useMemo(
     () => NAV_GROUPS.map(g => ({
       ...g,
-      items: g.items.filter(item => !item.adminOnly || role === 'admin')
+      items: g.items.filter(item => !item.adminOnly || isAdminOrSupervisor)
     })).filter(g => g.items.length > 0),
-    [NAV_GROUPS, role]
+    [NAV_GROUPS, isAdminOrSupervisor]
   );
 
   const allQuickItems = useMemo(
@@ -834,7 +835,7 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
       {visitedTabs.has('claude_users') && (
         <div className={activeTab === 'claude_users' ? '' : 'hidden'}>
           <ErrorBoundary fallbackTitle="Claude Workspace ($60k)">
-            <ClaudeUsersAdminTab />
+            <ClaudeUsersAdminTab role={role} />
           </ErrorBoundary>
         </div>
       )}
@@ -910,7 +911,7 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
         </div>
       )}
 
-      {role === 'admin' && (
+      {isAdminOrSupervisor && (
         <>
           {visitedTabs.has('whatsapp') && (
             <div className={activeTab === 'whatsapp' ? '' : 'hidden'}>

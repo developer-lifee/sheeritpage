@@ -86,7 +86,7 @@ function generateClientRandomPass(len = 12): string {
   return Array.from(arr, (b) => chars[b % chars.length]).join('');
 }
 
-export const ClaudeUsersAdminTab: React.FC = () => {
+export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervisor' }> = ({ role = 'admin' }) => {
   const [users, setUsers] = useState<ClaudeUserRow[]>([]);
   const [models, setModels] = useState<ClaudeModelMeta[]>([]);
   const [summary, setSummary] = useState<SummaryStats>({
@@ -505,79 +505,81 @@ export const ClaudeUsersAdminTab: React.FC = () => {
         </div>
       </div>
 
-      {/* Anthropic API Key Configuration */}
-      <form
-        onSubmit={handleSaveApiKey}
-        className="bg-white dark:bg-gray-800 p-5 rounded-2xl border dark:border-gray-700 shadow-sm space-y-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Shield className={`w-5 h-5 ${apiConfigured ? 'text-emerald-500' : 'text-amber-500'}`} />
-            <div>
-              <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">
-                Llave API de Anthropic (Cifrada AES-256-GCM en MariaDB)
-              </h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
-                {apiConfigured
-                  ? `✅ Configurada (${maskedKey || 'oculta'} · origen: ${keySource.toUpperCase()})`
-                  : '⚠️ Pendiente de configurar: pega tu llave sk-ant-... cuando la tengas lista.'}
-              </p>
+      {/* Anthropic API Key Configuration (Admin principal únicamente) */}
+      {role === 'admin' && (
+        <form
+          onSubmit={handleSaveApiKey}
+          className="bg-white dark:bg-gray-800 p-5 rounded-2xl border dark:border-gray-700 shadow-sm space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Shield className={`w-5 h-5 ${apiConfigured ? 'text-emerald-500' : 'text-amber-500'}`} />
+              <div>
+                <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">
+                  Llave API de Anthropic (Cifrada AES-256-GCM en MariaDB)
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  {apiConfigured
+                    ? `✅ Configurada (${maskedKey || 'oculta'} · origen: ${keySource.toUpperCase()})`
+                    : '⚠️ Pendiente de configurar: pega tu llave sk-ant-... cuando la tengas lista.'}
+                </p>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-          <div className="md:col-span-6">
-            <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300 uppercase mb-1">
-              {apiConfigured ? 'Reemplazar API Key de Anthropic (opcional)' : 'Pegar API Key de Anthropic'}
-            </label>
-            <div className="relative">
-              <input
-                type={showApiKeyInput ? 'text' : 'password'}
-                value={newApiKeyInput}
-                onChange={(e) => setNewApiKeyInput(e.target.value)}
-                placeholder="sk-ant-api03-..."
-                className="w-full pl-3 pr-10 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 text-xs font-mono outline-none focus:ring-2 focus:ring-[#d97757]"
-              />
-              <button
-                type="button"
-                onClick={() => setShowApiKeyInput(!showApiKeyInput)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 cursor-pointer"
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+            <div className="md:col-span-6">
+              <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300 uppercase mb-1">
+                {apiConfigured ? 'Reemplazar API Key de Anthropic (opcional)' : 'Pegar API Key de Anthropic'}
+              </label>
+              <div className="relative">
+                <input
+                  type={showApiKeyInput ? 'text' : 'password'}
+                  value={newApiKeyInput}
+                  onChange={(e) => setNewApiKeyInput(e.target.value)}
+                  placeholder="sk-ant-api03-..."
+                  className="w-full pl-3 pr-10 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 text-xs font-mono outline-none focus:ring-2 focus:ring-[#d97757]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowApiKeyInput(!showApiKeyInput)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 cursor-pointer"
+                >
+                  {showApiKeyInput ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div className="md:col-span-4">
+              <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300 uppercase mb-1">Modelo por Defecto</label>
+              <select
+                value={defaultModel}
+                onChange={(e) => setDefaultModel(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#d97757] [color-scheme:light] dark:[color-scheme:dark]"
               >
-                {showApiKeyInput ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                {(models.length > 0 ? models : [
+                  { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' },
+                  { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' },
+                  { id: 'claude-opus-5-5', name: 'Claude Opus 5.5' },
+                  { id: 'claude-fable-5-2', name: 'Claude Fable 5.2' }
+                ]).map((m) => (
+                  <option key={m.id} value={m.id}>{m.name}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="md:col-span-2">
+              <button
+                type="submit"
+                disabled={savingKey}
+                className="w-full py-2.5 px-4 rounded-xl bg-gray-900 dark:bg-[#d97757] hover:opacity-90 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
+              >
+                {savingKey ? 'Guardando...' : 'Guardar Config'}
               </button>
             </div>
           </div>
-
-          <div className="md:col-span-4">
-            <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300 uppercase mb-1">Modelo por Defecto</label>
-            <select
-              value={defaultModel}
-              onChange={(e) => setDefaultModel(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#d97757] [color-scheme:light] dark:[color-scheme:dark]"
-            >
-              {(models.length > 0 ? models : [
-                { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' },
-                { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' },
-                { id: 'claude-opus-5-5', name: 'Claude Opus 5.5' },
-                { id: 'claude-fable-5-2', name: 'Claude Fable 5.2' }
-              ]).map((m) => (
-                <option key={m.id} value={m.id}>{m.name}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="md:col-span-2">
-            <button
-              type="submit"
-              disabled={savingKey}
-              className="w-full py-2.5 px-4 rounded-xl bg-gray-900 dark:bg-[#d97757] hover:opacity-90 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
-            >
-              {savingKey ? 'Guardando...' : 'Guardar Config'}
-            </button>
-          </div>
-        </div>
-      </form>
+        </form>
+      )}
 
       {/* Users Table */}
       <div className="bg-white dark:bg-gray-800 rounded-2xl border dark:border-gray-700 shadow-sm overflow-hidden">

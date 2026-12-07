@@ -772,8 +772,7 @@ export const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({
   // Open Edit Modal for a cell
   const handleCellClick = async (agent: Agent, day: { value: number; label: string }) => {
     const isSelf = agent.email.toLowerCase() === agentEmail.toLowerCase();
-    const isAdmin = role === 'admin';
-    if (!isAdmin && !isSelf) return;
+    if (!isAdminOrSupervisor && !isSelf) return;
 
     // Check 15-day forward scheduling limit for non-admin/supervisors
     if (!isAdminOrSupervisor) {
@@ -1422,8 +1421,8 @@ export const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({
     const apiUrl = getApiUrl();
     const weekStart = getWeekStartParam();
 
-    // Validar restricción de 15 días si no es admin
-    if (role !== 'admin' && !isTemplateMode) {
+    // Validar restricción de 15 días si no es admin o supervisor
+    if (!isAdminOrSupervisor && !isTemplateMode) {
       for (const cell of targetCells) {
         const targetDate = getDateForDayOfWeek(currentWeekDate, cell.dayValue);
         if (isDateBeyond15DaysLimit(targetDate)) {
@@ -1437,7 +1436,7 @@ export const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({
     // Agrupar celdas por asesor para optimizar guardados
     const cellsByEmail = new Map<string, number[]>();
     for (const cell of targetCells) {
-      const isEditable = role === 'admin' || cell.email.toLowerCase() === agentEmail.toLowerCase();
+      const isEditable = isAdminOrSupervisor || cell.email.toLowerCase() === agentEmail.toLowerCase();
       if (!isEditable) continue;
       const days = cellsByEmail.get(cell.email.toLowerCase()) || [];
       if (!days.includes(cell.dayValue)) days.push(cell.dayValue);
@@ -1522,7 +1521,7 @@ export const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({
 
     const cellsByEmail = new Map<string, number[]>();
     for (const cell of targetCells) {
-      const isEditable = role === 'admin' || cell.email.toLowerCase() === agentEmail.toLowerCase();
+      const isEditable = isAdminOrSupervisor || cell.email.toLowerCase() === agentEmail.toLowerCase();
       if (!isEditable) continue;
       const days = cellsByEmail.get(cell.email.toLowerCase()) || [];
       if (!days.includes(cell.dayValue)) days.push(cell.dayValue);
@@ -2058,7 +2057,7 @@ export const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({
                     {agents.filter(a => a.status !== 'inactive').map(agent => {
                       const agentSlots = allSchedules.filter((s: any) => s.email.toLowerCase() === agent.email.toLowerCase());
                       const totalWeeklyHours = agentSlots.reduce((acc, slot) => acc + calculateSlotHours(slot), 0);
-                      const isEditableRow = role === 'admin' || agent.email.toLowerCase() === agentEmail.toLowerCase();
+                      const isEditableRow = isAdminOrSupervisor || agent.email.toLowerCase() === agentEmail.toLowerCase();
                       const estimatedPay = totalWeeklyHours * hourlyRate;
 
                       return (
@@ -2273,7 +2272,7 @@ export const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({
                 {agents.filter(a => a.status !== 'inactive').map(agent => {
                   const agentSlots = allSchedules.filter((s: any) => s.email.toLowerCase() === agent.email.toLowerCase());
                   const totalWeeklyHours = agentSlots.reduce((acc, slot) => acc + calculateSlotHours(slot), 0);
-                  const isEditableRow = role === 'admin' || agent.email.toLowerCase() === agentEmail.toLowerCase();
+                  const isEditableRow = isAdminOrSupervisor || agent.email.toLowerCase() === agentEmail.toLowerCase();
                   const estimatedPay = totalWeeklyHours * hourlyRate;
 
                   return (
