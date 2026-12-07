@@ -125,9 +125,7 @@ export const ClaudeUsersAdminTab: React.FC = () => {
   const [cMaxSessions, setCMaxSessions] = useState(2);
   const [cAllowedModels, setCAllowedModels] = useState<string[]>([
     'claude-sonnet-5-5',
-    'claude-haiku-5-5',
-    'claude-opus-5-5',
-    'claude-fable-5-2'
+    'claude-haiku-5-5'
   ]);
   const [cNotes, setCNotes] = useState('');
   const [submittingCreate, setSubmittingCreate] = useState(false);
@@ -879,7 +877,9 @@ export const ClaudeUsersAdminTab: React.FC = () => {
             </div>
 
             <div className="text-xs">
-              <label className="block font-bold mb-1.5">Modelos permitidos</label>
+              <label className="block font-bold mb-1.5">
+                Modelos permitidos <span className="font-normal text-gray-400">(por defecto: Sonnet 5.5 + Haiku 5.5)</span>
+              </label>
               <div className="flex flex-wrap gap-2">
                 {models.map((m) => {
                   const checked = cAllowedModels.includes(m.id);

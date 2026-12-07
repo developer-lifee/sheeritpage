@@ -1055,6 +1055,8 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   const remainingBudgetPct = Math.max(0, Math.min(100, Math.round((100 - budgetUsedPct) * 10) / 10));
   const modelEstimates = user.quota.modelEstimates ?? [];
   const activeEstimate = modelEstimates.find((e) => e.modelId === selectedModel) || modelEstimates[0];
+  const haikuEstimate = modelEstimates.find((e) => e.modelId.includes('haiku'));
+  const haikuAllowed = (user.allowedModels || []).some((m) => m.id === haikuEstimate?.modelId);
 
   const renderConvList = (label: string, items: ConversationSummary[]) => {
     if (items.length === 0) return null;
@@ -1387,6 +1389,50 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
           )}
         </div>
       </div>
+
+      {activeEstimate && (
+        <div
+          className={`mt-2 px-3 py-1.5 rounded-xl border text-[11px] flex flex-wrap items-center justify-between gap-2 ${
+            activeEstimate.modelId.includes('haiku') || activeEstimate.relativeMultiplier <= 1.2
+              ? isDark
+                ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : activeEstimate.relativeMultiplier >= 10
+              ? isDark
+                ? 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                : 'bg-rose-50 border-rose-200 text-rose-800'
+              : isDark
+              ? 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+              : 'bg-amber-50 border-amber-200 text-amber-900'
+          }`}
+        >
+          <span>
+            {activeEstimate.modelId.includes('haiku') || activeEstimate.relativeMultiplier <= 1.2 ? (
+              <>
+                ⚡ <strong>Consumo bajo (1x):</strong> tus tokens rinden ~{activeEstimate.estimatedMsgsRemaining.toLocaleString('es-CO')} msgs aprox. (hasta 3.8x más rendimiento que Sonnet).
+              </>
+            ) : activeEstimate.relativeMultiplier >= 10 ? (
+              <>
+                🔥 <strong>Consumo muy alto ({activeEstimate.relativeMultiplier}x):</strong> tus tokens se consumen {activeEstimate.relativeMultiplier}x más rápido (~{activeEstimate.estimatedMsgsRemaining.toLocaleString('es-CO')} msgs aprox.).
+              </>
+            ) : (
+              <>
+                ⚠️ <strong>Consumo más rápido ({activeEstimate.relativeMultiplier}x):</strong> consume tus tokens ~{activeEstimate.relativeMultiplier}x más rápido que Haiku (~{activeEstimate.estimatedMsgsRemaining.toLocaleString('es-CO')} msgs con {activeEstimate.name.replace('Claude ', '')}
+                {haikuEstimate ? ` vs ~${haikuEstimate.estimatedMsgsRemaining.toLocaleString('es-CO')} en Haiku` : ''}).
+              </>
+            )}
+          </span>
+          {!(activeEstimate.modelId.includes('haiku') || activeEstimate.relativeMultiplier <= 1.2) && haikuEstimate && haikuAllowed && (
+            <button
+              type="button"
+              onClick={() => setSelectedModel(haikuEstimate.modelId)}
+              className="px-2 py-0.5 rounded-lg bg-[#d97757] hover:bg-[#c86646] text-white font-bold text-[10px] shrink-0 transition-colors cursor-pointer"
+            >
+              Ahorrar con Haiku
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 
