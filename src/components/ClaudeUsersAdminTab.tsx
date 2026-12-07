@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowUpCircle,
   CalendarPlus,
   Check,
   Copy,
   Edit2,
   Eye,
   EyeOff,
+  Gift,
   Key,
   Lock,
   Plus,
@@ -116,6 +118,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
 
   // Create Modal
   const [createOpen, setCreateOpen] = useState(false);
+  const [createMode, setCreateMode] = useState<'paid' | 'trial'>('paid');
   const [cDisplayName, setCDisplayName] = useState('');
   const [cUsername, setCUsername] = useState('');
   const [cPhone, setCPhone] = useState('');
@@ -131,8 +134,47 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
     'claude-sonnet-5-5',
     'claude-haiku-5-5'
   ]);
+  const [cCliEnabled, setCCliEnabled] = useState(true);
   const [cNotes, setCNotes] = useState('');
   const [submittingCreate, setSubmittingCreate] = useState(false);
+
+  const openCreatePaidModal = () => {
+    setCreateMode('paid');
+    setCDisplayName('');
+    setCUsername('');
+    setCPhone('');
+    setCPassword(generateClientRandomPass(12));
+    setCPlanName('Claude Pro 60K');
+    setCPrice(60000);
+    setCDays(30);
+    setCDailyLimit(300);
+    setCMonthlyTokens(2000000);
+    setCMonthlyBudgetUsd(16.67);
+    setCMaxSessions(2);
+    setCAllowedModels(['claude-sonnet-5-5', 'claude-haiku-5-5']);
+    setCCliEnabled(true);
+    setCNotes('');
+    setCreateOpen(true);
+  };
+
+  const openCreateTrialModal = () => {
+    setCreateMode('trial');
+    setCDisplayName('');
+    setCUsername('');
+    setCPhone('');
+    setCPassword(generateClientRandomPass(12));
+    setCPlanName('Prueba Gratis 48h ($4k)');
+    setCPrice(0);
+    setCDays(2);
+    setCDailyLimit(80);
+    setCMonthlyTokens(300000);
+    setCMonthlyBudgetUsd(0.95);
+    setCMaxSessions(1);
+    setCAllowedModels(['claude-sonnet-5-5', 'claude-haiku-5-5']);
+    setCCliEnabled(false);
+    setCNotes('Prueba gratis 48h ($4.000 COP en créditos)');
+    setCreateOpen(true);
+  };
 
   // Edit Limits Modal
   const [editUser, setEditUser] = useState<ClaudeUserRow | null>(null);
@@ -251,6 +293,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
           monthlyBudgetUsd: cMonthlyBudgetUsd,
           maxConcurrentSessions: cMaxSessions,
           allowedModels: cAllowedModels,
+          cliEnabled: cCliEnabled,
           notes: cNotes.trim()
         })
       });
@@ -395,14 +438,22 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
     const expStr = revealedCreds.expiresAt
       ? new Date(revealedCreds.expiresAt).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' })
       : '30 días';
-    const msg =
-      `✨ *Acceso Activado — ${revealedCreds.planName} (Sheerit)*\n\n` +
-      `Hola ${revealedCreds.displayName}! 👋 Ya quedó listo tu acceso privado a *Claude Workspace*:\n\n` +
-      `🔗 *Ingresa aquí:* ${revealedCreds.url}\n` +
-      `👤 *Usuario:* \`${revealedCreds.username}\`\n` +
-      `🔑 *Contraseña:* \`${revealedCreds.password}\`\n` +
-      `📅 *Vigencia hasta:* ${expStr}\n\n` +
-      `💡 Desde el panel izquierdo puedes cambiar tu clave cuando quieras. ¡Disfrútalo!`;
+    const isTrial = revealedCreds.planName.toLowerCase().includes('prueba');
+    const msg = isTrial
+      ? `🎁 *Prueba Gratis Activada — Claude Workspace (Sheerit)*\n\n` +
+        `Hola ${revealedCreds.displayName}! 👋 Ya quedó listo tu acceso de prueba por *48 horas* con *$4.000 COP en créditos gratis* (Claude Sonnet 5.5 + Haiku 5.5):\n\n` +
+        `🔗 *Ingresa aquí:* ${revealedCreds.url}\n` +
+        `👤 *Usuario:* \`${revealedCreds.username}\`\n` +
+        `🔑 *Contraseña:* \`${revealedCreds.password}\`\n` +
+        `📅 *Vigencia hasta:* ${expStr}\n\n` +
+        `💡 Si te gusta y quieres pasarlo al plan mensual ($60.000 COP con $70.000 COP en créditos + conexión a tu PC/CLI), nos avisas y activamos el mes completo en este mismo usuario sin perder tus chats.`
+      : `✨ *Acceso Activado — ${revealedCreds.planName} (Sheerit)*\n\n` +
+        `Hola ${revealedCreds.displayName}! 👋 Ya quedó listo tu acceso privado a *Claude Workspace*:\n\n` +
+        `🔗 *Ingresa aquí:* ${revealedCreds.url}\n` +
+        `👤 *Usuario:* \`${revealedCreds.username}\`\n` +
+        `🔑 *Contraseña:* \`${revealedCreds.password}\`\n` +
+        `📅 *Vigencia hasta:* ${expStr}\n\n` +
+        `💡 Desde el panel izquierdo puedes cambiar tu clave cuando quieras. ¡Disfrútalo!`;
     navigator.clipboard?.writeText(msg).catch(() => {});
     setCopiedCreds(true);
     setTimeout(() => setCopiedCreds(false), 2000);
@@ -437,7 +488,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <a
             href="/claude"
             target="_blank"
@@ -448,10 +499,16 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
           </a>
           <button
             type="button"
-            onClick={() => {
-              setCPassword(generateClientRandomPass(12));
-              setCreateOpen(true);
-            }}
+            onClick={openCreateTrialModal}
+            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 shadow-md cursor-pointer"
+            title="Crear cuenta demo de 48 horas con $4.000 COP en créditos ($0.95 USD)"
+          >
+            <Gift className="w-4 h-4" />
+            Crear Prueba ($4k · 48h)
+          </button>
+          <button
+            type="button"
+            onClick={openCreatePaidModal}
             className="px-4 py-2.5 rounded-xl bg-[#d97757] hover:bg-[#c86646] text-white text-xs font-black flex items-center gap-1.5 shadow-md cursor-pointer"
           >
             <Plus className="w-4 h-4" />
@@ -724,6 +781,32 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
                           >
                             {Number(u.cli_enabled ?? 1) === 1 ? 'CLI ON' : 'CLI OFF'}
                           </button>
+                          {(Number(u.monthly_price) === 0 || (u.plan_name || '').toLowerCase().includes('prueba')) && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                patchUser(
+                                  u.id,
+                                  {
+                                    planName: 'Claude Pro 60K',
+                                    monthlyPrice: 60000,
+                                    monthlyBudgetUsd: 16.67,
+                                    dailyMessageLimit: 300,
+                                    monthlyTokenBudget: 2000000,
+                                    maxConcurrentSessions: 2,
+                                    cliEnabled: true,
+                                    extendDays: 30,
+                                    status: 'active'
+                                  },
+                                  `🎉 ${u.username} actualizado a Plan $60k ($70k créditos · +30 días · CLI ON).`
+                                )
+                              }
+                              title="Convertir esta prueba gratis al Plan completo de $60.000 COP (+30 días, $70k créditos, CLI ON)"
+                              className="px-2 py-1 rounded-lg bg-[#d97757]/15 text-[#d97757] font-black hover:bg-[#d97757]/25 inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <ArrowUpCircle className="w-3.5 h-3.5" /> Activar $60k
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => patchUser(u.id, { extendDays: 30 }, `${u.username} renovado +30 días.`)}
@@ -797,7 +880,9 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-black text-gray-900 dark:text-white">
-                Crear Usuario Claude Workspace
+                {createMode === 'trial'
+                  ? '🎁 Crear Prueba Gratis ($4.000 COP · 48h)'
+                  : 'Crear Usuario Claude Workspace'}
               </h3>
               <button type="button" onClick={() => setCreateOpen(false)} className={modalCloseBtnClass}>
                 <X className="w-4 h-4" />
@@ -871,23 +956,28 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
                 <label className={modalLabelClass}>Precio mensual (COP)</label>
                 <input
                   type="number"
+                  min={0}
                   value={cPrice}
                   onChange={(e) => {
-                    const nextPrice = parseInt(e.target.value, 10) || 0;
+                    const nextPrice = Math.max(0, parseInt(e.target.value, 10) || 0);
                     setCPrice(nextPrice);
-                    setCMonthlyBudgetUsd(nextPrice <= 60000 ? 16.67 : Number((nextPrice / 4200).toFixed(2)));
+                    if (nextPrice > 0) {
+                      setCMonthlyBudgetUsd(nextPrice <= 60000 ? 16.67 : Number((nextPrice / 4200).toFixed(2)));
+                    }
                   }}
                   className={modalInputClass}
                 />
               </div>
               <div>
-                <label className={modalLabelClass}>Saldo mensual (USD · $70k créditos)</label>
+                <label className={modalLabelClass}>
+                  Saldo (USD · ~${Math.round(cMonthlyBudgetUsd * 4200).toLocaleString('es-CO')} COP)
+                </label>
                 <input
                   type="number"
                   step="0.01"
-                  min="1"
+                  min="0.10"
                   value={cMonthlyBudgetUsd}
-                  onChange={(e) => setCMonthlyBudgetUsd(parseFloat(e.target.value) || 16.67)}
+                  onChange={(e) => setCMonthlyBudgetUsd(parseFloat(e.target.value) || 0.95)}
                   className={modalInputClass}
                 />
               </div>
@@ -959,6 +1049,18 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
             </div>
 
             <div className="text-xs">
+              <label className={modelPillClass(cCliEnabled)}>
+                <input
+                  type="checkbox"
+                  checked={cCliEnabled}
+                  className="accent-[#d97757]"
+                  onChange={(e) => setCCliEnabled(e.target.checked)}
+                />
+                <span>Habilitar Claude Code CLI + Puente PC (recomendado OFF en pruebas)</span>
+              </label>
+            </div>
+
+            <div className="text-xs">
               <label className={modalLabelClass}>Notas internas</label>
               <input
                 type="text"
@@ -980,9 +1082,17 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
               <button
                 type="submit"
                 disabled={submittingCreate}
-                className="px-5 py-2 rounded-xl bg-[#d97757] hover:bg-[#c86646] text-white text-xs font-black cursor-pointer disabled:opacity-50"
+                className={`px-5 py-2 rounded-xl text-white text-xs font-black cursor-pointer disabled:opacity-50 ${
+                  createMode === 'trial'
+                    ? 'bg-emerald-600 hover:bg-emerald-500'
+                    : 'bg-[#d97757] hover:bg-[#c86646]'
+                }`}
               >
-                {submittingCreate ? 'Creando...' : 'Crear y Generar Acceso'}
+                {submittingCreate
+                  ? 'Creando...'
+                  : createMode === 'trial'
+                    ? 'Crear Prueba ($4k · 48h)'
+                    : 'Crear y Generar Acceso'}
               </button>
             </div>
           </form>
@@ -1013,13 +1123,15 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
                 />
               </div>
               <div>
-                <label className={modalLabelClass}>Saldo mensual (USD · $70k créditos)</label>
+                <label className={modalLabelClass}>
+                  Saldo (USD · ~${Math.round(eMonthlyBudgetUsd * 4200).toLocaleString('es-CO')} COP)
+                </label>
                 <input
                   type="number"
                   step="0.01"
-                  min="1"
+                  min="0.10"
                   value={eMonthlyBudgetUsd}
-                  onChange={(e) => setEMonthlyBudgetUsd(parseFloat(e.target.value) || 16.67)}
+                  onChange={(e) => setEMonthlyBudgetUsd(parseFloat(e.target.value) || 0.95)}
                   className={modalInputClass}
                 />
               </div>
@@ -1038,11 +1150,14 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
                 <label className={modalLabelClass}>Precio COP</label>
                 <input
                   type="number"
+                  min={0}
                   value={ePrice}
                   onChange={(e) => {
-                    const nextPrice = parseInt(e.target.value, 10) || 0;
+                    const nextPrice = Math.max(0, parseInt(e.target.value, 10) || 0);
                     setEPrice(nextPrice);
-                    setEMonthlyBudgetUsd(nextPrice <= 60000 ? 16.67 : Number((nextPrice / 4200).toFixed(2)));
+                    if (nextPrice > 0) {
+                      setEMonthlyBudgetUsd(nextPrice <= 60000 ? 16.67 : Number((nextPrice / 4200).toFixed(2)));
+                    }
                   }}
                   className={modalInputClass}
                 />
