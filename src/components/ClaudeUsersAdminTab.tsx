@@ -126,9 +126,9 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
   const [cPlanName, setCPlanName] = useState('Claude Pro 60K');
   const [cPrice, setCPrice] = useState(60000);
   const [cDays, setCDays] = useState(30);
-  const [cDailyLimit, setCDailyLimit] = useState(300);
+  const [cDailyLimit, setCDailyLimit] = useState(2000);
   const [cMonthlyTokens, setCMonthlyTokens] = useState(2000000);
-  const [cMonthlyBudgetUsd, setCMonthlyBudgetUsd] = useState(16.67);
+  const [cMonthlyBudgetUsd, setCMonthlyBudgetUsd] = useState(23.81);
   const [cMaxSessions, setCMaxSessions] = useState(2);
   const [cAllowedModels, setCAllowedModels] = useState<string[]>([
     'claude-sonnet-5-5',
@@ -147,9 +147,9 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
     setCPlanName('Claude Pro 60K');
     setCPrice(60000);
     setCDays(30);
-    setCDailyLimit(300);
+    setCDailyLimit(2000);
     setCMonthlyTokens(2000000);
-    setCMonthlyBudgetUsd(16.67);
+    setCMonthlyBudgetUsd(23.81);
     setCMaxSessions(2);
     setCAllowedModels(['claude-sonnet-5-5', 'claude-haiku-5-5']);
     setCCliEnabled(true);
@@ -180,7 +180,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
   const [editUser, setEditUser] = useState<ClaudeUserRow | null>(null);
   const [eDailyLimit, setEDailyLimit] = useState(300);
   const [eMonthlyTokens, setEMonthlyTokens] = useState(2000000);
-  const [eMonthlyBudgetUsd, setEMonthlyBudgetUsd] = useState(16.67);
+  const [eMonthlyBudgetUsd, setEMonthlyBudgetUsd] = useState(23.81);
   const [eMaxSessions, setEMaxSessions] = useState(2);
   const [ePrice, setEPrice] = useState(60000);
   const [eAllowedModels, setEAllowedModels] = useState<string[]>([]);
@@ -391,7 +391,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
     setEMonthlyBudgetUsd(
       u.monthly_budget_usd && u.monthly_budget_usd > 0
         ? u.monthly_budget_usd
-        : (u.monthly_price <= 60000 ? 16.67 : Number((u.monthly_price / 4200).toFixed(2)))
+        : (u.monthly_price <= 60000 ? 23.81 : Number((u.monthly_price / 4200).toFixed(2)))
     );
     setEMaxSessions(u.max_concurrent_sessions);
     setEPrice(u.monthly_price);
@@ -446,7 +446,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
         `👤 *Usuario:* \`${revealedCreds.username}\`\n` +
         `🔑 *Contraseña:* \`${revealedCreds.password}\`\n` +
         `📅 *Vigencia hasta:* ${expStr}\n\n` +
-        `💡 Si te gusta y quieres pasarlo al plan mensual ($60.000 COP con $70.000 COP en créditos + conexión a tu PC/CLI), nos avisas y activamos el mes completo en este mismo usuario sin perder tus chats.`
+        `💡 Si te gusta y quieres pasarlo al plan mensual ($60.000 COP con $100.000 COP en créditos + conexión a tu PC/CLI), nos avisas y activamos el mes completo en este mismo usuario sin perder tus chats.`
       : `✨ *Acceso Activado — ${revealedCreds.planName} (Sheerit)*\n\n` +
         `Hola ${revealedCreds.displayName}! 👋 Ya quedó listo tu acceso privado a *Claude Workspace*:\n\n` +
         `🔗 *Ingresa aquí:* ${revealedCreds.url}\n` +
@@ -751,7 +751,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
                       </td>
                       <td className="py-3 px-3 font-mono">
                         <div className="text-gray-900 dark:text-gray-100">
-                          ${u.cost_month_usd.toFixed(2)} / ${(u.monthly_budget_usd ?? 16.67).toFixed(2)} USD
+                          ${u.cost_month_usd.toFixed(2)} / ${(u.monthly_budget_usd ?? 23.81).toFixed(2)} USD
                         </div>
                         <div className="text-[10px] text-gray-400">
                           ${u.cost_month_cop.toLocaleString('es-CO')} COP ({u.budget_used_pct ?? 0}%)
@@ -790,18 +790,18 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
                                   {
                                     planName: 'Claude Pro 60K',
                                     monthlyPrice: 60000,
-                                    monthlyBudgetUsd: 16.67,
-                                    dailyMessageLimit: 300,
+                                    monthlyBudgetUsd: 23.81,
+                                    dailyMessageLimit: 2000,
                                     monthlyTokenBudget: 2000000,
                                     maxConcurrentSessions: 2,
                                     cliEnabled: true,
                                     extendDays: 30,
                                     status: 'active'
                                   },
-                                  `🎉 ${u.username} actualizado a Plan $60k ($70k créditos · +30 días · CLI ON).`
+                                  `🎉 ${u.username} actualizado a Plan $60k ($100k créditos · +30 días · CLI ON).`
                                 )
                               }
-                              title="Convertir esta prueba gratis al Plan completo de $60.000 COP (+30 días, $70k créditos, CLI ON)"
+                              title="Convertir esta prueba gratis al Plan completo de $60.000 COP (+30 días, $100k créditos, CLI ON)"
                               className="px-2 py-1 rounded-lg bg-[#d97757]/15 text-[#d97757] font-black hover:bg-[#d97757]/25 inline-flex items-center gap-1 cursor-pointer"
                             >
                               <ArrowUpCircle className="w-3.5 h-3.5" /> Activar $60k
@@ -962,7 +962,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
                     const nextPrice = Math.max(0, parseInt(e.target.value, 10) || 0);
                     setCPrice(nextPrice);
                     if (nextPrice > 0) {
-                      setCMonthlyBudgetUsd(nextPrice <= 60000 ? 16.67 : Number((nextPrice / 4200).toFixed(2)));
+                      setCMonthlyBudgetUsd(nextPrice <= 60000 ? 23.81 : Number((nextPrice / 4200).toFixed(2)));
                     }
                   }}
                   className={modalInputClass}
@@ -1156,7 +1156,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
                     const nextPrice = Math.max(0, parseInt(e.target.value, 10) || 0);
                     setEPrice(nextPrice);
                     if (nextPrice > 0) {
-                      setEMonthlyBudgetUsd(nextPrice <= 60000 ? 16.67 : Number((nextPrice / 4200).toFixed(2)));
+                      setEMonthlyBudgetUsd(nextPrice <= 60000 ? 23.81 : Number((nextPrice / 4200).toFixed(2)));
                     }
                   }}
                   className={modalInputClass}

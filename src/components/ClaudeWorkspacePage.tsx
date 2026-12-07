@@ -22,11 +22,13 @@ import {
   Lock,
   LogOut,
   Menu,
+  Monitor,
   Moon,
   Paperclip,
   Pause,
   Pin,
   Play,
+  Plug,
   Plus,
   RefreshCw,
   Search,
@@ -122,6 +124,18 @@ interface ToolEventItem {
   status: 'running' | 'ok' | 'error';
   preview?: string;
   cwd?: string | null;
+  imageDataUrl?: string | null;
+}
+
+interface McpServerItem {
+  id: string;
+  name: string;
+  url: string;
+  enabled: boolean;
+  hasAuth?: boolean;
+  tools: Array<{ name: string; description?: string }>;
+  toolCount: number;
+  lastSyncedAt?: string | null;
 }
 
 interface ConversationSummary {
@@ -556,6 +570,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   // PC Bridge & Claude Code CLI Link
   const [pcLink, setPcLink] = useState<PcLinkInfo | null>(null);
   const [usePcBridge, setUsePcBridge] = useState(true);
+  const [allowScreenControl, setAllowScreenControl] = useState(true);
   const [pcModalOpen, setPcModalOpen] = useState(false);
   const [pcOsTab, setPcOsTab] = useState<'mac' | 'windows'>(() =>
     typeof navigator !== 'undefined' && /win/i.test(navigator.platform || navigator.userAgent || '')
@@ -567,6 +582,16 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   const [pcMsg, setPcMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [copiedPcCmd, setCopiedPcCmd] = useState(false);
   const [showCliKey, setShowCliKey] = useState(false);
+
+  // Remote MCP Servers
+  const [mcps, setMcps] = useState<McpServerItem[]>([]);
+  const [mcpModalOpen, setMcpModalOpen] = useState(false);
+  const [mcpNameInput, setMcpNameInput] = useState('');
+  const [mcpUrlInput, setMcpUrlInput] = useState('');
+  const [mcpAuthInput, setMcpAuthInput] = useState('');
+  const [mcpSaving, setMcpSaving] = useState(false);
+  const [syncingMcpId, setSyncingMcpId] = useState<string | null>(null);
+  const [mcpMsg, setMcpMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   // Artifacts drawer
   const [artifact, setArtifact] = useState<ArtifactState | null>(null);
@@ -646,6 +671,19 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
     } catch {}
   };
 
+  const loadMcps = async (tok = token) => {
+    if (!tok) return;
+    try {
+      const res = await fetch(`${getApiUrl()}/api/claude-workspace/mcps`, {
+        headers: { Authorization: `Bearer ${tok}` }
+      });
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.mcps)) {
+        setMcps(data.mcps);
+      }
+    } catch {}
+  };
+
   const loadPcLink = async (tok = token) => {
     if (!tok) return;
     try {
@@ -689,6 +727,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
           loadFolders(token);
           loadSkills(token);
           loadPcLink(token);
+          loadMcps(token);
         } else {
           localStorage.removeItem(TOKEN_STORAGE_KEY);
           setToken('');
@@ -732,6 +771,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
       loadFolders(data.token);
       loadSkills(data.token);
       loadPcLink(data.token);
+      loadMcps(data.token);
     } catch {
       setLoginError('Error de conexión intentando iniciar sesión.');
     } finally {
@@ -759,6 +799,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
     setToken('');
     setUser(null);
     setPcLink(null);
+    setMcps([]);
     setMessages([]);
     setConversations([]);
     setFolders([]);
@@ -1136,6 +1177,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
           system_prompt: customSystemPrompt,
           folder_id: activeFolderId || undefined,
           use_pc_bridge: Boolean(usePcBridge && pcLink?.bridge?.online && pcLink?.cliEnabled !== false),
+          allow_screen_control: Boolean(allowScreenControl),
           attachments: attsToSend
         })
       });
@@ -1214,7 +1256,13 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                     ...next[assistantIdx],
                     toolEvents: prevTools.map((t) =>
                       t.toolId === evt.toolId
-                        ? { ...t, status: evt.ok ? 'ok' : 'error', preview: evt.preview || '', cwd: evt.cwd || null }
+                        ? {
+                            ...t,
+                            status: evt.ok ? 'ok' : 'error',
+                            preview: evt.preview || '',
+                            cwd: evt.cwd || null,
+                            imageDataUrl: evt.imageDataUrl || t.imageDataUrl || null
+                          }
                         : t
                     )
                   };
@@ -1433,8 +1481,8 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   const dailyPct = user.quota.dailyLimit > 0
     ? Math.min(100, Math.round((user.quota.messagesToday / user.quota.dailyLimit) * 100))
     : 0;
-  const monthlyBudgetUsd = user.quota.monthlyBudgetUsd ?? 16.67;
-  const monthlyBudgetCop = user.quota.monthlyBudgetCop ?? 70000;
+  const monthlyBudgetUsd = user.quota.monthlyBudgetUsd ?? 23.81;
+  const monthlyBudgetCop = user.quota.monthlyBudgetCop ?? 100000;
   const costMonthUsd = user.quota.costMonthUsd ?? 0;
   const remainingBudgetUsd = user.quota.remainingBudgetUsd ?? Math.max(0, monthlyBudgetUsd - costMonthUsd);
   const remainingBudgetCop = user.quota.remainingBudgetCop ?? Math.max(0, Math.round(remainingBudgetUsd * (user.quota.usdToCop ?? 4200)));
@@ -1804,7 +1852,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
         </div>
       </div>
 
-      {(activeFolderObj || activeSkillsList.length > 0 || (pcLink?.bridge?.online && pcLink?.cliEnabled !== false)) && (
+      {(activeFolderObj || activeSkillsList.length > 0 || (pcLink?.bridge?.online && pcLink?.cliEnabled !== false) || mcps.some((m) => m.enabled)) && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10.5px]">
           {pcLink?.bridge?.online && pcLink?.cliEnabled !== false && (
             <button
@@ -1822,9 +1870,23 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
               <span className={`w-1.5 h-1.5 rounded-full ${usePcBridge ? 'bg-emerald-400 animate-pulse' : 'bg-gray-400'}`} />
               <span>
                 {usePcBridge
-                  ? `PC activo: ${pcLink.bridge.hostname || 'Mi PC'}${pcLink.bridge.cwd ? ` · ${pcLink.bridge.cwd.split(/[\\/]/).filter(Boolean).slice(-2).join('/')}` : ''}`
+                  ? `PC activo: ${pcLink.bridge.hostname || 'Mi PC'}${allowScreenControl ? ' · Pantalla ON' : ''}`
                   : 'PC en pausa (clic para usar)'}
               </span>
+            </button>
+          )}
+          {mcps.filter((m) => m.enabled).length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setMcpMsg(null);
+                setMcpModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-sky-500/40 bg-sky-500/10 text-sky-500 font-semibold cursor-pointer"
+              title="Administrar servidores MCP conectados"
+            >
+              <Plug className="w-3 h-3" />
+              <span>{mcps.filter((m) => m.enabled).length} MCP activo{mcps.filter((m) => m.enabled).length > 1 ? 's' : ''}</span>
             </button>
           )}
           {activeFolderObj && (
@@ -2060,7 +2122,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                 <span>Disponible: ${remainingBudgetUsd.toFixed(2)} / ${monthlyBudgetUsd.toFixed(2)} USD</span>
                 <span>Hoy: {user.quota.messagesToday}/{user.quota.dailyLimit}</span>
               </div>
-              {(activeFolderObj || activeSkillsList.length > 0 || (pcLink?.bridge?.online && pcLink?.cliEnabled !== false)) && (
+              {(activeFolderObj || activeSkillsList.length > 0 || (pcLink?.bridge?.online && pcLink?.cliEnabled !== false) || mcps.some((m) => m.enabled)) && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10.5px]">
           {pcLink?.bridge?.online && pcLink?.cliEnabled !== false && (
             <button
@@ -2078,9 +2140,23 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
               <span className={`w-1.5 h-1.5 rounded-full ${usePcBridge ? 'bg-emerald-400 animate-pulse' : 'bg-gray-400'}`} />
               <span>
                 {usePcBridge
-                  ? `PC activo: ${pcLink.bridge.hostname || 'Mi PC'}${pcLink.bridge.cwd ? ` · ${pcLink.bridge.cwd.split(/[\\/]/).filter(Boolean).slice(-2).join('/')}` : ''}`
+                  ? `PC activo: ${pcLink.bridge.hostname || 'Mi PC'}${allowScreenControl ? ' · Pantalla ON' : ''}`
                   : 'PC en pausa (clic para usar)'}
               </span>
+            </button>
+          )}
+          {mcps.filter((m) => m.enabled).length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setMcpMsg(null);
+                setMcpModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-sky-500/40 bg-sky-500/10 text-sky-500 font-semibold cursor-pointer"
+              title="Administrar servidores MCP conectados"
+            >
+              <Plug className="w-3 h-3" />
+              <span>{mcps.filter((m) => m.enabled).length} MCP activo{mcps.filter((m) => m.enabled).length > 1 ? 's' : ''}</span>
             </button>
           )}
           {activeFolderObj && (
@@ -2260,6 +2336,31 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                 <Laptop className="w-3.5 h-3.5" />
               )}
               <span>{pcLink?.bridge?.online ? 'Mi PC' : 'Conectar PC'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMcpMsg(null);
+                setMcpModalOpen(true);
+                loadMcps();
+              }}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer transition-colors ${
+                mcps.some((m) => m.enabled)
+                  ? 'border-sky-500/50 bg-sky-500/15 text-sky-500'
+                  : isDark
+                    ? 'bg-[#2a2925] border-[#3b3934] text-[#edece8] hover:border-sky-500/50'
+                    : 'bg-white border-[#dedad0] text-gray-800 hover:border-sky-500'
+              }`}
+              title="Conectar servidores MCP remotos (Model Context Protocol)"
+            >
+              <Plug className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">MCP</span>
+              {mcps.filter((m) => m.enabled).length > 0 && (
+                <span className="px-1.5 rounded-full bg-sky-500 text-white text-[9px]">
+                  {mcps.filter((m) => m.enabled).length}
+                </span>
+              )}
             </button>
 
             <button
@@ -2449,10 +2550,21 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                                       isExp ? <ChevronDown className="w-3.5 h-3.5 shrink-0" /> : <ChevronRight className="w-3.5 h-3.5 shrink-0" />
                                     )}
                                   </button>
-                                  {isExp && te.preview && (
-                                    <pre className={`px-3 pb-2.5 pt-1 text-[10.5px] font-mono whitespace-pre-wrap break-words border-t ${isDark ? 'border-[#35332e] text-[#cfccc4]' : 'border-[#dedad0] text-gray-700'}`}>
-                                      {te.preview}
-                                    </pre>
+                                  {isExp && (te.preview || te.imageDataUrl) && (
+                                    <div className={`px-3 pb-2.5 pt-1.5 space-y-2 border-t ${isDark ? 'border-[#35332e]' : 'border-[#dedad0]'}`}>
+                                      {te.imageDataUrl && (
+                                        <img
+                                          src={te.imageDataUrl}
+                                          alt="Captura de pantalla del PC"
+                                          className="max-h-60 rounded-lg border border-black/15 dark:border-white/15 object-contain"
+                                        />
+                                      )}
+                                      {te.preview && (
+                                        <pre className={`text-[10.5px] font-mono whitespace-pre-wrap break-words ${isDark ? 'text-[#cfccc4]' : 'text-gray-700'}`}>
+                                          {te.preview}
+                                        </pre>
+                                      )}
+                                    </div>
                                   )}
                                 </div>
                               );
@@ -3075,6 +3187,29 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                 </div>
 
                 {pcLink.bridge?.online && (
+                  <div className={`p-3.5 rounded-xl border flex flex-wrap items-center justify-between gap-3 ${isDark ? 'bg-[#1e1d1b] border-[#35332e]' : 'bg-[#faf9f5] border-[#dedad0]'}`}>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold flex items-center gap-1.5">
+                        <Monitor className="w-3.5 h-3.5 text-[#d97757]" />
+                        <span>Control de pantalla (ver pantalla + mouse + teclado)</span>
+                      </div>
+                      <p className={`text-[10.5px] mt-0.5 ${bgMutedText}`}>
+                        Permite a Claude tomar capturas, hacer clic y escribir en tu PC. En macOS otorga permiso de Grabación de Pantalla y Accesibilidad a Terminal/Node.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setAllowScreenControl((v) => !v)}
+                      className={`px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer shrink-0 ${
+                        allowScreenControl ? 'bg-emerald-500/20 text-emerald-500' : 'bg-gray-500/20 text-gray-400'
+                      }`}
+                    >
+                      {allowScreenControl ? 'Pantalla ON' : 'Pantalla OFF'}
+                    </button>
+                  </div>
+                )}
+
+                {pcLink.bridge?.online && (
                   <div className={`p-3.5 rounded-xl border space-y-2 ${isDark ? 'bg-[#1e1d1b] border-[#35332e]' : 'bg-[#faf9f5] border-[#dedad0]'}`}>
                     <label className="text-xs font-bold flex items-center gap-1.5">
                       <FolderOpen className="w-3.5 h-3.5 text-[#d97757]" />
@@ -3172,6 +3307,231 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                 </div>
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Remote MCP Servers Modal */}
+      {mcpModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <div className={`w-full max-w-2xl rounded-2xl border p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto ${bgCard}`}>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Plug className="w-4 h-4 text-sky-500" />
+                <div>
+                  <h3 className="font-bold text-sm">Servidores MCP (Model Context Protocol)</h3>
+                  <p className={`text-[11px] ${bgMutedText}`}>
+                    Conecta cualquier servidor MCP HTTPS remoto para que Claude use sus herramientas directo en este chat (además de los MCPs locales que ya funcionan en Claude Code CLI).
+                  </p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setMcpModalOpen(false)} className="cursor-pointer p-1">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {mcpMsg && (
+              <div className={`p-2.5 rounded-xl text-xs font-semibold ${mcpMsg.type === 'ok' ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'}`}>
+                {mcpMsg.text}
+              </div>
+            )}
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setMcpSaving(true);
+                setMcpMsg(null);
+                try {
+                  const res = await fetch(`${getApiUrl()}/api/claude-workspace/mcps`, {
+                    method: 'POST',
+                    headers: authHeaders(),
+                    body: JSON.stringify({
+                      name: mcpNameInput.trim(),
+                      url: mcpUrlInput.trim(),
+                      authHeader: mcpAuthInput.trim() || undefined
+                    })
+                  });
+                  const data = await res.json();
+                  if (!res.ok || !data?.success) {
+                    setMcpMsg({ type: 'err', text: data?.message || 'No se pudo agregar el servidor MCP.' });
+                    return;
+                  }
+                  setMcpNameInput('');
+                  setMcpUrlInput('');
+                  setMcpAuthInput('');
+                  setMcpMsg({
+                    type: data.syncWarning ? 'err' : 'ok',
+                    text: data.syncWarning
+                      ? `Servidor guardado, pero el sync falló: ${data.syncWarning}`
+                      : `MCP "${data.mcp.name}" conectado con ${data.mcp.toolCount} herramienta(s).`
+                  });
+                  loadMcps();
+                } catch {
+                  setMcpMsg({ type: 'err', text: 'Error de red conectando el servidor MCP.' });
+                } finally {
+                  setMcpSaving(false);
+                }
+              }}
+              className={`p-3.5 rounded-xl border space-y-2.5 ${isDark ? 'bg-[#1e1d1b] border-[#35332e]' : 'bg-[#faf9f5] border-[#dedad0]'}`}
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className={`block text-[11px] font-semibold mb-1 ${bgMutedText}`}>Nombre del MCP *</label>
+                  <input
+                    type="text"
+                    required
+                    value={mcpNameInput}
+                    onChange={(e) => setMcpNameInput(e.target.value)}
+                    placeholder="Ej. Notion / GitHub / Supabase"
+                    className={`w-full px-3 py-2 rounded-xl border text-xs outline-none ${
+                      isDark ? 'bg-[#2a2925] border-[#3b3934]' : 'bg-white border-[#dedad0]'
+                    }`}
+                  />
+                </div>
+                <div>
+                  <label className={`block text-[11px] font-semibold mb-1 ${bgMutedText}`}>URL HTTPS del servidor MCP *</label>
+                  <input
+                    type="url"
+                    required
+                    value={mcpUrlInput}
+                    onChange={(e) => setMcpUrlInput(e.target.value)}
+                    placeholder="https://mcp.ejemplo.com/mcp"
+                    className={`w-full px-3 py-2 rounded-xl border text-xs font-mono outline-none ${
+                      isDark ? 'bg-[#2a2925] border-[#3b3934]' : 'bg-white border-[#dedad0]'
+                    }`}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className={`block text-[11px] font-semibold mb-1 ${bgMutedText}`}>Token / Header de autorización (opcional, cifrado AES-256)</label>
+                <input
+                  type="password"
+                  value={mcpAuthInput}
+                  onChange={(e) => setMcpAuthInput(e.target.value)}
+                  placeholder="Bearer tu-token... o X-API-Key: tu-llave"
+                  className={`w-full px-3 py-2 rounded-xl border text-xs font-mono outline-none ${
+                    isDark ? 'bg-[#2a2925] border-[#3b3934]' : 'bg-white border-[#dedad0]'
+                  }`}
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={mcpSaving}
+                className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {mcpSaving ? 'Conectando y descubriendo herramientas...' : 'Conectar servidor MCP'}
+              </button>
+            </form>
+
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-bold">Tus servidores MCP ({mcps.length})</span>
+                <span className={`text-[10px] ${bgMutedText}`}>Se activan automáticamente en todos tus chats</span>
+              </div>
+              {mcps.length === 0 ? (
+                <p className={`text-xs italic py-3 ${bgMutedText}`}>Aún no has agregado servidores MCP remotos. Pega cualquier URL MCP HTTPS arriba para empezar.</p>
+              ) : (
+                <div className="space-y-2">
+                  {mcps.map((m) => (
+                    <div
+                      key={m.id}
+                      className={`p-3 rounded-xl border flex items-start justify-between gap-3 ${
+                        isDark ? 'bg-[#1e1d1b] border-[#35332e]' : 'bg-[#faf9f5] border-[#dedad0]'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-bold">{m.name}</span>
+                          <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-500 text-[10px] font-bold">
+                            {m.toolCount} tool{m.toolCount === 1 ? '' : 's'}
+                          </span>
+                          {m.hasAuth && (
+                            <span className={`px-1.5 py-0.5 rounded text-[9px] font-semibold ${isDark ? 'bg-[#2a2925] text-[#cfccc4]' : 'bg-[#eceae1] text-gray-700'}`}>
+                              🔒 Auth
+                            </span>
+                          )}
+                        </div>
+                        <div className={`text-[10.5px] font-mono truncate mt-0.5 ${bgMutedText}`}>{m.url}</div>
+                        {m.tools && m.tools.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1.5">
+                            {m.tools.slice(0, 8).map((t) => (
+                              <span
+                                key={t.name}
+                                className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono ${isDark ? 'bg-[#2a2925] text-[#cfccc4]' : 'bg-[#eceae1] text-gray-700'}`}
+                              >
+                                {t.name}
+                              </span>
+                            ))}
+                            {m.tools.length > 8 && (
+                              <span className={`text-[9.5px] ${bgMutedText}`}>+{m.tools.length - 8} más</span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={syncingMcpId === m.id}
+                          onClick={async () => {
+                            setSyncingMcpId(m.id);
+                            setMcpMsg(null);
+                            try {
+                              const res = await fetch(`${getApiUrl()}/api/claude-workspace/mcps/${m.id}/sync`, {
+                                method: 'POST',
+                                headers: authHeaders()
+                              });
+                              const data = await res.json();
+                              if (!res.ok || !data?.success) {
+                                setMcpMsg({ type: 'err', text: data?.message || 'Error sincronizando MCP.' });
+                              } else {
+                                setMcpMsg({ type: 'ok', text: `${m.name}: ${data.toolCount} herramienta(s) sincronizadas.` });
+                                loadMcps();
+                              }
+                            } catch {} finally {
+                              setSyncingMcpId(null);
+                            }
+                          }}
+                          className={`p-1.5 rounded-lg border cursor-pointer ${isDark ? 'border-[#3b3934] hover:bg-[#35332e]' : 'border-[#dedad0] hover:bg-white'}`}
+                          title="Re-sincronizar herramientas"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${syncingMcpId === m.id ? 'animate-spin' : ''}`} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await fetch(`${getApiUrl()}/api/claude-workspace/mcps/${m.id}`, {
+                              method: 'PATCH',
+                              headers: authHeaders(),
+                              body: JSON.stringify({ enabled: !m.enabled })
+                            }).catch(() => {});
+                            loadMcps();
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer ${
+                            m.enabled ? 'bg-emerald-500/20 text-emerald-500' : 'bg-gray-500/20 text-gray-400'
+                          }`}
+                        >
+                          {m.enabled ? 'Activo' : 'Pausado'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await fetch(`${getApiUrl()}/api/claude-workspace/mcps/${m.id}`, {
+                              method: 'DELETE',
+                              headers: { Authorization: `Bearer ${token}` }
+                            }).catch(() => {});
+                            loadMcps();
+                          }}
+                          className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-400 cursor-pointer"
+                          title="Eliminar MCP"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
