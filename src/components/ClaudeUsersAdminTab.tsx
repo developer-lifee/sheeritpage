@@ -39,6 +39,8 @@ interface ClaudeUserRow {
   daily_message_limit: number;
   monthly_token_budget: number;
   monthly_budget_usd?: number | null;
+  window_5h_budget_usd?: number | null;
+  window_7d_budget_usd?: number | null;
   monthly_budget_cop?: number;
   remaining_budget_usd?: number;
   remaining_budget_cop?: number;
@@ -128,7 +130,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
   const [cDays, setCDays] = useState(30);
   const [cDailyLimit, setCDailyLimit] = useState(2000);
   const [cMonthlyTokens, setCMonthlyTokens] = useState(2000000);
-  const [cMonthlyBudgetUsd, setCMonthlyBudgetUsd] = useState(23.81);
+  const [cMonthlyBudgetUsd, setCMonthlyBudgetUsd] = useState(24);
   const [cMaxSessions, setCMaxSessions] = useState(2);
   const [cAllowedModels, setCAllowedModels] = useState<string[]>([
     'claude-sonnet-5-5',
@@ -149,7 +151,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
     setCDays(30);
     setCDailyLimit(2000);
     setCMonthlyTokens(2000000);
-    setCMonthlyBudgetUsd(23.81);
+    setCMonthlyBudgetUsd(24);
     setCMaxSessions(2);
     setCAllowedModels(['claude-sonnet-5-5', 'claude-haiku-5-5']);
     setCCliEnabled(true);
@@ -178,9 +180,11 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
 
   // Edit Limits Modal
   const [editUser, setEditUser] = useState<ClaudeUserRow | null>(null);
-  const [eDailyLimit, setEDailyLimit] = useState(300);
+  const [eDailyLimit, setEDailyLimit] = useState(2000);
   const [eMonthlyTokens, setEMonthlyTokens] = useState(2000000);
-  const [eMonthlyBudgetUsd, setEMonthlyBudgetUsd] = useState(23.81);
+  const [eMonthlyBudgetUsd, setEMonthlyBudgetUsd] = useState(24);
+  const [eWindow5hUsd, setEWindow5hUsd] = useState(3);
+  const [eWindow7dUsd, setEWindow7dUsd] = useState(7.5);
   const [eMaxSessions, setEMaxSessions] = useState(2);
   const [ePrice, setEPrice] = useState(60000);
   const [eAllowedModels, setEAllowedModels] = useState<string[]>([]);
@@ -388,10 +392,20 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
     setEditUser(u);
     setEDailyLimit(u.daily_message_limit);
     setEMonthlyTokens(u.monthly_token_budget);
-    setEMonthlyBudgetUsd(
+    const resolvedMonth =
       u.monthly_budget_usd && u.monthly_budget_usd > 0
         ? u.monthly_budget_usd
-        : (u.monthly_price <= 60000 ? 23.81 : Number((u.monthly_price / 4200).toFixed(2)))
+        : (u.monthly_price <= 60000 ? 24 : Number((u.monthly_price / 4200).toFixed(2)));
+    setEMonthlyBudgetUsd(resolvedMonth);
+    setEWindow5hUsd(
+      u.window_5h_budget_usd && u.window_5h_budget_usd > 0
+        ? u.window_5h_budget_usd
+        : Math.min(resolvedMonth, 3)
+    );
+    setEWindow7dUsd(
+      u.window_7d_budget_usd && u.window_7d_budget_usd > 0
+        ? u.window_7d_budget_usd
+        : Math.min(resolvedMonth, 7.5)
     );
     setEMaxSessions(u.max_concurrent_sessions);
     setEPrice(u.monthly_price);
@@ -409,6 +423,8 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
         dailyMessageLimit: eDailyLimit,
         monthlyTokenBudget: eMonthlyTokens,
         monthlyBudgetUsd: eMonthlyBudgetUsd,
+        window5hBudgetUsd: eWindow5hUsd,
+        window7dBudgetUsd: eWindow7dUsd,
         maxConcurrentSessions: eMaxSessions,
         monthlyPrice: ePrice,
         allowedModels: eAllowedModels,
@@ -751,7 +767,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
                       </td>
                       <td className="py-3 px-3 font-mono">
                         <div className="text-gray-900 dark:text-gray-100">
-                          ${u.cost_month_usd.toFixed(2)} / ${(u.monthly_budget_usd ?? 23.81).toFixed(2)} USD
+                          ${u.cost_month_usd.toFixed(2)} / ${(u.monthly_budget_usd ?? 24).toFixed(2)} USD
                         </div>
                         <div className="text-[10px] text-gray-400">
                           ${u.cost_month_cop.toLocaleString('es-CO')} COP ({u.budget_used_pct ?? 0}%)
@@ -790,7 +806,9 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
                                   {
                                     planName: 'Claude Pro 60K',
                                     monthlyPrice: 60000,
-                                    monthlyBudgetUsd: 23.81,
+                                    monthlyBudgetUsd: 24,
+                                    window5hBudgetUsd: 3,
+                                    window7dBudgetUsd: 7.5,
                                     dailyMessageLimit: 2000,
                                     monthlyTokenBudget: 2000000,
                                     maxConcurrentSessions: 2,
@@ -962,7 +980,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
                     const nextPrice = Math.max(0, parseInt(e.target.value, 10) || 0);
                     setCPrice(nextPrice);
                     if (nextPrice > 0) {
-                      setCMonthlyBudgetUsd(nextPrice <= 60000 ? 23.81 : Number((nextPrice / 4200).toFixed(2)));
+                      setCMonthlyBudgetUsd(nextPrice <= 60000 ? 24 : Number((nextPrice / 4200).toFixed(2)));
                     }
                   }}
                   className={modalInputClass}
@@ -1156,9 +1174,35 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
                     const nextPrice = Math.max(0, parseInt(e.target.value, 10) || 0);
                     setEPrice(nextPrice);
                     if (nextPrice > 0) {
-                      setEMonthlyBudgetUsd(nextPrice <= 60000 ? 23.81 : Number((nextPrice / 4200).toFixed(2)));
+                      setEMonthlyBudgetUsd(nextPrice <= 60000 ? 24 : Number((nextPrice / 4200).toFixed(2)));
                     }
                   }}
+                  className={modalInputClass}
+                />
+              </div>
+              <div>
+                <label className={modalLabelClass}>
+                  Ventana 5h (USD · ~${Math.round(eWindow5hUsd * 4200).toLocaleString('es-CO')})
+                </label>
+                <input
+                  type="number"
+                  step="0.10"
+                  min="0.10"
+                  value={eWindow5hUsd}
+                  onChange={(e) => setEWindow5hUsd(parseFloat(e.target.value) || 3)}
+                  className={modalInputClass}
+                />
+              </div>
+              <div>
+                <label className={modalLabelClass}>
+                  Ventana 7d (USD · ~${Math.round(eWindow7dUsd * 4200).toLocaleString('es-CO')})
+                </label>
+                <input
+                  type="number"
+                  step="0.25"
+                  min="0.10"
+                  value={eWindow7dUsd}
+                  onChange={(e) => setEWindow7dUsd(parseFloat(e.target.value) || 7.5)}
                   className={modalInputClass}
                 />
               </div>

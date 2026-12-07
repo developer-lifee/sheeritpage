@@ -77,6 +77,18 @@ interface QuotaInfo {
   remainingBudgetUsd?: number;
   remainingBudgetCop?: number;
   budgetUsedPct?: number;
+  cost5hUsd?: number;
+  window5hBudgetUsd?: number;
+  window5hRemainingUsd?: number;
+  window5hUsedPct?: number;
+  window5hResetAt?: string | null;
+  window5hResetInMinutes?: number;
+  cost7dUsd?: number;
+  window7dBudgetUsd?: number;
+  window7dRemainingUsd?: number;
+  window7dUsedPct?: number;
+  window7dResetAt?: string | null;
+  window7dResetInHours?: number;
   usdToCop?: number;
   modelEstimates?: ModelEstimateItem[];
 }
@@ -1482,14 +1494,23 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
     ? Math.min(100, Math.round((user.quota.messagesToday / user.quota.dailyLimit) * 100))
     : 0;
   const usdToCop = user.quota.usdToCop ?? 4200;
-  const monthlyBudgetUsd = user.quota.monthlyBudgetUsd ?? 23.81;
-  const monthlyBudgetCop = user.quota.monthlyBudgetCop ?? 100000;
+  const monthlyBudgetUsd = user.quota.monthlyBudgetUsd ?? 24;
+  const monthlyBudgetCop = user.quota.monthlyBudgetCop ?? 100800;
   const costMonthUsd = user.quota.costMonthUsd ?? 0;
   const costMonthCop = user.quota.costMonthCop ?? Math.round(costMonthUsd * usdToCop);
   const remainingBudgetUsd = user.quota.remainingBudgetUsd ?? Math.max(0, monthlyBudgetUsd - costMonthUsd);
   const remainingBudgetCop = user.quota.remainingBudgetCop ?? Math.max(0, Math.round(remainingBudgetUsd * usdToCop));
   const budgetUsedPct = user.quota.budgetUsedPct ?? (monthlyBudgetUsd > 0 ? Math.min(100, Math.round((costMonthUsd / monthlyBudgetUsd) * 1000) / 10) : 0);
   const remainingBudgetPct = Math.max(0, Math.min(100, Math.round((100 - budgetUsedPct) * 10) / 10));
+  const window5hBudgetUsd = user.quota.window5hBudgetUsd ?? Math.min(monthlyBudgetUsd, 3);
+  const cost5hUsd = user.quota.cost5hUsd ?? 0;
+  const window5hUsedPct = user.quota.window5hUsedPct ?? 0;
+  const window5hRemainingUsd = user.quota.window5hRemainingUsd ?? Math.max(0, window5hBudgetUsd - cost5hUsd);
+  const window5hResetInMinutes = user.quota.window5hResetInMinutes ?? 0;
+  const window7dBudgetUsd = user.quota.window7dBudgetUsd ?? Math.min(monthlyBudgetUsd, 7.5);
+  const cost7dUsd = user.quota.cost7dUsd ?? 0;
+  const window7dUsedPct = user.quota.window7dUsedPct ?? 0;
+  const window7dResetInHours = user.quota.window7dResetInHours ?? 0;
 
   // Pronóstico de gasto día a día vs promedio ideal mensual (hora Colombia UTC-5)
   const nowBogota = new Date(Date.now() - 5 * 3600 * 1000);
@@ -2135,6 +2156,66 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                 <span>Disponible: ${remainingBudgetUsd.toFixed(2)} / ${monthlyBudgetUsd.toFixed(2)} USD</span>
                 <span>Hoy: {user.quota.messagesToday}/{user.quota.dailyLimit}</span>
               </div>
+
+              {/* Ventanas de uso (5 horas + Semanal 7 días) */}
+              {monthlyBudgetUsd >= 3 && (
+                <div className={`p-2 rounded-lg border space-y-1.5 text-[10px] ${isDark ? 'bg-[#252420] border-[#35332e]' : 'bg-[#f4f2eb] border-[#e2ded3]'}`}>
+                  <div>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-bold">⏱️ Ventana 5h</span>
+                      <span className="font-mono opacity-85">
+                        ${cost5hUsd.toFixed(2)} / ${window5hBudgetUsd.toFixed(2)} USD
+                      </span>
+                    </div>
+                    <div className="w-full h-1 rounded-full bg-black/15 dark:bg-white/10 overflow-hidden mt-1">
+                      <div
+                        className={`h-full transition-all ${
+                          window5hUsedPct >= 95 ? 'bg-rose-500' : window5hUsedPct >= 75 ? 'bg-amber-500' : 'bg-emerald-500'
+                        }`}
+                        style={{ width: `${Math.min(100, Math.max(window5hUsedPct, cost5hUsd > 0 ? 4 : 0))}%` }}
+                      />
+                    </div>
+                    {window5hRemainingUsd <= 0 && (
+                      <div className="mt-1 flex items-center justify-between gap-1.5 text-[9.5px] text-amber-500 font-semibold">
+                        <span>
+                          Renueva en {window5hResetInMinutes >= 60 ? `${Math.floor(window5hResetInMinutes / 60)}h ${window5hResetInMinutes % 60}m` : `${Math.max(1, window5hResetInMinutes)}m`}
+                        </span>
+                        {haikuEstimate && selectedModel !== haikuEstimate.modelId && (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedModel(haikuEstimate.modelId)}
+                            className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-500 font-bold cursor-pointer"
+                          >
+                            Usar Haiku
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-bold">📅 Semanal (7d)</span>
+                      <span className="font-mono opacity-85">
+                        ${cost7dUsd.toFixed(2)} / ${window7dBudgetUsd.toFixed(2)} USD
+                      </span>
+                    </div>
+                    <div className="w-full h-1 rounded-full bg-black/15 dark:bg-white/10 overflow-hidden mt-1">
+                      <div
+                        className={`h-full transition-all ${
+                          window7dUsedPct >= 95 ? 'bg-rose-500' : window7dUsedPct >= 75 ? 'bg-amber-500' : 'bg-sky-500'
+                        }`}
+                        style={{ width: `${Math.min(100, Math.max(window7dUsedPct, cost7dUsd > 0 ? 4 : 0))}%` }}
+                      />
+                    </div>
+                    {window7dUsedPct >= 100 && window7dResetInHours > 0 && (
+                      <div className="mt-0.5 text-[9.5px] text-rose-400 font-semibold">
+                        Cupo semanal lleno · se libera en ~{window7dResetInHours >= 24 ? `${Math.ceil(window7dResetInHours / 24)}d` : `${window7dResetInHours}h`}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
               <div
                 className={`p-2 rounded-lg border text-[10px] leading-snug ${
                   costMonthCop === 0
