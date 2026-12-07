@@ -43,6 +43,10 @@ interface ClaudeUserRow {
   budget_used_pct?: number;
   allowed_models: string[];
   max_concurrent_sessions: number;
+  cli_enabled?: number | boolean;
+  cli_api_key_prefix?: string | null;
+  pc_bridge_online?: boolean;
+  pc_bridge_hostname?: string | null;
   notes: string | null;
   created_by: string | null;
   last_login_at: string | null;
@@ -138,6 +142,7 @@ export const ClaudeUsersAdminTab: React.FC = () => {
   const [eMaxSessions, setEMaxSessions] = useState(2);
   const [ePrice, setEPrice] = useState(60000);
   const [eAllowedModels, setEAllowedModels] = useState<string[]>([]);
+  const [eCliEnabled, setECliEnabled] = useState(true);
   const [eNotes, setENotes] = useState('');
 
   // Revealed Credentials Modal (after create or password reset)
@@ -348,6 +353,7 @@ export const ClaudeUsersAdminTab: React.FC = () => {
     setEMaxSessions(u.max_concurrent_sessions);
     setEPrice(u.monthly_price);
     setEAllowedModels(u.allowed_models || []);
+    setECliEnabled(u.cli_enabled === undefined ? true : Boolean(Number(u.cli_enabled)));
     setENotes(u.notes || '');
   };
 
@@ -363,6 +369,7 @@ export const ClaudeUsersAdminTab: React.FC = () => {
         maxConcurrentSessions: eMaxSessions,
         monthlyPrice: ePrice,
         allowedModels: eAllowedModels,
+        cliEnabled: eCliEnabled,
         notes: eNotes
       },
       `Límites y plan de ${editUser.username} actualizados.`
@@ -651,6 +658,23 @@ export const ClaudeUsersAdminTab: React.FC = () => {
                         <div className="text-[10px] text-gray-400">
                           {u.plan_name} (${Number(u.monthly_price).toLocaleString('es-CO')}) {u.phone ? `· ${u.phone}` : ''}
                         </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                              Number(u.cli_enabled ?? 1) === 1
+                                ? 'bg-sky-500/15 text-sky-600 dark:text-sky-300'
+                                : 'bg-gray-500/15 text-gray-500 dark:text-gray-400'
+                            }`}
+                          >
+                            {Number(u.cli_enabled ?? 1) === 1 ? 'CLI / PC ON' : 'CLI / PC OFF'}
+                          </span>
+                          {u.pc_bridge_online && (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 text-[9px] font-bold">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                              {u.pc_bridge_hostname || 'PC en línea'}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 px-3">
                         <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${statusBadge}`}>
@@ -680,6 +704,24 @@ export const ClaudeUsersAdminTab: React.FC = () => {
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex flex-wrap justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              patchUser(
+                                u.id,
+                                { cliEnabled: Number(u.cli_enabled ?? 1) !== 1 },
+                                `CLI / Puente PC ${Number(u.cli_enabled ?? 1) === 1 ? 'deshabilitado' : 'habilitado'} para ${u.username}.`
+                              )
+                            }
+                            title="Habilitar o deshabilitar Claude Code CLI y Puente PC"
+                            className={`px-2 py-1 rounded-lg font-bold cursor-pointer ${
+                              Number(u.cli_enabled ?? 1) === 1
+                                ? 'bg-sky-500/15 text-sky-600 dark:text-sky-300 hover:bg-sky-500/25'
+                                : 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:opacity-80'
+                            }`}
+                          >
+                            {Number(u.cli_enabled ?? 1) === 1 ? 'CLI ON' : 'CLI OFF'}
+                          </button>
                           <button
                             type="button"
                             onClick={() => patchUser(u.id, { extendDays: 30 }, `${u.username} renovado +30 días.`)}
@@ -1027,6 +1069,15 @@ export const ClaudeUsersAdminTab: React.FC = () => {
                 })}
               </div>
             </div>
+            <label className={modelPillClass(eCliEnabled)}>
+              <input
+                type="checkbox"
+                checked={eCliEnabled}
+                className="accent-[#d97757]"
+                onChange={(e) => setECliEnabled(e.target.checked)}
+              />
+              <span>Habilitar Claude Code CLI + Puente PC (llave sk-sheerit-...)</span>
+            </label>
             <div>
               <label className={modalLabelClass}>Notas</label>
               <input
