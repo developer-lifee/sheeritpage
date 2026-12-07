@@ -121,7 +121,7 @@ export const ClaudeUsersAdminTab: React.FC = () => {
   const [cDays, setCDays] = useState(30);
   const [cDailyLimit, setCDailyLimit] = useState(300);
   const [cMonthlyTokens, setCMonthlyTokens] = useState(2000000);
-  const [cMonthlyBudgetUsd, setCMonthlyBudgetUsd] = useState(14.29);
+  const [cMonthlyBudgetUsd, setCMonthlyBudgetUsd] = useState(16.67);
   const [cMaxSessions, setCMaxSessions] = useState(2);
   const [cAllowedModels, setCAllowedModels] = useState<string[]>([
     'claude-sonnet-5-5',
@@ -134,7 +134,7 @@ export const ClaudeUsersAdminTab: React.FC = () => {
   const [editUser, setEditUser] = useState<ClaudeUserRow | null>(null);
   const [eDailyLimit, setEDailyLimit] = useState(300);
   const [eMonthlyTokens, setEMonthlyTokens] = useState(2000000);
-  const [eMonthlyBudgetUsd, setEMonthlyBudgetUsd] = useState(14.29);
+  const [eMonthlyBudgetUsd, setEMonthlyBudgetUsd] = useState(16.67);
   const [eMaxSessions, setEMaxSessions] = useState(2);
   const [ePrice, setEPrice] = useState(60000);
   const [eAllowedModels, setEAllowedModels] = useState<string[]>([]);
@@ -343,7 +343,7 @@ export const ClaudeUsersAdminTab: React.FC = () => {
     setEMonthlyBudgetUsd(
       u.monthly_budget_usd && u.monthly_budget_usd > 0
         ? u.monthly_budget_usd
-        : Number((((u.monthly_price > 0 ? u.monthly_price : 60000)) / 4200).toFixed(2))
+        : (u.monthly_price <= 60000 ? 16.67 : Number((u.monthly_price / 4200).toFixed(2)))
     );
     setEMaxSessions(u.max_concurrent_sessions);
     setEPrice(u.monthly_price);
@@ -656,7 +656,7 @@ export const ClaudeUsersAdminTab: React.FC = () => {
                       </td>
                       <td className="py-3 px-3 font-mono">
                         <div>
-                          ${u.cost_month_usd.toFixed(2)} / ${(u.monthly_budget_usd ?? 14.29).toFixed(2)} USD
+                          ${u.cost_month_usd.toFixed(2)} / ${(u.monthly_budget_usd ?? 16.67).toFixed(2)} USD
                         </div>
                         <div className="text-[10px] text-gray-400">
                           ${u.cost_month_cop.toLocaleString('es-CO')} COP ({u.budget_used_pct ?? 0}%)
@@ -819,19 +819,19 @@ export const ClaudeUsersAdminTab: React.FC = () => {
                   onChange={(e) => {
                     const nextPrice = parseInt(e.target.value, 10) || 0;
                     setCPrice(nextPrice);
-                    setCMonthlyBudgetUsd(Number(((nextPrice > 0 ? nextPrice : 60000) / 4200).toFixed(2)));
+                    setCMonthlyBudgetUsd(nextPrice <= 60000 ? 16.67 : Number((nextPrice / 4200).toFixed(2)));
                   }}
                   className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 outline-none"
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1">Saldo mensual (USD al cambio)</label>
+                <label className="block font-bold mb-1">Saldo mensual (USD · $70k créditos)</label>
                 <input
                   type="number"
                   step="0.01"
                   min="1"
                   value={cMonthlyBudgetUsd}
-                  onChange={(e) => setCMonthlyBudgetUsd(parseFloat(e.target.value) || 14.29)}
+                  onChange={(e) => setCMonthlyBudgetUsd(parseFloat(e.target.value) || 16.67)}
                   className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 outline-none"
                 />
               </div>
@@ -956,13 +956,13 @@ export const ClaudeUsersAdminTab: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1">Saldo mensual (USD)</label>
+                <label className="block font-bold mb-1">Saldo mensual (USD · $70k créditos)</label>
                 <input
                   type="number"
                   step="0.01"
                   min="1"
                   value={eMonthlyBudgetUsd}
-                  onChange={(e) => setEMonthlyBudgetUsd(parseFloat(e.target.value) || 14.29)}
+                  onChange={(e) => setEMonthlyBudgetUsd(parseFloat(e.target.value) || 16.67)}
                   className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700"
                 />
               </div>
@@ -985,7 +985,7 @@ export const ClaudeUsersAdminTab: React.FC = () => {
                   onChange={(e) => {
                     const nextPrice = parseInt(e.target.value, 10) || 0;
                     setEPrice(nextPrice);
-                    setEMonthlyBudgetUsd(Number(((nextPrice > 0 ? nextPrice : 60000) / 4200).toFixed(2)));
+                    setEMonthlyBudgetUsd(nextPrice <= 60000 ? 16.67 : Number((nextPrice / 4200).toFixed(2)));
                   }}
                   className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900 border dark:border-gray-700"
                 />

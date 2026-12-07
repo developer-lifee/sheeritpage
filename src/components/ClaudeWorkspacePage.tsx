@@ -1046,8 +1046,8 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   const dailyPct = user.quota.dailyLimit > 0
     ? Math.min(100, Math.round((user.quota.messagesToday / user.quota.dailyLimit) * 100))
     : 0;
-  const monthlyBudgetUsd = user.quota.monthlyBudgetUsd ?? 14.29;
-  const monthlyBudgetCop = user.quota.monthlyBudgetCop ?? 60000;
+  const monthlyBudgetUsd = user.quota.monthlyBudgetUsd ?? 16.67;
+  const monthlyBudgetCop = user.quota.monthlyBudgetCop ?? 70000;
   const costMonthUsd = user.quota.costMonthUsd ?? 0;
   const remainingBudgetUsd = user.quota.remainingBudgetUsd ?? Math.max(0, monthlyBudgetUsd - costMonthUsd);
   const remainingBudgetCop = user.quota.remainingBudgetCop ?? Math.max(0, Math.round(remainingBudgetUsd * (user.quota.usdToCop ?? 4200)));
