@@ -10,6 +10,9 @@ import {
   Eye,
   EyeOff,
   FileText,
+  Folder,
+  FolderPlus,
+  Globe,
   Key,
   Lock,
   LogOut,
@@ -27,6 +30,7 @@ import {
   Square,
   Sun,
   Trash2,
+  Wand2,
   X
 } from 'lucide-react';
 
@@ -83,12 +87,31 @@ interface WorkspaceUser {
 
 interface ConversationSummary {
   id: string;
+  folder_id?: string | null;
   title: string;
   model: string;
   system_prompt?: string | null;
   pinned?: number | boolean;
   created_at?: string;
   updated_at?: string;
+}
+
+interface FolderItem {
+  id: string;
+  name: string;
+  icon: string;
+  instructions?: string | null;
+  chat_count?: number;
+}
+
+interface SkillItem {
+  id: string;
+  folder_id?: string | null;
+  name: string;
+  description?: string | null;
+  source_url?: string | null;
+  content: string;
+  enabled: number | boolean;
 }
 
 interface AttachmentItem {
@@ -441,6 +464,26 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   const [editingConvId, setEditingConvId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState('');
 
+  // Carpetas (Proyectos) & Skills
+  const [folders, setFolders] = useState<FolderItem[]>([]);
+  const [skills, setSkills] = useState<SkillItem[]>([]);
+  const [activeFolderId, setActiveFolderId] = useState<string>('');
+  const [folderModalOpen, setFolderModalOpen] = useState(false);
+  const [editingFolder, setEditingFolder] = useState<FolderItem | null>(null);
+  const [folderNameInput, setFolderNameInput] = useState('');
+  const [folderIconInput, setFolderIconInput] = useState('📁');
+  const [folderInstrInput, setFolderInstrInput] = useState('');
+  const [folderSaving, setFolderSaving] = useState(false);
+  const [skillsModalOpen, setSkillsModalOpen] = useState(false);
+  const [skillTab, setSkillTab] = useState<'import' | 'manual'>('import');
+  const [skillUrlInput, setSkillUrlInput] = useState('');
+  const [skillNameInput, setSkillNameInput] = useState('');
+  const [skillDescInput, setSkillDescInput] = useState('');
+  const [skillContentInput, setSkillContentInput] = useState('');
+  const [skillScopeFolderId, setSkillScopeFolderId] = useState<string>('');
+  const [skillSaving, setSkillSaving] = useState(false);
+  const [skillMsg, setSkillMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
   // Chat messages & composer
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [input, setInput] = useState('');
@@ -523,6 +566,30 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
     } catch {}
   };
 
+  const loadFolders = async (tok = token) => {
+    try {
+      const res = await fetch(`${getApiUrl()}/api/claude-workspace/folders`, {
+        headers: { Authorization: `Bearer ${tok}` }
+      });
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.folders)) {
+        setFolders(data.folders);
+      }
+    } catch {}
+  };
+
+  const loadSkills = async (tok = token) => {
+    try {
+      const res = await fetch(`${getApiUrl()}/api/claude-workspace/skills`, {
+        headers: { Authorization: `Bearer ${tok}` }
+      });
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.skills)) {
+        setSkills(data.skills);
+      }
+    } catch {}
+  };
+
   // Validate stored token on mount
   useEffect(() => {
     if (!token) {
@@ -542,6 +609,8 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
           setApiConfigured(d.apiConfigured !== false);
           setSelectedModel(d.user.defaultModel || d.user.allowedModels?.[0]?.id || 'claude-sonnet-5-5');
           loadConversations(token);
+          loadFolders(token);
+          loadSkills(token);
         } else {
           localStorage.removeItem(TOKEN_STORAGE_KEY);
           setToken('');
@@ -582,6 +651,8 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
       setSelectedModel(data.user.defaultModel || 'claude-sonnet-5-5');
       setLoginPassword('');
       loadConversations(data.token);
+      loadFolders(data.token);
+      loadSkills(data.token);
     } catch {
       setLoginError('Error de conexión intentando iniciar sesión.');
     } finally {
@@ -601,8 +672,183 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
     setUser(null);
     setMessages([]);
     setConversations([]);
+    setFolders([]);
+    setSkills([]);
+    setActiveFolderId('');
     setActiveConvId('');
     setArtifact(null);
+  };
+
+  const openCreateFolder = () => {
+    setEditingFolder(null);
+    setFolderNameInput('');
+    setFolderIconInput('📁');
+    setFolderInstrInput('');
+    setFolderModalOpen(true);
+  };
+
+  const openEditFolder = (f: FolderItem, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    setEditingFolder(f);
+    setFolderNameInput(f.name);
+    setFolderIconInput(f.icon || '📁');
+    setFolderInstrInput(f.instructions || '');
+    setFolderModalOpen(true);
+  };
+
+  const handleSaveFolder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = folderNameInput.trim();
+    if (!cleanName) return;
+    setFolderSaving(true);
+    try {
+      if (editingFolder) {
+        const res = await fetch(`${getApiUrl()}/api/claude-workspace/folders/${editingFolder.id}`, {
+          method: 'PATCH',
+          headers: authHeaders(),
+          body: JSON.stringify({
+            name: cleanName,
+            icon: folderIconInput,
+            instructions: folderInstrInput
+          })
+        });
+        if (res.ok) {
+          await loadFolders();
+          setFolderModalOpen(false);
+        }
+      } else {
+        const res = await fetch(`${getApiUrl()}/api/claude-workspace/folders`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({
+            name: cleanName,
+            icon: folderIconInput,
+            instructions: folderInstrInput
+          })
+        });
+        const data = await res.json();
+        if (res.ok && data?.success && data.folder) {
+          await loadFolders();
+          setActiveFolderId(data.folder.id);
+          setFolderModalOpen(false);
+        }
+      }
+    } finally {
+      setFolderSaving(false);
+    }
+  };
+
+  const handleDeleteFolder = async (folderId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await fetch(`${getApiUrl()}/api/claude-workspace/folders/${folderId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (activeFolderId === folderId) setActiveFolderId('');
+      setConversations((prev) => prev.map((c) => (c.folder_id === folderId ? { ...c, folder_id: null } : c)));
+      setSkills((prev) => prev.map((s) => (s.folder_id === folderId ? { ...s, folder_id: null } : s)));
+      await loadFolders();
+    } catch {}
+  };
+
+  const handleMoveConversationFolder = async (convId: string, nextFolderId: string | null) => {
+    try {
+      await fetch(`${getApiUrl()}/api/claude-workspace/conversations/${convId}`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify({ folderId: nextFolderId || null })
+      });
+      setConversations((prev) => prev.map((c) => (c.id === convId ? { ...c, folder_id: nextFolderId || null } : c)));
+      loadFolders();
+    } catch {}
+  };
+
+  const handleImportSkillUrl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const url = skillUrlInput.trim();
+    if (!url) return;
+    setSkillSaving(true);
+    setSkillMsg(null);
+    try {
+      const res = await fetch(`${getApiUrl()}/api/claude-workspace/skills/import-url`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          url,
+          name: skillNameInput.trim(),
+          folderId: skillScopeFolderId || null
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        setSkillMsg({ type: 'err', text: data?.message || 'No se pudo importar el skill.' });
+        return;
+      }
+      setSkillUrlInput('');
+      setSkillNameInput('');
+      setSkillMsg({ type: 'ok', text: `Skill "${data.skill.name}" importado y activado.` });
+      await loadSkills();
+    } catch {
+      setSkillMsg({ type: 'err', text: 'Error de conexión al importar el skill.' });
+    } finally {
+      setSkillSaving(false);
+    }
+  };
+
+  const handleCreateManualSkill = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!skillNameInput.trim() || !skillContentInput.trim()) return;
+    setSkillSaving(true);
+    setSkillMsg(null);
+    try {
+      const res = await fetch(`${getApiUrl()}/api/claude-workspace/skills`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          name: skillNameInput.trim(),
+          description: skillDescInput.trim(),
+          content: skillContentInput.trim(),
+          folderId: skillScopeFolderId || null
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        setSkillMsg({ type: 'err', text: data?.message || 'No se pudo guardar el skill.' });
+        return;
+      }
+      setSkillNameInput('');
+      setSkillDescInput('');
+      setSkillContentInput('');
+      setSkillMsg({ type: 'ok', text: `Skill "${data.skill.name}" creado y activado.` });
+      await loadSkills();
+    } catch {
+      setSkillMsg({ type: 'err', text: 'Error de conexión al guardar el skill.' });
+    } finally {
+      setSkillSaving(false);
+    }
+  };
+
+  const handleToggleSkill = async (sk: SkillItem) => {
+    const nextEnabled = !Boolean(sk.enabled);
+    try {
+      await fetch(`${getApiUrl()}/api/claude-workspace/skills/${sk.id}`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify({ enabled: nextEnabled })
+      });
+      setSkills((prev) => prev.map((s) => (s.id === sk.id ? { ...s, enabled: nextEnabled ? 1 : 0 } : s)));
+    } catch {}
+  };
+
+  const handleDeleteSkill = async (skillId: string) => {
+    try {
+      await fetch(`${getApiUrl()}/api/claude-workspace/skills/${skillId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setSkills((prev) => prev.filter((s) => s.id !== skillId));
+    } catch {}
   };
 
   const handleOpenConversation = async (convId: string) => {
@@ -799,6 +1045,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
           verbosity,
           style_profile: styleProfile,
           system_prompt: customSystemPrompt,
+          folder_id: activeFolderId || undefined,
           attachments: attsToSend
         })
       });
@@ -929,9 +1176,12 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
 
   const filteredConversations = useMemo(() => {
     const q = chatSearch.trim().toLowerCase();
-    if (!q) return conversations;
-    return conversations.filter((c) => c.title.toLowerCase().includes(q));
-  }, [conversations, chatSearch]);
+    return conversations.filter((c) => {
+      if (activeFolderId && c.folder_id !== activeFolderId) return false;
+      if (q && !c.title.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [conversations, chatSearch, activeFolderId]);
 
   const groupedConversations = useMemo(() => {
     const pinned = filteredConversations.filter((c) => Boolean(c.pinned));
@@ -1065,6 +1315,12 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   const activeEstimate = modelEstimates.find((e) => e.modelId === selectedModel) || modelEstimates[0];
   const haikuEstimate = modelEstimates.find((e) => e.modelId.includes('haiku'));
   const haikuAllowed = (user.allowedModels || []).some((m) => m.id === haikuEstimate?.modelId);
+  const currentConv = conversations.find((c) => c.id === activeConvId);
+  const effectiveFolderId = currentConv?.folder_id || activeFolderId || '';
+  const activeFolderObj = folders.find((f) => f.id === effectiveFolderId) || null;
+  const activeSkillsList = skills.filter(
+    (s) => Boolean(s.enabled) && (!s.folder_id || (effectiveFolderId && s.folder_id === effectiveFolderId))
+  );
 
   const renderConvList = (label: string, items: ConversationSummary[]) => {
     if (items.length === 0) return null;
@@ -1131,6 +1387,27 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                     <Trash2 className="w-3 h-3" />
                   </button>
                 </div>
+                {folders.length > 0 && (
+                  <select
+                    value={c.folder_id || ''}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => {
+                      e.stopPropagation();
+                      handleMoveConversationFolder(c.id, e.target.value || null);
+                    }}
+                    title="Mover a carpeta"
+                    className={`hidden group-hover:block max-w-[78px] truncate text-[10px] rounded px-1 py-0.5 border outline-none cursor-pointer ${
+                      isDark ? 'bg-[#1e1d1b] border-[#3b3934] text-[#cfccc4]' : 'bg-[#faf9f5] border-[#dedad0] text-gray-700'
+                    }`}
+                  >
+                    <option value="">Sin carpeta</option>
+                    {folders.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.icon} {f.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
             );
           })}
@@ -1398,6 +1675,39 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
         </div>
       </div>
 
+      {(activeFolderObj || activeSkillsList.length > 0) && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10.5px]">
+          {activeFolderObj && (
+            <button
+              type="button"
+              onClick={() => openEditFolder(activeFolderObj)}
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border font-semibold cursor-pointer ${
+                isDark ? 'bg-[#2a2925] border-[#3b3934] text-[#edece8]' : 'bg-white border-[#dedad0] text-gray-700'
+              }`}
+              title="Editar instrucciones de esta carpeta"
+            >
+              <span>{activeFolderObj.icon}</span>
+              <span>{activeFolderObj.name}</span>
+              {activeFolderObj.instructions ? <span className="text-[#d97757]">· con contexto</span> : null}
+            </button>
+          )}
+          {activeSkillsList.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setSkillMsg(null);
+                setSkillsModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-[#d97757]/40 bg-[#d97757]/10 text-[#d97757] font-semibold cursor-pointer"
+              title="Administrar skills activos"
+            >
+              <Wand2 className="w-3 h-3" />
+              <span>{activeSkillsList.length} skill{activeSkillsList.length > 1 ? 's' : ''} activo{activeSkillsList.length > 1 ? 's' : ''}</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {activeEstimate && (
         <div
           className={`mt-2 px-2.5 sm:px-3 py-1.5 rounded-xl border text-[10.5px] sm:text-[11px] flex flex-wrap items-center justify-between gap-2 ${
@@ -1494,6 +1804,78 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
               />
             </div>
 
+            {/* Carpetas / Proyectos */}
+            <div className="mb-3">
+              <div className="flex items-center justify-between px-1 mb-1.5">
+                <span className={`text-[10px] font-bold uppercase tracking-wider ${bgMutedText}`}>Carpetas</span>
+                <button
+                  type="button"
+                  onClick={openCreateFolder}
+                  title="Nueva carpeta / proyecto"
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold hover:bg-black/10 dark:hover:bg-white/10 text-[#d97757] cursor-pointer"
+                >
+                  <FolderPlus className="w-3 h-3" />
+                  <span>Nueva</span>
+                </button>
+              </div>
+              <div className="space-y-0.5 max-h-32 overflow-y-auto pr-0.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveFolderId('')}
+                  className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
+                    activeFolderId === ''
+                      ? isDark ? 'bg-[#2a2925] text-white font-semibold' : 'bg-white text-gray-900 font-semibold shadow-sm'
+                      : isDark ? 'hover:bg-[#24221f] text-[#cfccc4]' : 'hover:bg-[#e3e0d5] text-[#3a3832]'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5 truncate">
+                    <Folder className="w-3.5 h-3.5 text-[#d97757]" />
+                    <span>Todos los chats</span>
+                  </span>
+                  <span className={`text-[10px] ${bgMutedText}`}>{conversations.length}</span>
+                </button>
+                {folders.map((f) => {
+                  const isSel = activeFolderId === f.id;
+                  const count = conversations.filter((c) => c.folder_id === f.id).length;
+                  return (
+                    <div
+                      key={f.id}
+                      onClick={() => setActiveFolderId(f.id)}
+                      className={`group flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
+                        isSel
+                          ? isDark ? 'bg-[#2a2925] text-white font-semibold' : 'bg-white text-gray-900 font-semibold shadow-sm'
+                          : isDark ? 'hover:bg-[#24221f] text-[#cfccc4]' : 'hover:bg-[#e3e0d5] text-[#3a3832]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                        <span>{f.icon || '📁'}</span>
+                        <span className="truncate">{f.name}</span>
+                      </span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => openEditFolder(f, e)}
+                          title="Editar carpeta e instrucciones"
+                          className={`hidden group-hover:inline-flex p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10 ${bgMutedText}`}
+                        >
+                          <Edit2 className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDeleteFolder(f.id, e)}
+                          title="Eliminar carpeta"
+                          className="hidden group-hover:inline-flex p-0.5 rounded hover:bg-rose-500/20 text-rose-400"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                        <span className={`text-[10px] ${bgMutedText}`}>{count}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="flex-1 overflow-y-auto pr-1">
               {conversations.length === 0 ? (
                 <p className={`text-xs px-2 py-4 italic ${bgMutedText}`}>Tus conversaciones aparecerán aquí.</p>
@@ -1528,7 +1910,40 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                 <span>Disponible: ${remainingBudgetUsd.toFixed(2)} / ${monthlyBudgetUsd.toFixed(2)} USD</span>
                 <span>Hoy: {user.quota.messagesToday}/{user.quota.dailyLimit}</span>
               </div>
-              {activeEstimate && (
+              {(activeFolderObj || activeSkillsList.length > 0) && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10.5px]">
+          {activeFolderObj && (
+            <button
+              type="button"
+              onClick={() => openEditFolder(activeFolderObj)}
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border font-semibold cursor-pointer ${
+                isDark ? 'bg-[#2a2925] border-[#3b3934] text-[#edece8]' : 'bg-white border-[#dedad0] text-gray-700'
+              }`}
+              title="Editar instrucciones de esta carpeta"
+            >
+              <span>{activeFolderObj.icon}</span>
+              <span>{activeFolderObj.name}</span>
+              {activeFolderObj.instructions ? <span className="text-[#d97757]">· con contexto</span> : null}
+            </button>
+          )}
+          {activeSkillsList.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setSkillMsg(null);
+                setSkillsModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-[#d97757]/40 bg-[#d97757]/10 text-[#d97757] font-semibold cursor-pointer"
+              title="Administrar skills activos"
+            >
+              <Wand2 className="w-3 h-3" />
+              <span>{activeSkillsList.length} skill{activeSkillsList.length > 1 ? 's' : ''} activo{activeSkillsList.length > 1 ? 's' : ''}</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {activeEstimate && (
                 <div className={`text-[10px] px-2 py-1 rounded-lg ${isDark ? 'bg-[#2a2925] text-[#d8d5cc]' : 'bg-[#f5f4ef] text-[#4a473f]'}`}>
                   Con <strong>{activeEstimate.name}</strong>: ~{activeEstimate.estimatedMsgsRemaining.toLocaleString('es-CO')} msgs aprox.
                 </div>
@@ -1651,6 +2066,28 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setSkillMsg(null);
+                setSkillsModalOpen(true);
+              }}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer transition-colors ${
+                activeSkillsList.length > 0
+                  ? 'border-[#d97757]/60 bg-[#d97757]/15 text-[#d97757]'
+                  : isDark ? 'bg-[#2a2925] border-[#3b3934] text-[#edece8] hover:border-[#d97757]/50' : 'bg-white border-[#dedad0] text-gray-800 hover:border-[#d97757]'
+              }`}
+              title="Importar y gestionar Skills de internet o manuales"
+            >
+              <Wand2 className="w-3.5 h-3.5" />
+              <span>Skills</span>
+              {activeSkillsList.length > 0 && (
+                <span className="px-1.5 rounded-full bg-[#d97757] text-white text-[9px]">
+                  {activeSkillsList.length}
+                </span>
+              )}
+            </button>
+
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
@@ -1945,6 +2382,332 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                 Actualizar contraseña
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Folder (Project) Modal */}
+      {folderModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveFolder}
+            className={`w-full max-w-md rounded-2xl border p-5 sm:p-6 shadow-2xl space-y-4 ${bgCard}`}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-sm">
+                {editingFolder ? 'Editar carpeta / proyecto' : 'Nueva carpeta / proyecto'}
+              </h3>
+              <button type="button" onClick={() => setFolderModalOpen(false)} className="cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className={`block text-[11px] font-semibold mb-1.5 ${bgMutedText}`}>Ícono</label>
+              <div className="flex flex-wrap gap-1.5">
+                {['📁', '💻', '📈', '✍️', '🎓', '🧠', '🚀', '⚖️'].map((ic) => (
+                  <button
+                    key={ic}
+                    type="button"
+                    onClick={() => setFolderIconInput(ic)}
+                    className={`px-2.5 py-1.5 rounded-lg border text-sm cursor-pointer ${
+                      folderIconInput === ic
+                        ? 'border-[#d97757] bg-[#d97757]/15'
+                        : isDark ? 'border-[#3b3934]' : 'border-[#dedad0]'
+                    }`}
+                  >
+                    {ic}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className={`block text-[11px] font-semibold mb-1 ${bgMutedText}`}>Nombre de la carpeta</label>
+              <input
+                type="text"
+                required
+                value={folderNameInput}
+                onChange={(e) => setFolderNameInput(e.target.value)}
+                placeholder="Ej. Código React / Marketing / Tesis"
+                className={`w-full px-3 py-2 rounded-xl border text-xs outline-none ${
+                  isDark ? 'bg-[#1e1d1b] border-[#3b3934]' : 'bg-[#faf9f5] border-[#dedad0]'
+                }`}
+              />
+            </div>
+
+            <div>
+              <label className={`block text-[11px] font-semibold mb-1 ${bgMutedText}`}>
+                Instrucciones fijas de esta carpeta (se cachean automáticamente)
+              </label>
+              <textarea
+                rows={4}
+                value={folderInstrInput}
+                onChange={(e) => setFolderInstrInput(e.target.value)}
+                placeholder="Ej. Eres mi arquitecto senior en TypeScript/React. Responde directo al código y sigue nuestras reglas de estilo..."
+                className={`w-full px-3 py-2 rounded-xl border text-xs outline-none resize-none ${
+                  isDark ? 'bg-[#1e1d1b] border-[#3b3934]' : 'bg-[#faf9f5] border-[#dedad0]'
+                }`}
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setFolderModalOpen(false)}
+                className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${isDark ? 'bg-[#35332e]' : 'bg-[#eceae1]'}`}
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={folderSaving}
+                className="px-4 py-2 rounded-xl bg-[#d97757] hover:bg-[#c86646] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {folderSaving ? 'Guardando...' : 'Guardar carpeta'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Skills Modal (Import URL & Manual + List) */}
+      {skillsModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <div className={`w-full max-w-2xl max-h-[90dvh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden ${bgCard}`}>
+            <div className={`px-5 py-3.5 border-b flex items-center justify-between ${isDark ? 'border-[#3b3934]' : 'border-[#dedad0]'}`}>
+              <div className="flex items-center gap-2">
+                <Wand2 className="w-4 h-4 text-[#d97757]" />
+                <h3 className="font-bold text-sm">Skills de Claude (Internet & Personalizados)</h3>
+              </div>
+              <button type="button" onClick={() => setSkillsModalOpen(false)} className="cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
+              {skillMsg && (
+                <div className={`p-2.5 rounded-xl text-xs font-semibold ${skillMsg.type === 'ok' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}`}>
+                  {skillMsg.text}
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setSkillTab('import')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold cursor-pointer ${
+                    skillTab === 'import'
+                      ? 'bg-[#d97757] text-white'
+                      : isDark ? 'bg-[#1e1d1b] text-[#cfccc4]' : 'bg-[#eceae1] text-gray-700'
+                  }`}
+                >
+                  <Globe className="w-3.5 h-3.5" />
+                  <span>Importar desde URL (GitHub / Web)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSkillTab('manual')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold cursor-pointer ${
+                    skillTab === 'manual'
+                      ? 'bg-[#d97757] text-white'
+                      : isDark ? 'bg-[#1e1d1b] text-[#cfccc4]' : 'bg-[#eceae1] text-gray-700'
+                  }`}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Crear manual</span>
+                </button>
+              </div>
+
+              {skillTab === 'import' ? (
+                <form onSubmit={handleImportSkillUrl} className={`p-3.5 rounded-xl border space-y-3 ${isDark ? 'bg-[#1e1d1b] border-[#35332e]' : 'bg-[#faf9f5] border-[#dedad0]'}`}>
+                  <div>
+                    <label className={`block text-[11px] font-semibold mb-1 ${bgMutedText}`}>
+                      URL del Skill (`https://github.com/.../SKILL.md` o enlace raw `.md`)
+                    </label>
+                    <input
+                      type="url"
+                      required
+                      value={skillUrlInput}
+                      onChange={(e) => setSkillUrlInput(e.target.value)}
+                      placeholder="https://github.com/anthropics/skills/blob/main/..."
+                      className={`w-full px-3 py-2 rounded-xl border text-xs outline-none ${
+                        isDark ? 'bg-[#2a2925] border-[#3b3934]' : 'bg-white border-[#dedad0]'
+                      }`}
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className={`block text-[11px] font-semibold mb-1 ${bgMutedText}`}>Nombre opcional</label>
+                      <input
+                        type="text"
+                        value={skillNameInput}
+                        onChange={(e) => setSkillNameInput(e.target.value)}
+                        placeholder="Automático del archivo"
+                        className={`w-full px-3 py-2 rounded-xl border text-xs outline-none ${
+                          isDark ? 'bg-[#2a2925] border-[#3b3934]' : 'bg-white border-[#dedad0]'
+                        }`}
+                      />
+                    </div>
+                    <div>
+                      <label className={`block text-[11px] font-semibold mb-1 ${bgMutedText}`}>Aplicar en</label>
+                      <select
+                        value={skillScopeFolderId}
+                        onChange={(e) => setSkillScopeFolderId(e.target.value)}
+                        className={`w-full px-3 py-2 rounded-xl border text-xs outline-none cursor-pointer ${
+                          isDark ? 'bg-[#2a2925] border-[#3b3934]' : 'bg-white border-[#dedad0]'
+                        }`}
+                      >
+                        <option value="">Global (todos los chats)</option>
+                        {folders.map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.icon} Solo carpeta: {f.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={skillSaving}
+                    className="px-4 py-2 rounded-xl bg-[#d97757] hover:bg-[#c86646] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    {skillSaving ? 'Descargando e importando...' : 'Importar y activar Skill'}
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleCreateManualSkill} className={`p-3.5 rounded-xl border space-y-3 ${isDark ? 'bg-[#1e1d1b] border-[#35332e]' : 'bg-[#faf9f5] border-[#dedad0]'}`}>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className={`block text-[11px] font-semibold mb-1 ${bgMutedText}`}>Nombre del Skill</label>
+                      <input
+                        type="text"
+                        required
+                        value={skillNameInput}
+                        onChange={(e) => setSkillNameInput(e.target.value)}
+                        placeholder="Ej. Auditor SQL / Redactor SEO"
+                        className={`w-full px-3 py-2 rounded-xl border text-xs outline-none ${
+                          isDark ? 'bg-[#2a2925] border-[#3b3934]' : 'bg-white border-[#dedad0]'
+                        }`}
+                      />
+                    </div>
+                    <div>
+                      <label className={`block text-[11px] font-semibold mb-1 ${bgMutedText}`}>Aplicar en</label>
+                      <select
+                        value={skillScopeFolderId}
+                        onChange={(e) => setSkillScopeFolderId(e.target.value)}
+                        className={`w-full px-3 py-2 rounded-xl border text-xs outline-none cursor-pointer ${
+                          isDark ? 'bg-[#2a2925] border-[#3b3934]' : 'bg-white border-[#dedad0]'
+                        }`}
+                      >
+                        <option value="">Global (todos los chats)</option>
+                        {folders.map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.icon} Solo carpeta: {f.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label className={`block text-[11px] font-semibold mb-1 ${bgMutedText}`}>Descripción corta (opcional)</label>
+                    <input
+                      type="text"
+                      value={skillDescInput}
+                      onChange={(e) => setSkillDescInput(e.target.value)}
+                      placeholder="Cuándo o cómo debe usarse este skill"
+                      className={`w-full px-3 py-2 rounded-xl border text-xs outline-none ${
+                        isDark ? 'bg-[#2a2925] border-[#3b3934]' : 'bg-white border-[#dedad0]'
+                      }`}
+                    />
+                  </div>
+                  <div>
+                    <label className={`block text-[11px] font-semibold mb-1 ${bgMutedText}`}>Contenido / Instrucciones (Markdown)</label>
+                    <textarea
+                      required
+                      rows={4}
+                      value={skillContentInput}
+                      onChange={(e) => setSkillContentInput(e.target.value)}
+                      placeholder="Pega aquí el contenido del SKILL.md o tus instrucciones..."
+                      className={`w-full px-3 py-2 rounded-xl border text-xs font-mono outline-none resize-none ${
+                        isDark ? 'bg-[#2a2925] border-[#3b3934]' : 'bg-white border-[#dedad0]'
+                      }`}
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={skillSaving}
+                    className="px-4 py-2 rounded-xl bg-[#d97757] hover:bg-[#c86646] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    {skillSaving ? 'Guardando...' : 'Guardar y activar Skill'}
+                  </button>
+                </form>
+              )}
+
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold">Tus Skills ({skills.length})</span>
+                  <span className={`text-[10px] ${bgMutedText}`}>Se inyectan con Prompt Caching (90% ahorro)</span>
+                </div>
+                {skills.length === 0 ? (
+                  <p className={`text-xs italic py-3 ${bgMutedText}`}>Aún no tienes skills guardados. Importa uno desde GitHub o crea uno arriba.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {skills.map((s) => {
+                      const folderMatch = folders.find((f) => f.id === s.folder_id);
+                      const isOn = Boolean(s.enabled);
+                      return (
+                        <div
+                          key={s.id}
+                          className={`p-3 rounded-xl border flex items-start justify-between gap-3 ${
+                            isDark ? 'bg-[#1e1d1b] border-[#35332e]' : 'bg-[#faf9f5] border-[#dedad0]'
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-xs font-bold">{s.name}</span>
+                              <span className={`px-1.5 py-0.5 rounded text-[9px] font-semibold ${isDark ? 'bg-[#2a2925] text-[#cfccc4]' : 'bg-[#eceae1] text-gray-700'}`}>
+                                {folderMatch ? `${folderMatch.icon} ${folderMatch.name}` : 'Global'}
+                              </span>
+                            </div>
+                            {s.description && <p className={`text-[11px] mt-0.5 line-clamp-2 ${bgMutedText}`}>{s.description}</p>}
+                            {s.source_url && (
+                              <a
+                                href={s.source_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-block text-[10px] text-[#d97757] hover:underline truncate max-w-full mt-0.5"
+                              >
+                                {s.source_url}
+                              </a>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleSkill(s)}
+                              className={`px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer ${
+                                isOn ? 'bg-emerald-500/20 text-emerald-400' : 'bg-gray-500/20 text-gray-400'
+                              }`}
+                            >
+                              {isOn ? 'Activo' : 'Inactivo'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSkill(s.id)}
+                              className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-400 cursor-pointer"
+                              title="Eliminar skill"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       )}
