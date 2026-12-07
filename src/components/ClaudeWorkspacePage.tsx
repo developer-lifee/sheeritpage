@@ -1,0 +1,1776 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowDown,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Code2,
+  Copy,
+  Edit2,
+  Eye,
+  EyeOff,
+  FileText,
+  Key,
+  Lock,
+  LogOut,
+  Menu,
+  Moon,
+  Paperclip,
+  Pause,
+  Pin,
+  Play,
+  Plus,
+  Search,
+  Send,
+  Sliders,
+  Sparkles,
+  Square,
+  Sun,
+  Trash2,
+  X
+} from 'lucide-react';
+
+interface ClaudeModelOption {
+  id: string;
+  name: string;
+  badge?: string;
+  description?: string;
+  supportsVision?: boolean;
+  supportsThinking?: boolean;
+}
+
+interface QuotaInfo {
+  messagesToday: number;
+  dailyLimit: number;
+  messagesRemainingToday: number;
+  tokensMonth: number;
+  monthlyTokenBudget: number;
+  tokensRemainingMonth: number;
+}
+
+interface WorkspaceUser {
+  id: number;
+  username: string;
+  displayName: string;
+  planName: string;
+  status: string;
+  expiresAt: string | null;
+  maxConcurrentSessions: number;
+  allowedModels: ClaudeModelOption[];
+  defaultModel: string;
+  quota: QuotaInfo;
+}
+
+interface ConversationSummary {
+  id: string;
+  title: string;
+  model: string;
+  system_prompt?: string | null;
+  pinned?: number | boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+interface AttachmentItem {
+  name: string;
+  type: string;
+  size: number;
+  dataUrl?: string;
+}
+
+interface ChatMessageItem {
+  id?: number | string;
+  role: 'user' | 'assistant';
+  content: string;
+  thinking?: string | null;
+  attachments?: AttachmentItem[];
+  model?: string;
+  created_at?: string;
+}
+
+interface QueuedPrompt {
+  id: string;
+  text: string;
+  attachments: AttachmentItem[];
+}
+
+interface StyleProfile {
+  tone: string;
+  connectors: string;
+  sample: string;
+}
+
+interface ArtifactState {
+  title: string;
+  language: string;
+  code: string;
+}
+
+const TOKEN_STORAGE_KEY = 'sheerit_claude_token_v1';
+const THEME_STORAGE_KEY = 'sheerit_claude_theme_v1';
+const STYLE_STORAGE_KEY = 'sheerit_claude_style_v1';
+
+const THINKING_LEVELS: Array<'off' | 'low' | 'medium' | 'high'> = ['off', 'low', 'medium', 'high'];
+const THINKING_LABELS: Record<'off' | 'low' | 'medium' | 'high', string> = {
+  off: 'Pensar: Off',
+  low: 'Pensar: Rápido',
+  medium: 'Pensar: Medio',
+  high: 'Pensar: Profundo'
+};
+
+const VERBOSITY_LEVELS: Array<'concise' | 'balanced' | 'detailed'> = ['concise', 'balanced', 'detailed'];
+const VERBOSITY_LABELS: Record<'concise' | 'balanced' | 'detailed', string> = {
+  concise: 'Concisa',
+  balanced: 'Equilibrada',
+  detailed: 'Detallada'
+};
+
+const STARTER_PROMPTS = [
+  {
+    title: 'Redactar documento o correo',
+    prompt: 'Ayúdame a redactar una propuesta comercial persuasiva y clara para un cliente B2B.'
+  },
+  {
+    title: 'Crear página o Artifact visual',
+    prompt: 'Crea una landing page moderna en HTML + CSS en un solo bloque ```html con diseño elegante y limpio.'
+  },
+  {
+    title: 'Depurar y mejorar código',
+    prompt: 'Voy a pegarte un fragmento de código; revisa bugs, rendimiento y dame la versión optimizada.'
+  },
+  {
+    title: 'Resumir PDF o datos',
+    prompt: 'Necesito analizar un documento o archivo que te voy a adjuntar y extraer los puntos accionables.'
+  }
+];
+
+function getApiUrl(): string {
+  if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+    return 'http://localhost:3000';
+  }
+  return typeof window !== 'undefined' ? window.location.origin : 'https://sheerit.co';
+}
+
+function getGreetingByHour(name: string): string {
+  const hr = new Date().getHours();
+  const first = (name || 'hola').trim().split(/\s+/)[0];
+  if (hr < 12) return `Buenos días, ${first}`;
+  if (hr < 19) return `Buenas tardes, ${first}`;
+  return `Buenas noches, ${first}`;
+}
+
+function ClaudeStarburst({ size = 28 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <g stroke="#d97757" strokeWidth="2.1" strokeLinecap="round">
+        <line x1="12" y1="2.2" x2="12" y2="21.8" />
+        <line x1="2.2" y1="12" x2="21.8" y2="12" />
+        <line x1="5.07" y1="5.07" x2="18.93" y2="18.93" />
+        <line x1="18.93" y1="5.07" x2="5.07" y2="18.93" />
+      </g>
+    </svg>
+  );
+}
+
+function formatInlineMarkdown(text: string): React.ReactNode[] {
+  const parts: React.ReactNode[] = [];
+  const regex = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\))/g;
+  let lastIdx = 0;
+  let match: RegExpExecArray | null;
+  let keyCounter = 0;
+
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > lastIdx) {
+      parts.push(text.slice(lastIdx, match.index));
+    }
+    const token = match[0];
+    if (token.startsWith('**') && token.endsWith('**')) {
+      parts.push(<strong key={`b_${keyCounter++}`} className="font-semibold">{token.slice(2, -2)}</strong>);
+    } else if (token.startsWith('`') && token.endsWith('`')) {
+      parts.push(
+        <code
+          key={`c_${keyCounter++}`}
+          className="px-1.5 py-0.5 rounded text-[0.86em] font-mono bg-black/10 dark:bg-white/10"
+        >
+          {token.slice(1, -1)}
+        </code>
+      );
+    } else if (token.startsWith('*') && token.endsWith('*')) {
+      parts.push(<em key={`i_${keyCounter++}`}>{token.slice(1, -1)}</em>);
+    } else if (match[2] && match[3]) {
+      parts.push(
+        <a
+          key={`a_${keyCounter++}`}
+          href={match[3]}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[#d97757] underline underline-offset-2 hover:opacity-80"
+        >
+          {match[2]}
+        </a>
+      );
+    }
+    lastIdx = regex.lastIndex;
+  }
+
+  if (lastIdx < text.length) {
+    parts.push(text.slice(lastIdx));
+  }
+  return parts;
+}
+
+function CodeFenceBlock({
+  language,
+  code,
+  isDark,
+  onOpenArtifact
+}: {
+  language: string;
+  code: string;
+  isDark: boolean;
+  onOpenArtifact: (art: ArtifactState) => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const cleanLang = (language || 'text').toLowerCase().trim();
+  const isArtifactEligible = ['html', 'htm', 'svg', 'jsx', 'tsx', 'react', 'css', 'js', 'javascript', 'python', 'py'].includes(cleanLang) || code.split('\n').length >= 10;
+
+  const handleCopy = () => {
+    navigator.clipboard?.writeText(code).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
+  return (
+    <div
+      className={`my-3 rounded-xl overflow-hidden border ${
+        isDark ? 'bg-[#141311] border-[#35332e]' : 'bg-[#f8f7f3] border-[#e2dfd5]'
+      }`}
+    >
+      <div
+        className={`flex items-center justify-between px-3.5 py-2 text-xs border-b ${
+          isDark ? 'bg-[#1c1b18] border-[#35332e] text-[#b4b0a6]' : 'bg-[#efede5] border-[#e2dfd5] text-[#5c5950]'
+        }`}
+      >
+        <span className="font-mono font-semibold uppercase tracking-wider text-[11px]">{cleanLang || 'código'}</span>
+        <div className="flex items-center gap-2">
+          {isArtifactEligible && (
+            <button
+              type="button"
+              onClick={() =>
+                onOpenArtifact({
+                  title: cleanLang === 'html' || cleanLang === 'svg' ? `Vista Previa (${cleanLang.toUpperCase()})` : `Artifact · ${cleanLang || 'código'}`,
+                  language: cleanLang,
+                  code
+                })
+              }
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#d97757]/15 text-[#d97757] hover:bg-[#d97757]/25 font-semibold text-[11px] transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-3 h-3" />
+              <span>Ver Artifact</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-black/10 dark:hover:bg-white/10 font-medium text-[11px] transition-colors cursor-pointer"
+          >
+            {copied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+            <span>{copied ? 'Copiado' : 'Copiar'}</span>
+          </button>
+        </div>
+      </div>
+      <pre className="p-3.5 overflow-x-auto text-[12.5px] leading-relaxed font-mono">
+        <code>{code}</code>
+      </pre>
+    </div>
+  );
+}
+
+function RichMarkdown({
+  content,
+  isDark,
+  onOpenArtifact
+}: {
+  content: string;
+  isDark: boolean;
+  onOpenArtifact: (art: ArtifactState) => void;
+}) {
+  const segments = useMemo(() => {
+    const out: Array<{ type: 'text' | 'code'; content: string; language?: string }> = [];
+    const fenceRegex = /```([a-zA-Z0-9_+-]*)\n([\s\S]*?)```/g;
+    let last = 0;
+    let m: RegExpExecArray | null;
+    while ((m = fenceRegex.exec(content)) !== null) {
+      if (m.index > last) {
+        out.push({ type: 'text', content: content.slice(last, m.index) });
+      }
+      out.push({ type: 'code', language: m[1] || 'text', content: m[2].replace(/\n$/, '') });
+      last = fenceRegex.lastIndex;
+    }
+    if (last < content.length) {
+      out.push({ type: 'text', content: content.slice(last) });
+    }
+    return out;
+  }, [content]);
+
+  return (
+    <div className="space-y-2 leading-relaxed text-[15px]">
+      {segments.map((seg, idx) => {
+        if (seg.type === 'code') {
+          return (
+            <CodeFenceBlock
+              key={idx}
+              language={seg.language || 'text'}
+              code={seg.content}
+              isDark={isDark}
+              onOpenArtifact={onOpenArtifact}
+            />
+          );
+        }
+
+        const lines = seg.content.split('\n');
+        return (
+          <div key={idx} className="space-y-1.5">
+            {lines.map((line, lIdx) => {
+              const trimmed = line.trim();
+              if (!trimmed) return <div key={lIdx} className="h-1.5" />;
+              if (trimmed.startsWith('### ')) {
+                return <h3 key={lIdx} className="text-base font-bold pt-2">{formatInlineMarkdown(trimmed.slice(4))}</h3>;
+              }
+              if (trimmed.startsWith('## ')) {
+                return <h2 key={lIdx} className="text-lg font-bold pt-2">{formatInlineMarkdown(trimmed.slice(3))}</h2>;
+              }
+              if (trimmed.startsWith('# ')) {
+                return <h1 key={lIdx} className="text-xl font-bold pt-2">{formatInlineMarkdown(trimmed.slice(2))}</h1>;
+              }
+              if (trimmed.startsWith('> ')) {
+                return (
+                  <blockquote
+                    key={lIdx}
+                    className={`pl-3 border-l-2 border-[#d97757] italic ${isDark ? 'text-[#c2beb4]' : 'text-[#5b584f]'}`}
+                  >
+                    {formatInlineMarkdown(trimmed.slice(2))}
+                  </blockquote>
+                );
+              }
+              if (/^[-*•]\s+/.test(trimmed)) {
+                return (
+                  <div key={lIdx} className="flex items-start gap-2 pl-1">
+                    <span className="text-[#d97757] font-bold mt-0.5">•</span>
+                    <div className="flex-1">{formatInlineMarkdown(trimmed.replace(/^[-*•]\s+/, ''))}</div>
+                  </div>
+                );
+              }
+              const ordered = trimmed.match(/^(\d+\.)\s+(.*)$/);
+              if (ordered) {
+                return (
+                  <div key={lIdx} className="flex items-start gap-2 pl-1">
+                    <span className="text-[#d97757] font-semibold min-w-[1.2rem]">{ordered[1]}</span>
+                    <div className="flex-1">{formatInlineMarkdown(ordered[2])}</div>
+                  </div>
+                );
+              }
+              if (trimmed === '---') {
+                return <hr key={lIdx} className={isDark ? 'border-[#35332e] my-2' : 'border-[#e2dfd5] my-2'} />;
+              }
+              return <p key={lIdx} className="whitespace-pre-wrap">{formatInlineMarkdown(line)}</p>;
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => void }) {
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(THEME_STORAGE_KEY);
+      return saved ? saved === 'dark' : true;
+    } catch {
+      return true;
+    }
+  });
+
+  const [token, setToken] = useState<string>(() => {
+    try {
+      return localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+
+  const [user, setUser] = useState<WorkspaceUser | null>(null);
+  const [authChecking, setAuthChecking] = useState<boolean>(Boolean(token));
+  const [apiConfigured, setApiConfigured] = useState<boolean>(true);
+
+  // Login form state
+  const [loginUsername, setLoginUsername] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPass, setShowLoginPass] = useState(false);
+  const [loginError, setLoginError] = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  // Sidebar & conversations
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [chatSearch, setChatSearch] = useState('');
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [activeConvId, setActiveConvId] = useState<string>('');
+  const [editingConvId, setEditingConvId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState('');
+
+  // Chat messages & composer
+  const [messages, setMessages] = useState<ChatMessageItem[]>([]);
+  const [input, setInput] = useState('');
+  const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [selectedModel, setSelectedModel] = useState('claude-sonnet-4-6');
+  const [thinkingLevel, setThinkingLevel] = useState<'off' | 'low' | 'medium' | 'high'>('off');
+  const [verbosity, setVerbosity] = useState<'concise' | 'balanced' | 'detailed'>('balanced');
+  const [customSystemPrompt, setCustomSystemPrompt] = useState('');
+  const [styleProfile, setStyleProfile] = useState<StyleProfile>(() => {
+    try {
+      const raw = localStorage.getItem(STYLE_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : { tone: '', connectors: '', sample: '' };
+    } catch {
+      return { tone: '', connectors: '', sample: '' };
+    }
+  });
+  const [controlsOpen, setControlsOpen] = useState(false);
+
+  // Cola de mensajes mientras responde (de IAOffline)
+  const [messageQueue, setMessageQueue] = useState<QueuedPrompt[]>([]);
+  const [queuePaused, setQueuePaused] = useState(false);
+
+  // Thinking collapsed state & copy tracking
+  const [expandedThinking, setExpandedThinking] = useState<Record<number, boolean>>({});
+  const [copiedMsgIdx, setCopiedMsgIdx] = useState<number | null>(null);
+
+  // Artifacts drawer
+  const [artifact, setArtifact] = useState<ArtifactState | null>(null);
+  const [artifactTab, setArtifactTab] = useState<'preview' | 'code'>('preview');
+
+  // Change password modal
+  const [passModalOpen, setPassModalOpen] = useState(false);
+  const [currentPassInput, setCurrentPassInput] = useState('');
+  const [newPassInput, setNewPassInput] = useState('');
+  const [passMsg, setPassMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // Scroll refs
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const isAutoScrollRef = useRef(true);
+  const [showScrollBtn, setShowScrollBtn] = useState(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, isDark ? 'dark' : 'light');
+    } catch {}
+  }, [isDark]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STYLE_STORAGE_KEY, JSON.stringify(styleProfile));
+    } catch {}
+  }, [styleProfile]);
+
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 210)}px`;
+    }
+  }, [input]);
+
+  const authHeaders = (tok = token) => ({
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${tok}`
+  });
+
+  const loadConversations = async (tok = token) => {
+    try {
+      const res = await fetch(`${getApiUrl()}/api/claude-workspace/conversations`, {
+        headers: { Authorization: `Bearer ${tok}` }
+      });
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.conversations)) {
+        setConversations(data.conversations);
+      }
+    } catch {}
+  };
+
+  // Validate stored token on mount
+  useEffect(() => {
+    if (!token) {
+      setAuthChecking(false);
+      return;
+    }
+    let cancelled = false;
+    setAuthChecking(true);
+    fetch(`${getApiUrl()}/api/claude-workspace/me`, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+      .then((r) => r.json().then((d) => ({ status: r.status, d })))
+      .then(({ status, d }) => {
+        if (cancelled) return;
+        if (status === 200 && d?.success && d.user) {
+          setUser(d.user);
+          setApiConfigured(d.apiConfigured !== false);
+          setSelectedModel(d.user.defaultModel || d.user.allowedModels?.[0]?.id || 'claude-sonnet-4-6');
+          loadConversations(token);
+        } else {
+          localStorage.removeItem(TOKEN_STORAGE_KEY);
+          setToken('');
+          setUser(null);
+          if (d?.message) setLoginError(d.message);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLoginError('No se pudo conectar con el servidor.');
+      })
+      .finally(() => {
+        if (!cancelled) setAuthChecking(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError('');
+    setLoginLoading(true);
+    try {
+      const res = await fetch(`${getApiUrl()}/api/claude-workspace/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: loginUsername.trim(), password: loginPassword })
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        setLoginError(data?.message || 'Credenciales inválidas.');
+        return;
+      }
+      localStorage.setItem(TOKEN_STORAGE_KEY, data.token);
+      setToken(data.token);
+      setUser(data.user);
+      setSelectedModel(data.user.defaultModel || 'claude-sonnet-4-6');
+      setLoginPassword('');
+      loadConversations(data.token);
+    } catch {
+      setLoginError('Error de conexión intentando iniciar sesión.');
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await fetch(`${getApiUrl()}/api/claude-workspace/logout`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+    } catch {}
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    setToken('');
+    setUser(null);
+    setMessages([]);
+    setConversations([]);
+    setActiveConvId('');
+    setArtifact(null);
+  };
+
+  const handleOpenConversation = async (convId: string) => {
+    if (isStreaming) return;
+    setActiveConvId(convId);
+    setArtifact(null);
+    try {
+      const res = await fetch(`${getApiUrl()}/api/claude-workspace/conversations/${convId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (data?.success) {
+        setMessages(data.messages || []);
+        if (data.conversation?.model) setSelectedModel(data.conversation.model);
+        setCustomSystemPrompt(data.conversation?.system_prompt || '');
+        isAutoScrollRef.current = true;
+        setTimeout(() => scrollToBottom(true), 60);
+      }
+    } catch {}
+  };
+
+  const handleNewChat = () => {
+    if (isStreaming) return;
+    setActiveConvId('');
+    setMessages([]);
+    setAttachments([]);
+    setArtifact(null);
+    setInput('');
+  };
+
+  const handleDeleteConversation = async (convId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await fetch(`${getApiUrl()}/api/claude-workspace/conversations/${convId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setConversations((prev) => prev.filter((c) => c.id !== convId));
+      if (activeConvId === convId) {
+        handleNewChat();
+      }
+    } catch {}
+  };
+
+  const handleTogglePin = async (conv: ConversationSummary, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const nextPinned = !Boolean(conv.pinned);
+    try {
+      await fetch(`${getApiUrl()}/api/claude-workspace/conversations/${conv.id}`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify({ pinned: nextPinned })
+      });
+      loadConversations();
+    } catch {}
+  };
+
+  const handleSaveRename = async (convId: string) => {
+    const clean = editingTitle.trim();
+    setEditingConvId(null);
+    if (!clean) return;
+    try {
+      await fetch(`${getApiUrl()}/api/claude-workspace/conversations/${convId}`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify({ title: clean })
+      });
+      setConversations((prev) => prev.map((c) => (c.id === convId ? { ...c, title: clean } : c)));
+    } catch {}
+  };
+
+  const handleScroll = () => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+    isAutoScrollRef.current = dist < 120;
+    setShowScrollBtn(dist > 160);
+  };
+
+  const scrollToBottom = (force = false) => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    if (force || isAutoScrollRef.current) {
+      el.scrollTop = el.scrollHeight;
+    }
+  };
+
+  useEffect(() => {
+    scrollToBottom(false);
+  }, [messages]);
+
+  // Auto-dispatch queued messages once streaming finishes
+  useEffect(() => {
+    if (isStreaming || queuePaused || messageQueue.length === 0) return;
+    const nextItem = messageQueue[0];
+    const t = setTimeout(() => {
+      setMessageQueue((prev) => prev.filter((x) => x.id !== nextItem.id));
+      sendMessageNow(nextItem.text, nextItem.attachments);
+    }, 120);
+    return () => clearTimeout(t);
+  }, [isStreaming, queuePaused, messageQueue]);
+
+  const readFileAsAttachment = (file: File, fallbackPrefix = 'archivo') => {
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const dataUrl = typeof evt.target?.result === 'string' ? evt.target.result : '';
+      if (!dataUrl) return;
+      const name = file.name && file.name !== 'image.png'
+        ? file.name
+        : `${fallbackPrefix}_${Date.now()}.${(file.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`;
+      setAttachments((prev) => [...prev.slice(0, 5), { name, type: file.type || 'application/octet-stream', size: file.size || 0, dataUrl }]);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const cd = e.clipboardData;
+    if (!cd) return;
+    const files: File[] = [];
+    if (cd.items) {
+      for (const item of Array.from(cd.items)) {
+        if (item.kind === 'file' && item.type.startsWith('image/')) {
+          const f = item.getAsFile();
+          if (f) files.push(f);
+        }
+      }
+    }
+    if (files.length > 0) {
+      e.preventDefault();
+      files.forEach((f) => readFileAsAttachment(f, 'captura'));
+    }
+  };
+
+  const sendMessageNow = async (customText?: string, customAtts?: AttachmentItem[]) => {
+    const textToSend = (typeof customText === 'string' ? customText : input).trim();
+    const attsToSend = Array.isArray(customAtts) ? customAtts : [...attachments];
+    if (!textToSend && attsToSend.length === 0) return;
+
+    if (isStreaming) {
+      setMessageQueue((prev) => [
+        ...prev,
+        { id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, text: textToSend, attachments: attsToSend }
+      ]);
+      if (typeof customText !== 'string') {
+        setInput('');
+        setAttachments([]);
+      }
+      return;
+    }
+
+    if (typeof customText !== 'string') {
+      setInput('');
+      setAttachments([]);
+    }
+
+    const userMsg: ChatMessageItem = {
+      role: 'user',
+      content: textToSend || `[Adjunto: ${attsToSend.map((a) => a.name).join(', ')}]`,
+      attachments: attsToSend,
+      created_at: new Date().toISOString()
+    };
+
+    const assistantPlaceholder: ChatMessageItem = {
+      role: 'assistant',
+      content: '',
+      thinking: '',
+      model: selectedModel
+    };
+
+    const assistantIdx = messages.length + 1;
+    setMessages((prev) => [...prev, userMsg, assistantPlaceholder]);
+    setIsStreaming(true);
+    isAutoScrollRef.current = true;
+
+    const ac = new AbortController();
+    abortControllerRef.current = ac;
+
+    try {
+      const response = await fetch(`${getApiUrl()}/api/claude-workspace/chat`, {
+        method: 'POST',
+        headers: authHeaders(),
+        signal: ac.signal,
+        body: JSON.stringify({
+          conversationId: activeConvId || undefined,
+          message: textToSend,
+          model: selectedModel,
+          thinking_level: thinkingLevel,
+          verbosity,
+          style_profile: styleProfile,
+          system_prompt: customSystemPrompt,
+          attachments: attsToSend
+        })
+      });
+
+      if (!response.ok) {
+        let errMsg = `Error HTTP ${response.status}`;
+        try {
+          const errJson = await response.json();
+          errMsg = errJson.message || errMsg;
+        } catch {}
+        throw new Error(errMsg);
+      }
+
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error('Sin stream de respuesta.');
+      const decoder = new TextDecoder('utf-8');
+      let buf = '';
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop() || '';
+
+        for (const raw of lines) {
+          const trimmed = raw.trim();
+          if (!trimmed.startsWith('data: ')) continue;
+          const jsonStr = trimmed.slice(6).trim();
+          if (!jsonStr) continue;
+          try {
+            const evt = JSON.parse(jsonStr);
+            if (evt.type === 'meta' && evt.conversationId) {
+              setActiveConvId(evt.conversationId);
+              loadConversations();
+            } else if (evt.type === 'thinking' && evt.delta) {
+              setMessages((prev) => {
+                const next = [...prev];
+                if (next[assistantIdx]) {
+                  next[assistantIdx] = {
+                    ...next[assistantIdx],
+                    thinking: (next[assistantIdx].thinking || '') + evt.delta
+                  };
+                }
+                return next;
+              });
+            } else if (evt.type === 'token' && evt.delta) {
+              setMessages((prev) => {
+                const next = [...prev];
+                if (next[assistantIdx]) {
+                  next[assistantIdx] = {
+                    ...next[assistantIdx],
+                    content: (next[assistantIdx].content || '') + evt.delta
+                  };
+                }
+                return next;
+              });
+            } else if (evt.type === 'done') {
+              if (evt.quota && user) {
+                setUser((prev) => (prev ? { ...prev, quota: evt.quota } : prev));
+              }
+              loadConversations();
+            } else if (evt.type === 'error') {
+              setMessages((prev) => {
+                const next = [...prev];
+                if (next[assistantIdx]) {
+                  next[assistantIdx] = {
+                    ...next[assistantIdx],
+                    content: `⚠️ ${evt.error || 'Ocurrió un error procesando la respuesta.'}`
+                  };
+                }
+                return next;
+              });
+            }
+          } catch {}
+        }
+      }
+    } catch (err: any) {
+      if (err?.name === 'AbortError') {
+        setQueuePaused(true);
+      } else {
+        setMessages((prev) => {
+          const next = [...prev];
+          if (next[assistantIdx]) {
+            next[assistantIdx] = {
+              ...next[assistantIdx],
+              content: `⚠️ ${err?.message || 'Error de conexión con Claude.'}`
+            };
+          }
+          return next;
+        });
+      }
+    } finally {
+      setIsStreaming(false);
+      abortControllerRef.current = null;
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPassMsg(null);
+    try {
+      const res = await fetch(`${getApiUrl()}/api/claude-workspace/change-password`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ currentPassword: currentPassInput, newPassword: newPassInput })
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        setPassMsg({ type: 'err', text: data?.message || 'No se pudo cambiar la contraseña.' });
+        return;
+      }
+      if (data.token) {
+        localStorage.setItem(TOKEN_STORAGE_KEY, data.token);
+        setToken(data.token);
+      }
+      setPassMsg({ type: 'ok', text: 'Contraseña actualizada correctamente.' });
+      setCurrentPassInput('');
+      setNewPassInput('');
+      setTimeout(() => {
+        setPassModalOpen(false);
+        setPassMsg(null);
+      }, 1200);
+    } catch {
+      setPassMsg({ type: 'err', text: 'Error de conexión.' });
+    }
+  };
+
+  const filteredConversations = useMemo(() => {
+    const q = chatSearch.trim().toLowerCase();
+    if (!q) return conversations;
+    return conversations.filter((c) => c.title.toLowerCase().includes(q));
+  }, [conversations, chatSearch]);
+
+  const groupedConversations = useMemo(() => {
+    const pinned = filteredConversations.filter((c) => Boolean(c.pinned));
+    const todayStr = new Date().toDateString();
+    const today = filteredConversations.filter((c) => !c.pinned && c.updated_at && new Date(c.updated_at).toDateString() === todayStr);
+    const older = filteredConversations.filter((c) => !c.pinned && (!c.updated_at || new Date(c.updated_at).toDateString() !== todayStr));
+    return { pinned, today, older };
+  }, [filteredConversations]);
+
+  // Theme tokens (Claude warm palette)
+  const bgMain = isDark ? 'bg-[#1e1d1b] text-[#edece8]' : 'bg-[#f5f4ef] text-[#1f1e1b]';
+  const bgSidebar = isDark ? 'bg-[#171614] border-[#2e2c28]' : 'bg-[#eceae1] border-[#dedad0]';
+  const bgCard = isDark ? 'bg-[#2a2925] border-[#3b3934]' : 'bg-white border-[#dedad0]';
+  const bgMutedText = isDark ? 'text-[#a39f95]' : 'text-[#6c685f]';
+
+  if (authChecking) {
+    return (
+      <div className={`min-h-screen flex flex-col items-center justify-center gap-3 ${bgMain}`}>
+        <ClaudeStarburst size={36} />
+        <p className={`text-sm font-medium ${bgMutedText}`}>Cargando tu espacio de Claude...</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className={`min-h-screen flex flex-col items-center justify-center px-4 py-10 ${bgMain}`}>
+        <div className={`w-full max-w-md rounded-3xl border p-8 shadow-2xl ${bgCard}`}>
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center gap-2.5">
+              <ClaudeStarburst size={30} />
+              <div>
+                <h1 className="text-xl font-bold tracking-tight" style={{ fontFamily: 'Georgia, Cambria, serif' }}>
+                  Claude Workspace
+                </h1>
+                <p className={`text-xs ${bgMutedText}`}>Acceso privado Sheerit ($60k/mes)</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsDark(!isDark)}
+              className="p-2 rounded-xl hover:bg-black/10 dark:hover:bg-white/10 transition-colors cursor-pointer"
+              title="Cambiar tema"
+            >
+              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+          </div>
+
+          {loginError && (
+            <div className="mb-4 p-3 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-400 text-xs font-medium">
+              {loginError}
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label className={`block text-xs font-semibold mb-1.5 ${bgMutedText}`}>Usuario o correo asignado</label>
+              <input
+                type="text"
+                required
+                autoFocus
+                value={loginUsername}
+                onChange={(e) => setLoginUsername(e.target.value)}
+                placeholder="ej. carlos.perez"
+                className={`w-full px-4 py-3 rounded-xl border text-sm outline-none focus:ring-2 focus:ring-[#d97757]/60 ${
+                  isDark ? 'bg-[#1e1d1b] border-[#3b3934] text-white' : 'bg-[#faf9f5] border-[#d6d2c7] text-gray-900'
+                }`}
+              />
+            </div>
+
+            <div>
+              <label className={`block text-xs font-semibold mb-1.5 ${bgMutedText}`}>Contraseña</label>
+              <div className="relative">
+                <input
+                  type={showLoginPass ? 'text' : 'password'}
+                  required
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="••••••••••••"
+                  className={`w-full pl-4 pr-11 py-3 rounded-xl border text-sm outline-none focus:ring-2 focus:ring-[#d97757]/60 ${
+                    isDark ? 'bg-[#1e1d1b] border-[#3b3934] text-white' : 'bg-[#faf9f5] border-[#d6d2c7] text-gray-900'
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowLoginPass(!showLoginPass)}
+                  className={`absolute right-3 top-1/2 -translate-y-1/2 ${bgMutedText} cursor-pointer`}
+                >
+                  {showLoginPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loginLoading}
+              className="w-full py-3 rounded-xl bg-[#d97757] hover:bg-[#c86646] text-white font-bold text-sm shadow-md transition-all disabled:opacity-50 cursor-pointer"
+            >
+              {loginLoading ? 'Verificando acceso...' : 'Entrar a Claude'}
+            </button>
+          </form>
+
+          <div className={`mt-6 pt-4 border-t ${isDark ? 'border-[#3b3934]' : 'border-[#e2dfd5]'} flex items-center justify-between text-xs ${bgMutedText}`}>
+            <span className="inline-flex items-center gap-1">
+              <Lock className="w-3.5 h-3.5 text-[#d97757]" /> Sesión privada en BD
+            </span>
+            <button
+              type="button"
+              onClick={onNavigateHome}
+              className="hover:underline text-[#d97757] font-semibold cursor-pointer"
+            >
+              Volver a sheerit.co
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const dailyPct = user.quota.dailyLimit > 0
+    ? Math.min(100, Math.round((user.quota.messagesToday / user.quota.dailyLimit) * 100))
+    : 0;
+  const monthlyPct = user.quota.monthlyTokenBudget > 0
+    ? Math.min(100, Math.round((user.quota.tokensMonth / user.quota.monthlyTokenBudget) * 100))
+    : 0;
+
+  const renderConvList = (label: string, items: ConversationSummary[]) => {
+    if (items.length === 0) return null;
+    return (
+      <div className="mb-3">
+        <div className={`px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${bgMutedText}`}>{label}</div>
+        <div className="space-y-0.5">
+          {items.map((c) => {
+            const isActive = activeConvId === c.id;
+            return (
+              <div
+                key={c.id}
+                onClick={() => handleOpenConversation(c.id)}
+                className={`group flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs cursor-pointer transition-colors ${
+                  isActive
+                    ? isDark ? 'bg-[#2a2925] text-white font-semibold' : 'bg-white text-gray-900 font-semibold shadow-sm'
+                    : isDark ? 'hover:bg-[#24221f] text-[#cfccc4]' : 'hover:bg-[#e3e0d5] text-[#3a3832]'
+                }`}
+              >
+                {editingConvId === c.id ? (
+                  <input
+                    type="text"
+                    autoFocus
+                    value={editingTitle}
+                    onChange={(e) => setEditingTitle(e.target.value)}
+                    onBlur={() => handleSaveRename(c.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleSaveRename(c.id);
+                      if (e.key === 'Escape') setEditingConvId(null);
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                    className="flex-1 bg-transparent border-b border-[#d97757] outline-none text-xs"
+                  />
+                ) : (
+                  <span className="flex-1 truncate">{c.title}</span>
+                )}
+                <div className="hidden group-hover:flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={(e) => handleTogglePin(c, e)}
+                    title={c.pinned ? 'Desfijar' : 'Fijar'}
+                    className={`p-1 rounded hover:bg-black/10 dark:hover:bg-white/10 ${c.pinned ? 'text-[#d97757]' : bgMutedText}`}
+                  >
+                    <Pin className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setEditingConvId(c.id);
+                      setEditingTitle(c.title);
+                    }}
+                    title="Renombrar"
+                    className={`p-1 rounded hover:bg-black/10 dark:hover:bg-white/10 ${bgMutedText}`}
+                  >
+                    <Edit2 className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => handleDeleteConversation(c.id, e)}
+                    title="Eliminar"
+                    className="p-1 rounded hover:bg-rose-500/20 text-rose-400"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
+  const renderComposer = (centered = false) => (
+    <div className={`w-full ${centered ? 'max-w-3xl mx-auto' : 'max-w-3xl mx-auto'} rounded-2xl border shadow-lg transition-all ${bgCard}`}>
+      {/* Queue banner (IAOffline) */}
+      {messageQueue.length > 0 && (
+        <div className={`px-3.5 py-2 border-b text-xs flex flex-wrap items-center justify-between gap-2 ${isDark ? 'border-[#3b3934] bg-[#22211e]' : 'border-[#e6e3da] bg-[#faf9f5]'}`}>
+          <span className="font-semibold text-[#d97757]">
+            En cola ({messageQueue.length}): {messageQueue[0].text.slice(0, 48)}{messageQueue[0].text.length > 48 ? '…' : ''}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setQueuePaused(!queuePaused)}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-black/10 dark:bg-white/10 font-semibold cursor-pointer"
+            >
+              {queuePaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
+              <span>{queuePaused ? 'Reanudar' : 'Pausar'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMessageQueue([])}
+              className="text-rose-400 hover:underline cursor-pointer"
+            >
+              Limpiar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Attachment chips */}
+      {attachments.length > 0 && (
+        <div className="px-3.5 pt-3 flex flex-wrap gap-2">
+          {attachments.map((att, idx) => (
+            <div
+              key={idx}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs ${
+                isDark ? 'bg-[#1e1d1b] border-[#3b3934]' : 'bg-[#f5f4ef] border-[#dedad0]'
+              }`}
+            >
+              {att.type.startsWith('image/') && att.dataUrl ? (
+                <img src={att.dataUrl} alt={att.name} className="w-5 h-5 rounded object-cover" />
+              ) : (
+                <FileText className="w-3.5 h-3.5 text-[#d97757]" />
+              )}
+              <span className="max-w-[140px] truncate font-medium">{att.name}</span>
+              <button
+                type="button"
+                onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== idx))}
+                className="hover:text-rose-400 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Style & Custom Instructions popover */}
+      {controlsOpen && (
+        <div className={`px-4 py-3 border-b space-y-3 text-xs ${isDark ? 'border-[#3b3934] bg-[#22211e]' : 'border-[#e6e3da] bg-[#faf9f5]'}`}>
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-[#d97757]">Estilo de Escritura e Instrucciones (IAOffline)</span>
+            <button type="button" onClick={() => setControlsOpen(false)} className="cursor-pointer">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label className={`block text-[11px] font-semibold mb-1 ${bgMutedText}`}>Tono de respuesta</label>
+              <input
+                type="text"
+                value={styleProfile.tone}
+                onChange={(e) => setStyleProfile((p) => ({ ...p, tone: e.target.value }))}
+                placeholder="ej. directo, natural, reflexivo"
+                className={`w-full px-2.5 py-1.5 rounded-lg border text-xs outline-none ${
+                  isDark ? 'bg-[#1e1d1b] border-[#3b3934]' : 'bg-white border-[#dedad0]'
+                }`}
+              />
+            </div>
+            <div>
+              <label className={`block text-[11px] font-semibold mb-1 ${bgMutedText}`}>Conectores preferidos</label>
+              <input
+                type="text"
+                value={styleProfile.connectors}
+                onChange={(e) => setStyleProfile((p) => ({ ...p, connectors: e.target.value }))}
+                placeholder="ej. además, en resumen, mira"
+                className={`w-full px-2.5 py-1.5 rounded-lg border text-xs outline-none ${
+                  isDark ? 'bg-[#1e1d1b] border-[#3b3934]' : 'bg-white border-[#dedad0]'
+                }`}
+              />
+            </div>
+          </div>
+          <div>
+            <label className={`block text-[11px] font-semibold mb-1 ${bgMutedText}`}>Instrucciones permanentes de este chat</label>
+            <textarea
+              rows={2}
+              value={customSystemPrompt}
+              onChange={(e) => setCustomSystemPrompt(e.target.value)}
+              placeholder="Ej. Responde como arquitecto senior en TypeScript o redacta todo para clientes en Colombia..."
+              className={`w-full px-2.5 py-1.5 rounded-lg border text-xs outline-none resize-none ${
+                isDark ? 'bg-[#1e1d1b] border-[#3b3934]' : 'bg-white border-[#dedad0]'
+              }`}
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="px-4 pt-3.5 pb-2">
+        <textarea
+          ref={textareaRef}
+          rows={centered ? 3 : 2}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onPaste={handlePaste}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              sendMessageNow();
+            }
+          }}
+          placeholder="¿En qué te puedo ayudar hoy? (Pega capturas con Ctrl+V o escribe y encola mensajes)"
+          className="w-full bg-transparent outline-none resize-none text-[15px] leading-relaxed placeholder:opacity-55"
+        />
+      </div>
+
+      {/* Bottom toolbar */}
+      <div className="px-3 pb-3 pt-1 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept="image/*,.pdf,.txt,.md,.csv,.json,.js,.jsx,.ts,.tsx,.py,.html,.css,.sql,.xml"
+            className="hidden"
+            onChange={(e) => {
+              Array.from(e.target.files || []).forEach((f) => readFileAsAttachment(f));
+              if (fileInputRef.current) fileInputRef.current.value = '';
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            title="Adjuntar imagen, PDF o código"
+            className={`p-2 rounded-xl border text-xs transition-colors cursor-pointer ${
+              isDark ? 'border-[#3b3934] hover:bg-[#35332e]' : 'border-[#dedad0] hover:bg-[#f0eee6]'
+            }`}
+          >
+            <Paperclip className="w-4 h-4" />
+          </button>
+
+          {/* Thinking slider pill */}
+          <div
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-semibold ${
+              thinkingLevel !== 'off'
+                ? 'border-[#d97757]/50 bg-[#d97757]/10 text-[#d97757]'
+                : isDark ? 'border-[#3b3934] text-[#a39f95]' : 'border-[#dedad0] text-[#6c685f]'
+            }`}
+          >
+            <span>{THINKING_LABELS[thinkingLevel]}</span>
+            <input
+              type="range"
+              min={0}
+              max={3}
+              step={1}
+              value={THINKING_LEVELS.indexOf(thinkingLevel)}
+              onChange={(e) => setThinkingLevel(THINKING_LEVELS[parseInt(e.target.value, 10)])}
+              className="w-12 accent-[#d97757] cursor-pointer"
+              title="Nivel de pensamiento extendido"
+            />
+          </div>
+
+          {/* Verbosity slider pill */}
+          <div
+            className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-semibold ${
+              isDark ? 'border-[#3b3934] text-[#a39f95]' : 'border-[#dedad0] text-[#6c685f]'
+            }`}
+          >
+            <span>{VERBOSITY_LABELS[verbosity]}</span>
+            <input
+              type="range"
+              min={0}
+              max={2}
+              step={1}
+              value={VERBOSITY_LEVELS.indexOf(verbosity)}
+              onChange={(e) => setVerbosity(VERBOSITY_LEVELS[parseInt(e.target.value, 10)])}
+              className="w-10 accent-[#d97757] cursor-pointer"
+              title="Extensión de respuesta"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setControlsOpen(!controlsOpen)}
+            title="Estilo e instrucciones"
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold cursor-pointer ${
+              controlsOpen
+                ? 'border-[#d97757] bg-[#d97757]/15 text-[#d97757]'
+                : isDark ? 'border-[#3b3934] hover:bg-[#35332e]' : 'border-[#dedad0] hover:bg-[#f0eee6]'
+            }`}
+          >
+            <Sliders className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Estilo</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {/* Model dropdown */}
+          <select
+            value={selectedModel}
+            onChange={(e) => setSelectedModel(e.target.value)}
+            className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold outline-none cursor-pointer ${
+              isDark ? 'bg-[#1e1d1b] border-[#3b3934] text-[#edece8]' : 'bg-[#faf9f5] border-[#dedad0] text-gray-800'
+            }`}
+          >
+            {(user.allowedModels || []).map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+
+          {isStreaming ? (
+            <div className="flex items-center gap-1.5">
+              {(input.trim() || attachments.length > 0) && (
+                <button
+                  type="button"
+                  onClick={() => sendMessageNow()}
+                  title="Encolar mensaje para enviar al terminar"
+                  className="px-3 py-2 rounded-xl bg-[#d97757]/20 text-[#d97757] font-bold text-xs cursor-pointer"
+                >
+                  + Cola
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => abortControllerRef.current?.abort()}
+                title="Detener generación"
+                className="p-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white transition-colors cursor-pointer"
+              >
+                <Square className="w-4 h-4 fill-current" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={!input.trim() && attachments.length === 0}
+              onClick={() => sendMessageNow()}
+              className="p-2.5 rounded-xl bg-[#d97757] hover:bg-[#c86646] disabled:opacity-35 text-white transition-all shadow-sm cursor-pointer"
+              title="Enviar (Enter)"
+            >
+              <Send className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className={`h-screen w-screen overflow-hidden flex ${bgMain}`}>
+      {/* Left Sidebar */}
+      {sidebarOpen && (
+        <aside className={`w-72 shrink-0 border-r flex flex-col justify-between ${bgSidebar}`}>
+          <div className="p-3 flex flex-col min-h-0 flex-1">
+            <div className="flex items-center justify-between gap-2 px-1 mb-3">
+              <div className="flex items-center gap-2">
+                <ClaudeStarburst size={22} />
+                <span className="text-base font-bold tracking-tight" style={{ fontFamily: 'Georgia, Cambria, serif' }}>
+                  Claude
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(false)}
+                className={`p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 ${bgMutedText} cursor-pointer`}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleNewChat}
+              className="w-full mb-3 py-2.5 px-3 rounded-xl bg-[#d97757] hover:bg-[#c86646] text-white text-xs font-bold flex items-center gap-2 shadow-sm transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Nuevo chat</span>
+            </button>
+
+            <div className={`relative mb-3 rounded-xl border ${isDark ? 'bg-[#1e1d1b] border-[#2e2c28]' : 'bg-white border-[#dedad0]'}`}>
+              <Search className={`w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 ${bgMutedText}`} />
+              <input
+                type="text"
+                value={chatSearch}
+                onChange={(e) => setChatSearch(e.target.value)}
+                placeholder="Buscar chats..."
+                className="w-full pl-8 pr-3 py-1.5 bg-transparent text-xs outline-none"
+              />
+            </div>
+
+            <div className="flex-1 overflow-y-auto pr-1">
+              {conversations.length === 0 ? (
+                <p className={`text-xs px-2 py-4 italic ${bgMutedText}`}>Tus conversaciones aparecerán aquí.</p>
+              ) : (
+                <>
+                  {renderConvList('Fijados', groupedConversations.pinned)}
+                  {renderConvList('Hoy', groupedConversations.today)}
+                  {renderConvList('Anteriores', groupedConversations.older)}
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* User Quota & Account Footer */}
+          <div className={`p-3 border-t space-y-3 ${isDark ? 'border-[#2e2c28]' : 'border-[#dedad0]'}`}>
+            <div className={`p-2.5 rounded-xl border text-[11px] space-y-2 ${isDark ? 'bg-[#1e1d1b] border-[#2e2c28]' : 'bg-white border-[#dedad0]'}`}>
+              <div className="flex justify-between font-semibold">
+                <span>Mensajes hoy</span>
+                <span>{user.quota.messagesToday} / {user.quota.dailyLimit}</span>
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-black/15 dark:bg-white/10 overflow-hidden">
+                <div className="h-full bg-[#d97757]" style={{ width: `${dailyPct}%` }} />
+              </div>
+              <div className="flex justify-between text-[10px] opacity-80">
+                <span>Tokens mes</span>
+                <span>{Math.round(user.quota.tokensMonth / 1000)}k / {Math.round(user.quota.monthlyTokenBudget / 1000)}k ({monthlyPct}%)</span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-xs font-bold truncate">{user.displayName}</div>
+                <div className={`text-[10px] truncate ${bgMutedText}`}>{user.planName}</div>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsDark(!isDark)}
+                  title="Tema claro / oscuro"
+                  className={`p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 ${bgMutedText} cursor-pointer`}
+                >
+                  {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPassModalOpen(true)}
+                  title="Cambiar contraseña"
+                  className={`p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 ${bgMutedText} cursor-pointer`}
+                >
+                  <Key className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  title="Cerrar sesión"
+                  className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-400 cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </aside>
+      )}
+
+      {/* Center Chat Area */}
+      <main className="flex-1 flex flex-col min-w-0 relative">
+        {/* Top bar */}
+        <header className={`h-13 shrink-0 px-4 py-2.5 border-b flex items-center justify-between gap-3 ${isDark ? 'border-[#2e2c28]' : 'border-[#dedad0]'}`}>
+          <div className="flex items-center gap-2.5 min-w-0">
+            {!sidebarOpen && (
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                className={`p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer`}
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+            )}
+            <ClaudeStarburst size={20} />
+            <span className="text-sm font-bold truncate" style={{ fontFamily: 'Georgia, Cambria, serif' }}>
+              {conversations.find((c) => c.id === activeConvId)?.title || 'Claude Workspace · Sheerit'}
+            </span>
+          </div>
+
+          {!apiConfigured && (
+            <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-400 text-[11px] font-bold">
+              API Key pendiente en panel admin
+            </span>
+          )}
+        </header>
+
+        {messages.length === 0 ? (
+          <div className="flex-1 overflow-y-auto flex flex-col items-center justify-center px-4 py-10">
+            <div className="w-full max-w-3xl space-y-6">
+              <div className="flex flex-col items-center text-center space-y-3">
+                <ClaudeStarburst size={40} />
+                <h1
+                  className="text-3xl sm:text-4xl font-normal tracking-tight"
+                  style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                >
+                  {getGreetingByHour(user.displayName)}
+                </h1>
+              </div>
+
+              {renderComposer(true)}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {STARTER_PROMPTS.map((item, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => sendMessageNow(item.prompt, [])}
+                    className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
+                      isDark
+                        ? 'bg-[#252420] border-[#35332e] hover:border-[#d97757]/60'
+                        : 'bg-white border-[#dedad0] hover:border-[#d97757]'
+                    }`}
+                  >
+                    <div className="text-xs font-bold mb-1">{item.title}</div>
+                    <div className={`text-[11px] line-clamp-2 ${bgMutedText}`}>{item.prompt}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div
+              ref={scrollContainerRef}
+              onScroll={handleScroll}
+              className="flex-1 overflow-y-auto px-4 sm:px-6 py-6 space-y-6"
+            >
+              <div className="max-w-3xl mx-auto space-y-6">
+                {messages.map((msg, idx) => {
+                  const isUser = msg.role === 'user';
+                  const hasThinking = Boolean(msg.thinking && msg.thinking.trim());
+                  const isThinkingOpen = expandedThinking[idx] ?? false;
+
+                  if (isUser) {
+                    return (
+                      <div key={idx} className="flex justify-end">
+                        <div
+                          className={`max-w-[85%] rounded-2xl px-4 py-3 text-[15px] leading-relaxed shadow-sm ${
+                            isDark ? 'bg-[#2f2e29] text-[#f5f4ef]' : 'bg-[#e7e4d8] text-[#1f1e1b]'
+                          }`}
+                        >
+                          {msg.attachments && msg.attachments.length > 0 && (
+                            <div className="flex flex-wrap gap-2 mb-2">
+                              {msg.attachments.map((att, aIdx) => (
+                                <div key={aIdx} className="rounded-lg overflow-hidden border border-black/15 dark:border-white/15">
+                                  {att.dataUrl && att.type?.startsWith('image/') ? (
+                                    <img src={att.dataUrl} alt={att.name} className="max-h-40 object-contain" />
+                                  ) : (
+                                    <div className="px-2.5 py-1 text-xs flex items-center gap-1.5">
+                                      <FileText className="w-3.5 h-3.5 text-[#d97757]" />
+                                      <span>{att.name}</span>
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          <p className="whitespace-pre-wrap">{msg.content}</p>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div key={idx} className="flex items-start gap-3.5">
+                      <div className="pt-1 shrink-0">
+                        <ClaudeStarburst size={22} />
+                      </div>
+                      <div className="flex-1 min-w-0 space-y-2">
+                        {hasThinking && (
+                          <div
+                            className={`rounded-xl border overflow-hidden ${
+                              isDark ? 'bg-[#24231f] border-[#35332e]' : 'bg-[#efede5] border-[#dedad0]'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setExpandedThinking((p) => ({ ...p, [idx]: !isThinkingOpen }))}
+                              className={`w-full px-3 py-2 text-xs font-semibold flex items-center justify-between cursor-pointer ${bgMutedText}`}
+                            >
+                              <span>Proceso de pensamiento</span>
+                              {isThinkingOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                            </button>
+                            {isThinkingOpen && (
+                              <div className={`px-3 pb-3 text-xs whitespace-pre-wrap font-mono leading-relaxed ${bgMutedText}`}>
+                                {msg.thinking}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {msg.content ? (
+                          <RichMarkdown
+                            content={msg.content}
+                            isDark={isDark}
+                            onOpenArtifact={(art) => {
+                              setArtifact(art);
+                              setArtifactTab(
+                                art.language === 'html' || art.language === 'htm' || art.language === 'svg'
+                                  ? 'preview'
+                                  : 'code'
+                              );
+                            }}
+                          />
+                        ) : (
+                          <div className={`text-xs italic ${bgMutedText}`}>Escribiendo respuesta...</div>
+                        )}
+
+                        {msg.content && !isStreaming && (
+                          <div className="pt-1 flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(msg.content).catch(() => {});
+                                setCopiedMsgIdx(idx);
+                                setTimeout(() => setCopiedMsgIdx(null), 1800);
+                              }}
+                              className={`inline-flex items-center gap-1 text-[11px] hover:underline cursor-pointer ${bgMutedText}`}
+                            >
+                              {copiedMsgIdx === idx ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                              <span>{copiedMsgIdx === idx ? 'Copiado' : 'Copiar respuesta'}</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {showScrollBtn && (
+              <button
+                type="button"
+                onClick={() => scrollToBottom(true)}
+                className={`absolute bottom-36 right-8 p-2.5 rounded-full border shadow-lg cursor-pointer ${bgCard}`}
+                title="Ir al final"
+              >
+                <ArrowDown className="w-4 h-4" />
+              </button>
+            )}
+
+            <div className="px-4 sm:px-6 pb-4 pt-2 shrink-0">
+              {renderComposer(false)}
+            </div>
+          </>
+        )}
+      </main>
+
+      {/* Right Artifacts Drawer */}
+      {artifact && (
+        <aside className={`w-full md:w-[44%] lg:w-[42%] shrink-0 border-l flex flex-col ${bgSidebar}`}>
+          <div className={`px-4 py-3 border-b flex items-center justify-between gap-2 ${isDark ? 'border-[#2e2c28]' : 'border-[#dedad0]'}`}>
+            <div className="flex items-center gap-2 min-w-0">
+              <Code2 className="w-4 h-4 text-[#d97757] shrink-0" />
+              <span className="text-xs font-bold truncate">{artifact.title}</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {(artifact.language === 'html' || artifact.language === 'htm' || artifact.language === 'svg') && (
+                <div className={`inline-flex rounded-lg p-0.5 border text-[11px] font-semibold ${isDark ? 'border-[#35332e] bg-[#1e1d1b]' : 'border-[#dedad0] bg-white'}`}>
+                  <button
+                    type="button"
+                    onClick={() => setArtifactTab('preview')}
+                    className={`px-2 py-0.5 rounded-md cursor-pointer ${artifactTab === 'preview' ? 'bg-[#d97757] text-white' : ''}`}
+                  >
+                    Vista previa
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setArtifactTab('code')}
+                    className={`px-2 py-0.5 rounded-md cursor-pointer ${artifactTab === 'code' ? 'bg-[#d97757] text-white' : ''}`}
+                  >
+                    Código
+                  </button>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => navigator.clipboard?.writeText(artifact.code).catch(() => {})}
+                className={`p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 ${bgMutedText} cursor-pointer`}
+                title="Copiar código"
+              >
+                <Copy className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setArtifact(null)}
+                className={`p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 ${bgMutedText} cursor-pointer`}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-auto p-3">
+            {artifactTab === 'preview' && (artifact.language === 'html' || artifact.language === 'htm' || artifact.language === 'svg') ? (
+              <iframe
+                title={artifact.title}
+                sandbox="allow-scripts"
+                srcDoc={
+                  artifact.language === 'svg'
+                    ? `<!doctype html><html><body style="margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#ffffff;">${artifact.code}</body></html>`
+                    : artifact.code
+                }
+                className="w-full h-full rounded-xl border bg-white"
+              />
+            ) : (
+              <pre className={`p-4 rounded-xl text-xs font-mono leading-relaxed overflow-auto ${isDark ? 'bg-[#141311] text-[#edece8]' : 'bg-white text-gray-900 border'}`}>
+                <code>{artifact.code}</code>
+              </pre>
+            )}
+          </div>
+        </aside>
+      )}
+
+      {/* Change password modal */}
+      {passModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className={`w-full max-w-sm rounded-2xl border p-6 shadow-2xl space-y-4 ${bgCard}`}>
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-sm">Cambiar mi contraseña</h3>
+              <button type="button" onClick={() => setPassModalOpen(false)} className="cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {passMsg && (
+              <div className={`p-2.5 rounded-xl text-xs font-semibold ${passMsg.type === 'ok' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}`}>
+                {passMsg.text}
+              </div>
+            )}
+
+            <form onSubmit={handleChangePassword} className="space-y-3">
+              <input
+                type="password"
+                required
+                value={currentPassInput}
+                onChange={(e) => setCurrentPassInput(e.target.value)}
+                placeholder="Contraseña actual"
+                className={`w-full px-3 py-2 rounded-xl border text-xs outline-none ${
+                  isDark ? 'bg-[#1e1d1b] border-[#3b3934]' : 'bg-[#faf9f5] border-[#dedad0]'
+                }`}
+              />
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={newPassInput}
+                onChange={(e) => setNewPassInput(e.target.value)}
+                placeholder="Nueva contraseña (mín. 6 caracteres)"
+                className={`w-full px-3 py-2 rounded-xl border text-xs outline-none ${
+                  isDark ? 'bg-[#1e1d1b] border-[#3b3934]' : 'bg-[#faf9f5] border-[#dedad0]'
+                }`}
+              />
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-xl bg-[#d97757] hover:bg-[#c86646] text-white font-bold text-xs cursor-pointer"
+              >
+                Actualizar contraseña
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

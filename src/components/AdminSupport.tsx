@@ -24,6 +24,7 @@ import RpaAutomatorView from './RpaAutomatorView';
 import { WebSalesView } from './WebSalesView';
 import { AccountingView } from './AccountingView';
 import { SaasBotsAdminTab } from './SaasBotsAdminTab';
+import { ClaudeUsersAdminTab } from './ClaudeUsersAdminTab';
 import { RemindersView } from './RemindersView';
 import { AIPanelAssistant } from './AIPanelAssistant';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -81,7 +82,7 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
       console.error("Failed to write frontend audit log:", e);
     }
   };
-  type AdminTabId = 'support' | 'db' | 'studio' | 'historical_rescue' | 'netflix' | 'stats' | 'sales' | 'tickets' | 'gpt' | 'emails' | 'inventory' | 'availability' | 'alerts' | 'schedule' | 'payments' | 'streaming' | 'policies' | 'whatsapp' | 'prompts' | 'rpa' | 'web_sales' | 'accounting' | 'reminders' | 'saas_bots';
+  type AdminTabId = 'support' | 'db' | 'studio' | 'historical_rescue' | 'netflix' | 'stats' | 'sales' | 'tickets' | 'gpt' | 'emails' | 'inventory' | 'availability' | 'alerts' | 'schedule' | 'payments' | 'streaming' | 'policies' | 'whatsapp' | 'prompts' | 'rpa' | 'web_sales' | 'accounting' | 'reminders' | 'saas_bots' | 'claude_users';
   type AccountingSubView = 'excel' | 'projections' | 'real' | 'payments' | 'refunds' | 'saas';
   type NavGroupId = 'operacion' | 'stock' | 'finanzas' | 'bots' | 'equipo' | 'datos';
 
@@ -431,6 +432,7 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
       icon: Bot,
       items: [
         { id: 'saas_bots', label: 'Bots SaaS (/mi-bot)', groupId: 'bots', kind: 'tab', tabId: 'saas_bots', icon: Bot, accentClass: 'text-teal-700 dark:text-teal-300 bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/30', keywords: ['saas', 'kromex', 'mi-bot', 'tickets saas', 'bugs', 'clientes saas', 'bot studio'] },
+        { id: 'claude_users', label: 'Claude Workspace ($60k)', groupId: 'bots', kind: 'tab', tabId: 'claude_users', icon: Sparkles, adminOnly: true, accentClass: 'text-[#d97757] bg-[#d97757]/10 hover:bg-[#d97757]/20 border border-[#d97757]/30', keywords: ['claude', 'workspace', '60k', 'usuarios', 'anthropic', 'api key'] },
         { id: 'whatsapp', label: 'Conexión WhatsApp', groupId: 'bots', kind: 'tab', tabId: 'whatsapp', icon: Smartphone, adminOnly: true, keywords: ['qr', 'sesion', 'wwebjs', 'reconectar'] },
         { id: 'prompts', label: 'Prompts IA', groupId: 'bots', kind: 'tab', tabId: 'prompts', icon: Settings, adminOnly: true, keywords: ['ia', 'system prompt', 'gemini', 'deepseek', 'reglas'] },
         { id: 'rpa', label: 'RPA Automator', groupId: 'bots', kind: 'tab', tabId: 'rpa', icon: Cpu, keywords: ['scribe', 'puppeteer', 'recetas', 'automatizacion'] },
@@ -825,6 +827,14 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
         <div className={activeTab === 'saas_bots' ? '' : 'hidden'}>
           <ErrorBoundary fallbackTitle="Clientes SaaS (/mi-bot)">
             <SaasBotsAdminTab adminPassword={adminPassword} />
+          </ErrorBoundary>
+        </div>
+      )}
+
+      {visitedTabs.has('claude_users') && (
+        <div className={activeTab === 'claude_users' ? '' : 'hidden'}>
+          <ErrorBoundary fallbackTitle="Claude Workspace ($60k)">
+            <ClaudeUsersAdminTab />
           </ErrorBoundary>
         </div>
       )}

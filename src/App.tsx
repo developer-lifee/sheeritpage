@@ -29,6 +29,7 @@ import { StoreBuilderPage } from './components/StoreBuilderPage';
 import { TenantStorefrontPage } from './components/TenantStorefrontPage';
 import { BotStudioPage } from './components/BotStudioPage';
 import { VideoExamplesHomeStrip, VideoReelsShowcasePage } from './components/VideoReelsShowcasePage';
+import { ClaudeWorkspacePage } from './components/ClaudeWorkspacePage';
 import { useDarkMode } from './hooks/useDarkMode';
 import { Search, ShoppingCart, Lock, AlertCircle, Globe } from 'lucide-react';
 import { ComboCartProvider, useComboCart } from './hooks/useComboCart';
@@ -57,7 +58,7 @@ interface Platform {
   incident?: string;
 }
 
-export type ViewState = 'home' | 'support' | 'admin' | 'verificar' | 'servicios' | 'software' | 'raytracing-support' | 'raytracing-privacy' | 'lumi-privacy' | 'pueblapp-support' | 'pueblapp-privacy' | 'portafolio' | 'evaluacion' | 'crear' | 'tienda' | 'mibot' | 'videos';
+export type ViewState = 'home' | 'support' | 'admin' | 'verificar' | 'servicios' | 'software' | 'raytracing-support' | 'raytracing-privacy' | 'lumi-privacy' | 'pueblapp-support' | 'pueblapp-privacy' | 'portafolio' | 'evaluacion' | 'crear' | 'tienda' | 'mibot' | 'videos' | 'claude';
 
 const AUTHORIZED_ADVISORS: { [email: string]: string } = {
   'esclepiades@hotmail.com': 'Esclepiades',
@@ -493,6 +494,7 @@ function AppContent() {
     if (path === '/mis-servicios') return 'servicios';
     if (path === '/software' || path === '/modulos' || path === '/suite' || path === '/bot-modulos') return 'software';
     if (path === '/videos' || path === '/cideos' || path === '/reels' || path === '/videos-pareja') return 'videos';
+    if (path === '/claude' || path === '/claude-ai' || path === '/claude-pro' || path === '/workspace') return 'claude';
     if (path === '/portafolio' || path === '/portfolio' || path === '/proyectos' || path === '/trabajos') return 'portafolio';
     if (path === '/support/raytracinggame') return 'raytracing-support';
     if (path === '/support/raytracinggame/privacy') return 'raytracing-privacy';
@@ -559,6 +561,8 @@ function AppContent() {
       setCurrentView('software');
     } else if (path === '/videos' || path === '/cideos' || path === '/reels' || path === '/videos-pareja') {
       setCurrentView('videos');
+    } else if (path === '/claude' || path === '/claude-ai' || path === '/claude-pro' || path === '/workspace') {
+      setCurrentView('claude');
     } else if (path === '/portafolio' || path === '/portfolio' || path === '/proyectos' || path === '/trabajos') {
       setCurrentView('portafolio');
     } else if (path === '/support/raytracinggame') {
@@ -601,6 +605,8 @@ function AppContent() {
         setCurrentView('software');
       } else if (currentPath === '/videos' || currentPath === '/cideos' || currentPath === '/reels' || currentPath === '/videos-pareja') {
         setCurrentView('videos');
+      } else if (currentPath === '/claude' || currentPath === '/claude-ai' || currentPath === '/claude-pro' || currentPath === '/workspace') {
+        setCurrentView('claude');
       } else if (currentPath === '/portafolio' || currentPath === '/portfolio' || currentPath === '/proyectos' || currentPath === '/trabajos') {
         setCurrentView('portafolio');
       } else if (currentPath === '/support/raytracinggame') {
@@ -640,6 +646,7 @@ function AppContent() {
     else if (view === 'servicios') path = '/mis-servicios';
     else if (view === 'software') path = '/software';
     else if (view === 'videos') path = '/videos';
+    else if (view === 'claude') path = '/claude';
     else if (view === 'portafolio') path = '/portafolio';
     else if (view === 'raytracing-support') path = '/support/raytracinggame';
     else if (view === 'raytracing-privacy') path = '/support/raytracinggame/privacy';
@@ -841,22 +848,24 @@ function AppContent() {
 
 
   return (
-    <div className={`min-h-screen ${currentView === 'mibot' ? 'bg-slate-100 dark:bg-slate-950' : 'bg-gray-50 dark:bg-gray-900'} transition-all duration-300 ${isComboOpen && currentView !== 'mibot' ? 'md:pr-96' : ''}`}>
-      <Navbar 
-        isDark={isDark} 
-        toggleDark={() => toggleDark(!isDark)} 
-        onNavigate={navigateTo}
-        currentView={currentView}
-        agentEmail={isAdminAuth ? (localStorage.getItem('ticket_agent_email') || '') : undefined}
-        agentName={isAdminAuth ? (localStorage.getItem('ticket_agent_name') || '') : undefined}
-        onLogout={isAdminAuth ? () => {
-          localStorage.removeItem('ticket_agent_email');
-          localStorage.removeItem('ticket_agent_name');
-          localStorage.removeItem('ticket_agent_password');
-          localStorage.removeItem('ticket_agent_token');
-          setIsAdminAuth(false);
-        } : undefined}
-      />
+    <div className={`min-h-screen ${currentView === 'mibot' ? 'bg-slate-100 dark:bg-slate-950' : currentView === 'claude' ? 'bg-[#1e1d1b]' : 'bg-gray-50 dark:bg-gray-900'} transition-all duration-300 ${isComboOpen && currentView !== 'mibot' && currentView !== 'claude' ? 'md:pr-96' : ''}`}>
+      {currentView !== 'claude' && (
+        <Navbar 
+          isDark={isDark} 
+          toggleDark={() => toggleDark(!isDark)} 
+          onNavigate={navigateTo}
+          currentView={currentView}
+          agentEmail={isAdminAuth ? (localStorage.getItem('ticket_agent_email') || '') : undefined}
+          agentName={isAdminAuth ? (localStorage.getItem('ticket_agent_name') || '') : undefined}
+          onLogout={isAdminAuth ? () => {
+            localStorage.removeItem('ticket_agent_email');
+            localStorage.removeItem('ticket_agent_name');
+            localStorage.removeItem('ticket_agent_password');
+            localStorage.removeItem('ticket_agent_token');
+            setIsAdminAuth(false);
+          } : undefined}
+        />
+      )}
       
       {currentView === 'home' && (
         <>
@@ -949,6 +958,12 @@ function AppContent() {
         </ErrorBoundary>
       )}
 
+      {currentView === 'claude' && (
+        <ErrorBoundary fallbackTitle="Claude Workspace">
+          <ClaudeWorkspacePage onNavigateHome={() => navigateTo('home')} />
+        </ErrorBoundary>
+      )}
+
       {currentView === 'raytracing-support' && (
         <RayTracingSupportPage />
       )}
@@ -1038,14 +1053,14 @@ function AppContent() {
           <ReviewsSection />
         </>
       )}
-      {currentView !== 'admin' && <Footer />}
-      {currentView !== 'admin' && <WhatsAppButton />}
+      {currentView !== 'admin' && currentView !== 'claude' && <Footer />}
+      {currentView !== 'admin' && currentView !== 'claude' && <WhatsAppButton />}
       
       {/* Floating Custom Combo Cart Button */}
-      {currentView !== 'mibot' && <FloatingCartButton />}
+      {currentView !== 'mibot' && currentView !== 'claude' && <FloatingCartButton />}
       
       {/* Global Combo Cart Modal */}
-      {currentView !== 'mibot' && <ComboMenu />}
+      {currentView !== 'mibot' && currentView !== 'claude' && <ComboMenu />}
 
       {/* Modal Simulador Interactivo Global */}
       <WhatsAppBotSimulatorModal
