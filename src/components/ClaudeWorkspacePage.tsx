@@ -1481,13 +1481,26 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   const dailyPct = user.quota.dailyLimit > 0
     ? Math.min(100, Math.round((user.quota.messagesToday / user.quota.dailyLimit) * 100))
     : 0;
+  const usdToCop = user.quota.usdToCop ?? 4200;
   const monthlyBudgetUsd = user.quota.monthlyBudgetUsd ?? 23.81;
   const monthlyBudgetCop = user.quota.monthlyBudgetCop ?? 100000;
   const costMonthUsd = user.quota.costMonthUsd ?? 0;
+  const costMonthCop = user.quota.costMonthCop ?? Math.round(costMonthUsd * usdToCop);
   const remainingBudgetUsd = user.quota.remainingBudgetUsd ?? Math.max(0, monthlyBudgetUsd - costMonthUsd);
-  const remainingBudgetCop = user.quota.remainingBudgetCop ?? Math.max(0, Math.round(remainingBudgetUsd * (user.quota.usdToCop ?? 4200)));
+  const remainingBudgetCop = user.quota.remainingBudgetCop ?? Math.max(0, Math.round(remainingBudgetUsd * usdToCop));
   const budgetUsedPct = user.quota.budgetUsedPct ?? (monthlyBudgetUsd > 0 ? Math.min(100, Math.round((costMonthUsd / monthlyBudgetUsd) * 1000) / 10) : 0);
   const remainingBudgetPct = Math.max(0, Math.min(100, Math.round((100 - budgetUsedPct) * 10) / 10));
+
+  // Pronóstico de gasto día a día vs promedio ideal mensual (hora Colombia UTC-5)
+  const nowBogota = new Date(Date.now() - 5 * 3600 * 1000);
+  const dayOfMonth = Math.max(1, nowBogota.getUTCDate());
+  const totalDaysInMonth = new Date(Date.UTC(nowBogota.getUTCFullYear(), nowBogota.getUTCMonth() + 1, 0)).getUTCDate();
+  const idealDailyCop = monthlyBudgetCop / totalDaysInMonth;
+  const actualDailyCop = costMonthCop / dayOfMonth;
+  const projectedMonthCop = Math.round(actualDailyCop * totalDaysInMonth);
+  const paceDeltaCop = projectedMonthCop - monthlyBudgetCop;
+  const dailyDeltaCop = Math.round(actualDailyCop - idealDailyCop);
+  const paceDeltaPct = monthlyBudgetCop > 0 ? Math.round((Math.abs(paceDeltaCop) / monthlyBudgetCop) * 100) : 0;
   const modelEstimates = user.quota.modelEstimates ?? [];
   const activeEstimate = modelEstimates.find((e) => e.modelId === selectedModel) || modelEstimates[0];
   const haikuEstimate = modelEstimates.find((e) => e.modelId.includes('haiku'));
@@ -2121,6 +2134,49 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
               <div className="flex justify-between text-[10px] opacity-80">
                 <span>Disponible: ${remainingBudgetUsd.toFixed(2)} / ${monthlyBudgetUsd.toFixed(2)} USD</span>
                 <span>Hoy: {user.quota.messagesToday}/{user.quota.dailyLimit}</span>
+              </div>
+              <div
+                className={`p-2 rounded-lg border text-[10px] leading-snug ${
+                  costMonthCop === 0
+                    ? isDark
+                      ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
+                      : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : paceDeltaCop > 0
+                      ? paceDeltaPct >= 25
+                        ? isDark
+                          ? 'bg-rose-500/10 border-rose-500/35 text-rose-300'
+                          : 'bg-rose-50 border-rose-200 text-rose-800'
+                        : isDark
+                          ? 'bg-amber-500/10 border-amber-500/35 text-amber-300'
+                          : 'bg-amber-50 border-amber-200 text-amber-800'
+                      : isDark
+                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                        : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                }`}
+              >
+                {costMonthCop === 0 ? (
+                  <div>
+                    <span className="font-bold">✅ Ritmo ideal:</span> ~${Math.round(idealDailyCop).toLocaleString('es-CO')} COP/día · Sin consumo aún este mes.
+                  </div>
+                ) : paceDeltaCop > 0 ? (
+                  <>
+                    <div className="font-bold">
+                      ⚠️ Vas +{paceDeltaPct}% por encima del promedio (+${dailyDeltaCop.toLocaleString('es-CO')} COP/día)
+                    </div>
+                    <div className="opacity-90 mt-0.5">
+                      Pronóstico mes: ${projectedMonthCop.toLocaleString('es-CO')} COP (+${paceDeltaCop.toLocaleString('es-CO')} sobre tu meta · ideal ${Math.round(idealDailyCop).toLocaleString('es-CO')}/día).
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="font-bold">
+                      ✅ Vas {paceDeltaCop === 0 ? 'en el promedio ideal' : `${paceDeltaPct}% por debajo del promedio`} (${Math.round(actualDailyCop).toLocaleString('es-CO')}/día)
+                    </div>
+                    <div className="opacity-90 mt-0.5">
+                      Pronóstico mes: ${projectedMonthCop.toLocaleString('es-CO')} COP (${Math.abs(paceDeltaCop).toLocaleString('es-CO')} debajo de la meta · ideal ${Math.round(idealDailyCop).toLocaleString('es-CO')}/día).
+                    </div>
+                  </>
+                )}
               </div>
               {(activeFolderObj || activeSkillsList.length > 0 || (pcLink?.bridge?.online && pcLink?.cliEnabled !== false) || mcps.some((m) => m.enabled)) && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10.5px]">
