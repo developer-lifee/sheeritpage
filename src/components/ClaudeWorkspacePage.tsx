@@ -39,6 +39,17 @@ interface ClaudeModelOption {
   supportsThinking?: boolean;
 }
 
+interface ModelEstimateItem {
+  modelId: string;
+  name: string;
+  badge?: string;
+  avgCostPerMsgUsd: number;
+  avgCostPerMsgCop: number;
+  estimatedMsgsRemaining: number;
+  estimatedMsgsFullPlan: number;
+  relativeMultiplier: number;
+}
+
 interface QuotaInfo {
   messagesToday: number;
   dailyLimit: number;
@@ -46,6 +57,15 @@ interface QuotaInfo {
   tokensMonth: number;
   monthlyTokenBudget: number;
   tokensRemainingMonth: number;
+  costMonthUsd?: number;
+  costMonthCop?: number;
+  monthlyBudgetUsd?: number;
+  monthlyBudgetCop?: number;
+  remainingBudgetUsd?: number;
+  remainingBudgetCop?: number;
+  budgetUsedPct?: number;
+  usdToCop?: number;
+  modelEstimates?: ModelEstimateItem[];
 }
 
 interface WorkspaceUser {
@@ -437,6 +457,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
     }
   });
   const [controlsOpen, setControlsOpen] = useState(false);
+  const [showModelComparison, setShowModelComparison] = useState(false);
 
   // Cola de mensajes mientras responde (de IAOffline)
   const [messageQueue, setMessageQueue] = useState<QueuedPrompt[]>([]);
@@ -1025,9 +1046,15 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   const dailyPct = user.quota.dailyLimit > 0
     ? Math.min(100, Math.round((user.quota.messagesToday / user.quota.dailyLimit) * 100))
     : 0;
-  const monthlyPct = user.quota.monthlyTokenBudget > 0
-    ? Math.min(100, Math.round((user.quota.tokensMonth / user.quota.monthlyTokenBudget) * 100))
-    : 0;
+  const monthlyBudgetUsd = user.quota.monthlyBudgetUsd ?? 14.29;
+  const monthlyBudgetCop = user.quota.monthlyBudgetCop ?? 60000;
+  const costMonthUsd = user.quota.costMonthUsd ?? 0;
+  const remainingBudgetUsd = user.quota.remainingBudgetUsd ?? Math.max(0, monthlyBudgetUsd - costMonthUsd);
+  const remainingBudgetCop = user.quota.remainingBudgetCop ?? Math.max(0, Math.round(remainingBudgetUsd * (user.quota.usdToCop ?? 4200)));
+  const budgetUsedPct = user.quota.budgetUsedPct ?? (monthlyBudgetUsd > 0 ? Math.min(100, Math.round((costMonthUsd / monthlyBudgetUsd) * 1000) / 10) : 0);
+  const remainingBudgetPct = Math.max(0, Math.min(100, Math.round((100 - budgetUsedPct) * 10) / 10));
+  const modelEstimates = user.quota.modelEstimates ?? [];
+  const activeEstimate = modelEstimates.find((e) => e.modelId === selectedModel) || modelEstimates[0];
 
   const renderConvList = (label: string, items: ConversationSummary[]) => {
     if (items.length === 0) return null;
@@ -1315,11 +1342,15 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
               isDark ? 'bg-[#1e1d1b] border-[#3b3934] text-[#edece8]' : 'bg-[#faf9f5] border-[#dedad0] text-gray-800'
             }`}
           >
-            {(user.allowedModels || []).map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
+            {(user.allowedModels || []).map((m) => {
+              const est = modelEstimates.find((item) => item.modelId === m.id);
+              const approxLabel = est ? ` (~${est.estimatedMsgsRemaining.toLocaleString('es-CO')} msgs)` : '';
+              return (
+                <option key={m.id} value={m.id}>
+                  {m.name}{approxLabel}
+                </option>
+              );
+            })}
           </select>
 
           {isStreaming ? (
@@ -1417,17 +1448,87 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
           {/* User Quota & Account Footer */}
           <div className={`p-3 border-t space-y-3 ${isDark ? 'border-[#2e2c28]' : 'border-[#dedad0]'}`}>
             <div className={`p-2.5 rounded-xl border text-[11px] space-y-2 ${isDark ? 'bg-[#1e1d1b] border-[#2e2c28]' : 'bg-white border-[#dedad0]'}`}>
-              <div className="flex justify-between font-semibold">
-                <span>Mensajes hoy</span>
-                <span>{user.quota.messagesToday} / {user.quota.dailyLimit}</span>
+              <div className="flex items-center justify-between font-semibold gap-2">
+                <span>Saldo mensual</span>
+                <span className="text-[#d97757] font-bold">
+                  ${remainingBudgetCop.toLocaleString('es-CO')} COP ({remainingBudgetPct}%)
+                </span>
               </div>
               <div className="w-full h-1.5 rounded-full bg-black/15 dark:bg-white/10 overflow-hidden">
-                <div className="h-full bg-[#d97757]" style={{ width: `${dailyPct}%` }} />
+                <div
+                  className={`h-full transition-all ${
+                    budgetUsedPct >= 90 ? 'bg-rose-500' : budgetUsedPct >= 70 ? 'bg-amber-500' : 'bg-[#d97757]'
+                  }`}
+                  style={{ width: `${Math.min(100, Math.max(budgetUsedPct, costMonthUsd > 0 ? 3 : 0))}%` }}
+                />
               </div>
               <div className="flex justify-between text-[10px] opacity-80">
-                <span>Tokens mes</span>
-                <span>{Math.round(user.quota.tokensMonth / 1000)}k / {Math.round(user.quota.monthlyTokenBudget / 1000)}k ({monthlyPct}%)</span>
+                <span>Disponible: ${remainingBudgetUsd.toFixed(2)} / ${monthlyBudgetUsd.toFixed(2)} USD</span>
+                <span>Hoy: {user.quota.messagesToday}/{user.quota.dailyLimit}</span>
               </div>
+              {activeEstimate && (
+                <div className={`text-[10px] px-2 py-1 rounded-lg ${isDark ? 'bg-[#2a2925] text-[#d8d5cc]' : 'bg-[#f5f4ef] text-[#4a473f]'}`}>
+                  Con <strong>{activeEstimate.name}</strong>: ~{activeEstimate.estimatedMsgsRemaining.toLocaleString('es-CO')} msgs aprox.
+                </div>
+              )}
+
+              {modelEstimates.length > 0 && (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setShowModelComparison((v) => !v)}
+                    className={`w-full flex items-center justify-between text-[10px] font-semibold pt-1 cursor-pointer ${
+                      isDark ? 'text-[#d97757] hover:text-[#e68d70]' : 'text-[#c05d3d] hover:text-[#a84d30]'
+                    }`}
+                  >
+                    <span>📊 Comparar consumo por modelo</span>
+                    <span>{showModelComparison ? '▲' : '▼'}</span>
+                  </button>
+
+                  {showModelComparison && (
+                    <div className={`mt-2 pt-2 border-t space-y-1.5 ${isDark ? 'border-[#2e2c28]' : 'border-[#e6e2d8]'}`}>
+                      {modelEstimates.map((est) => {
+                        const isSelected = est.modelId === selectedModel;
+                        const maxFull = Math.max(...modelEstimates.map((x) => x.estimatedMsgsFullPlan), 1);
+                        const barPct = Math.max(6, Math.round((est.estimatedMsgsFullPlan / maxFull) * 100));
+                        return (
+                          <button
+                            key={est.modelId}
+                            type="button"
+                            onClick={() => setSelectedModel(est.modelId)}
+                            className={`w-full text-left p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'border-[#d97757]/60 bg-[#d97757]/10'
+                                : isDark ? 'border-transparent hover:bg-[#2a2925]' : 'border-transparent hover:bg-[#f5f4ef]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between text-[10px]">
+                              <span className="font-semibold truncate pr-1">
+                                {est.name.replace('Claude ', '')}
+                                {est.relativeMultiplier > 1 ? ` · ${est.relativeMultiplier}x` : ' · Base'}
+                              </span>
+                              <span className="font-bold shrink-0">
+                                ~{est.estimatedMsgsRemaining.toLocaleString('es-CO')} msgs
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2 mt-1">
+                              <div className="flex-1 h-1 rounded-full bg-black/15 dark:bg-white/10 overflow-hidden">
+                                <div className="h-full bg-[#d97757]" style={{ width: `${barPct}%` }} />
+                              </div>
+                              <span className="text-[9px] opacity-70 shrink-0">
+                                ~${est.avgCostPerMsgCop.toLocaleString('es-CO')} COP/msg
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                      <p className="text-[9px] opacity-65 leading-tight pt-0.5">
+                        Estimado con turnos promedio (~2k entrada / 600 salida; máx. ${monthlyBudgetCop.toLocaleString('es-CO')} COP/mes). El caché reduce el costo en chats largos.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="flex items-center justify-between gap-2">
