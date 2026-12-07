@@ -149,6 +149,7 @@ interface McpServerItem {
   url: string;
   enabled: boolean;
   hasAuth?: boolean;
+  isOAuth?: boolean;
   tools: Array<{ name: string; description?: string }>;
   toolCount: number;
   lastSyncedAt?: string | null;
@@ -254,6 +255,39 @@ const STARTER_PROMPTS = [
   {
     title: 'Resumir PDF o datos',
     prompt: 'Necesito analizar un documento o archivo que te voy a adjuntar y extraer los puntos accionables.'
+  }
+];
+
+const QUICK_OAUTH_MCPS = [
+  {
+    key: 'canva',
+    name: 'Canva',
+    url: 'https://mcp.canva.com/mcp',
+    desc: 'Diseños, plantillas y marca'
+  },
+  {
+    key: 'metricool',
+    name: 'Metricool',
+    url: 'https://ai.metricool.com/mcp',
+    desc: 'Métricas, redes y calendario'
+  },
+  {
+    key: 'notion',
+    name: 'Notion',
+    url: 'https://mcp.notion.com/mcp',
+    desc: 'Páginas, notas y bases de datos'
+  },
+  {
+    key: 'linear',
+    name: 'Linear',
+    url: 'https://mcp.linear.app/mcp',
+    desc: 'Issues, proyectos y sprints'
+  },
+  {
+    key: 'figma',
+    name: 'Figma',
+    url: 'https://mcp.figma.com/mcp',
+    desc: 'Diseños y componentes'
   }
 ];
 
@@ -777,6 +811,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   const [mcpSaving, setMcpSaving] = useState(false);
   const [syncingMcpId, setSyncingMcpId] = useState<string | null>(null);
   const [mcpMsg, setMcpMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [oauthConnectingKey, setOauthConnectingKey] = useState<string | null>(null);
 
   // Artifacts drawer
   const [artifact, setArtifact] = useState<ArtifactState | null>(null);
@@ -841,6 +876,27 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   }, [isDark]);
 
   useEffect(() => {
+    const onMessage = (evt: MessageEvent) => {
+      if (!evt?.data || evt.data.type !== 'sheerit-mcp-oauth') return;
+      setOauthConnectingKey(null);
+      if (evt.data.ok) {
+        setMcpMsg({
+          type: 'ok',
+          text: `✅ ${evt.data.name || 'Conector'} conectado con ${evt.data.toolCount ?? 0} herramienta(s).`
+        });
+        loadMcps();
+      } else {
+        setMcpMsg({
+          type: 'err',
+          text: evt.data.error || 'No se pudo completar la autorización OAuth.'
+        });
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [token]);
+
+  useEffect(() => {
     try {
       localStorage.setItem(STYLE_STORAGE_KEY, JSON.stringify(styleProfile));
     } catch {}
@@ -857,6 +913,46 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
     'Content-Type': 'application/json',
     Authorization: `Bearer ${tok}`
   });
+
+  const handleStartMcpOAuth = async (name: string, url: string, key: string, mcpId?: string) => {
+    const cleanName = name.trim();
+    const cleanUrl = url.trim();
+    if (!cleanName || !cleanUrl) {
+      setMcpMsg({ type: 'err', text: 'Escribe el nombre y la URL HTTPS del servidor MCP.' });
+      return;
+    }
+    setOauthConnectingKey(key);
+    setMcpMsg(null);
+    const popup = window.open('about:blank', 'sheerit_mcp_oauth', 'width=560,height=720,scrollbars=yes');
+    try {
+      const res = await fetch(`${getApiUrl()}/api/claude-workspace/mcps/oauth/start`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ name: cleanName, url: cleanUrl, mcpId })
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success || !data?.authorizeUrl) {
+        if (popup && !popup.closed) popup.close();
+        setOauthConnectingKey(null);
+        setMcpMsg({ type: 'err', text: data?.message || 'Este servidor MCP no pudo iniciar sesión OAuth.' });
+        return;
+      }
+      if (popup && !popup.closed) {
+        popup.location.href = data.authorizeUrl;
+      } else {
+        window.open(data.authorizeUrl, '_blank', 'noopener,noreferrer');
+        setMcpMsg({
+          type: 'ok',
+          text: 'Se abrió una pestaña para iniciar sesión. Si tu navegador bloqueó la ventana emergente, permite popups e intenta de nuevo.'
+        });
+        setOauthConnectingKey(null);
+      }
+    } catch {
+      if (popup && !popup.closed) popup.close();
+      setOauthConnectingKey(null);
+      setMcpMsg({ type: 'err', text: 'Error de red iniciando la conexión OAuth.' });
+    }
+  };
 
   const loadConversations = async (tok = token) => {
     try {
@@ -4016,6 +4112,53 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
               </div>
             )}
 
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold">Conectores rápidos (1 clic · inicia sesión en tu cuenta)</span>
+                <span className={`text-[10px] ${bgMutedText}`}>Sin pegar tokens</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {QUICK_OAUTH_MCPS.map((item) => {
+                  const connected = mcps.find((m) => m.url.toLowerCase().startsWith(item.url.toLowerCase()));
+                  const busy = oauthConnectingKey === item.key;
+                  return (
+                    <div
+                      key={item.key}
+                      className={`p-2.5 rounded-xl border flex items-center justify-between gap-2.5 ${
+                        isDark ? 'bg-[#1e1d1b] border-[#35332e]' : 'bg-[#faf9f5] border-[#dedad0]'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-bold">{item.name}</span>
+                          {connected && (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-500 text-[9.5px] font-bold">
+                              <Check className="w-2.5 h-2.5" /> Conectado
+                            </span>
+                          )}
+                        </div>
+                        <div className={`text-[10.5px] truncate ${bgMutedText}`}>{item.desc}</div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleStartMcpOAuth(item.name, item.url, item.key, connected?.id)}
+                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold shrink-0 cursor-pointer transition-colors disabled:opacity-50 ${
+                          connected
+                            ? isDark
+                              ? 'bg-[#2a2925] hover:bg-[#35332e] text-[#edece8]'
+                              : 'bg-white border border-[#dedad0] hover:bg-[#f0eee6] text-gray-800'
+                            : 'bg-[#d97757] hover:bg-[#c86646] text-white'
+                        }`}
+                      >
+                        {busy ? 'Abriendo...' : connected ? 'Reconectar' : 'Conectar'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
@@ -4094,13 +4237,23 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                   }`}
                 />
               </div>
-              <button
-                type="submit"
-                disabled={mcpSaving}
-                className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
-              >
-                {mcpSaving ? 'Conectando y descubriendo herramientas...' : 'Conectar servidor MCP'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={mcpSaving}
+                  className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {mcpSaving ? 'Conectando y descubriendo herramientas...' : 'Conectar con Token'}
+                </button>
+                <button
+                  type="button"
+                  disabled={oauthConnectingKey === 'custom'}
+                  onClick={() => handleStartMcpOAuth(mcpNameInput, mcpUrlInput, 'custom')}
+                  className="px-4 py-2 rounded-xl bg-[#d97757] hover:bg-[#c86646] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {oauthConnectingKey === 'custom' ? 'Abriendo login OAuth...' : 'Conectar con OAuth (1 clic)'}
+                </button>
+              </div>
             </form>
 
             <div>
@@ -4125,11 +4278,15 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                           <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-500 text-[10px] font-bold">
                             {m.toolCount} tool{m.toolCount === 1 ? '' : 's'}
                           </span>
-                          {m.hasAuth && (
+                          {m.isOAuth ? (
+                            <span className="px-1.5 py-0.5 rounded bg-[#d97757]/15 text-[#d97757] text-[9px] font-bold">
+                              OAuth
+                            </span>
+                          ) : m.hasAuth ? (
                             <span className={`px-1.5 py-0.5 rounded text-[9px] font-semibold ${isDark ? 'bg-[#2a2925] text-[#cfccc4]' : 'bg-[#eceae1] text-gray-700'}`}>
                               🔒 Auth
                             </span>
-                          )}
+                          ) : null}
                         </div>
                         <div className={`text-[10.5px] font-mono truncate mt-0.5 ${bgMutedText}`}>{m.url}</div>
                         {m.tools && m.tools.length > 0 && (
@@ -4149,6 +4306,19 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                         )}
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
+                        {m.isOAuth && (
+                          <button
+                            type="button"
+                            disabled={oauthConnectingKey === m.id}
+                            onClick={() => handleStartMcpOAuth(m.name, m.url, m.id, m.id)}
+                            className={`px-2 py-1 rounded-lg border text-[10px] font-bold cursor-pointer disabled:opacity-50 ${
+                              isDark ? 'border-[#3b3934] hover:bg-[#35332e]' : 'border-[#dedad0] hover:bg-white'
+                            }`}
+                            title="Volver a iniciar sesión OAuth"
+                          >
+                            {oauthConnectingKey === m.id ? '...' : 'Reconectar'}
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={syncingMcpId === m.id}
