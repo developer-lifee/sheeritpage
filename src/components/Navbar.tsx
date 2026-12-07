@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Menu, User, HelpCircle, Home, X, ShoppingCart, Code, Layers, Store } from 'lucide-react';
+import { Menu, User, HelpCircle, Home, X, ShoppingCart, Code, Layers, Store, Film } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { CurrencyToggle } from './CurrencyToggle';
 import { NotificationBell } from './NotificationBell';
@@ -195,6 +195,18 @@ export function Navbar({ isDark, toggleDark, onNavigate, currentView, agentName,
                   <span>Desarrollo de Software</span>
                 </button>
                 <button 
+                  onClick={() => { onNavigate('videos'); setIsMenuOpen(false); }}
+                  className="w-full flex items-center justify-between px-4 py-3 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-sm font-bold transition-colors border-t border-gray-100 dark:border-gray-700"
+                >
+                  <span className="flex items-center">
+                    <Film className="h-4 w-4 mr-3 text-rose-500" />
+                    <span>Reels y Videos IA</span>
+                  </span>
+                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-200">
+                    Nuevo $10k
+                  </span>
+                </button>
+                <button 
                   onClick={() => { onNavigate('crear'); setIsMenuOpen(false); }}
                   className="w-full flex items-center px-4 py-3 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-sm font-bold transition-colors border-t border-gray-100 dark:border-gray-700"
                 >
@@ -310,6 +322,18 @@ export function Navbar({ isDark, toggleDark, onNavigate, currentView, agentName,
               >
                 <Code className="h-5 w-5 mr-3" />
                 <span>Desarrollo de Software</span>
+              </button>
+              <button 
+                onClick={() => { onNavigate('videos'); setIsMobileMenuOpen(false); }}
+                className="w-full flex items-center justify-between px-2 py-2 text-rose-200 font-bold hover:bg-white/10 rounded-md"
+              >
+                <span className="flex items-center">
+                  <Film className="h-5 w-5 mr-3 text-rose-300" />
+                  <span>Reels y Videos IA</span>
+                </span>
+                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-500 text-white">
+                  Nuevo $10k
+                </span>
               </button>
               <button 
                 onClick={() => { onNavigate('crear'); setIsMobileMenuOpen(false); }}

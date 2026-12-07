@@ -28,6 +28,7 @@ import ClientLoginView from './components/ClientLoginView';
 import { StoreBuilderPage } from './components/StoreBuilderPage';
 import { TenantStorefrontPage } from './components/TenantStorefrontPage';
 import { BotStudioPage } from './components/BotStudioPage';
+import { VideoExamplesHomeStrip, VideoReelsShowcasePage } from './components/VideoReelsShowcasePage';
 import { useDarkMode } from './hooks/useDarkMode';
 import { Search, ShoppingCart, Lock, AlertCircle, Globe } from 'lucide-react';
 import { ComboCartProvider, useComboCart } from './hooks/useComboCart';
@@ -56,7 +57,7 @@ interface Platform {
   incident?: string;
 }
 
-export type ViewState = 'home' | 'support' | 'admin' | 'verificar' | 'servicios' | 'software' | 'raytracing-support' | 'raytracing-privacy' | 'lumi-privacy' | 'pueblapp-support' | 'pueblapp-privacy' | 'portafolio' | 'evaluacion' | 'crear' | 'tienda' | 'mibot';
+export type ViewState = 'home' | 'support' | 'admin' | 'verificar' | 'servicios' | 'software' | 'raytracing-support' | 'raytracing-privacy' | 'lumi-privacy' | 'pueblapp-support' | 'pueblapp-privacy' | 'portafolio' | 'evaluacion' | 'crear' | 'tienda' | 'mibot' | 'videos';
 
 const AUTHORIZED_ADVISORS: { [email: string]: string } = {
   'esclepiades@hotmail.com': 'Esclepiades',
@@ -475,8 +476,13 @@ function AppContent() {
 
   useEffect(() => {
     const handleOpenDemo = () => setIsBotModalOpen(true);
+    const handleOpenVideos = () => navigateTo('videos');
     window.addEventListener('open-bot-demo', handleOpenDemo);
-    return () => window.removeEventListener('open-bot-demo', handleOpenDemo);
+    window.addEventListener('open-videos-page', handleOpenVideos);
+    return () => {
+      window.removeEventListener('open-bot-demo', handleOpenDemo);
+      window.removeEventListener('open-videos-page', handleOpenVideos);
+    };
   }, []);
   const [currentView, setCurrentView] = useState<ViewState>(() => {
     const rawPath = window.location.pathname;
@@ -486,6 +492,7 @@ function AppContent() {
     if (path === '/verificar' || path === '/actualizar' || path === '/hogar' || path === '/codigo') return 'verificar';
     if (path === '/mis-servicios') return 'servicios';
     if (path === '/software' || path === '/modulos' || path === '/suite' || path === '/bot-modulos') return 'software';
+    if (path === '/videos' || path === '/cideos' || path === '/reels' || path === '/videos-pareja') return 'videos';
     if (path === '/portafolio' || path === '/portfolio' || path === '/proyectos' || path === '/trabajos') return 'portafolio';
     if (path === '/support/raytracinggame') return 'raytracing-support';
     if (path === '/support/raytracinggame/privacy') return 'raytracing-privacy';
@@ -550,6 +557,8 @@ function AppContent() {
       setCurrentView('servicios');
     } else if (path === '/software' || path === '/modulos' || path === '/suite' || path === '/bot-modulos') {
       setCurrentView('software');
+    } else if (path === '/videos' || path === '/cideos' || path === '/reels' || path === '/videos-pareja') {
+      setCurrentView('videos');
     } else if (path === '/portafolio' || path === '/portfolio' || path === '/proyectos' || path === '/trabajos') {
       setCurrentView('portafolio');
     } else if (path === '/support/raytracinggame') {
@@ -590,6 +599,8 @@ function AppContent() {
         setCurrentView('servicios');
       } else if (currentPath === '/software' || currentPath === '/modulos' || currentPath === '/suite' || currentPath === '/bot-modulos') {
         setCurrentView('software');
+      } else if (currentPath === '/videos' || currentPath === '/cideos' || currentPath === '/reels' || currentPath === '/videos-pareja') {
+        setCurrentView('videos');
       } else if (currentPath === '/portafolio' || currentPath === '/portfolio' || currentPath === '/proyectos' || currentPath === '/trabajos') {
         setCurrentView('portafolio');
       } else if (currentPath === '/support/raytracinggame') {
@@ -628,6 +639,7 @@ function AppContent() {
     else if (view === 'verificar') path = '/verificar';
     else if (view === 'servicios') path = '/mis-servicios';
     else if (view === 'software') path = '/software';
+    else if (view === 'videos') path = '/videos';
     else if (view === 'portafolio') path = '/portafolio';
     else if (view === 'raytracing-support') path = '/support/raytracinggame';
     else if (view === 'raytracing-privacy') path = '/support/raytracinggame/privacy';
@@ -905,6 +917,8 @@ function AppContent() {
             ))}
           </div>
         )}
+
+        <VideoExamplesHomeStrip onOpenFullPage={() => navigateTo('videos')} />
         
         {/* <div className="mt-20 px-4 md:px-0">
           <InvestmentCard />
@@ -927,6 +941,12 @@ function AppContent() {
 
       {currentView === 'software' && (
         <SoftwarePricingPage onNavigate={navigateTo} />
+      )}
+
+      {currentView === 'videos' && (
+        <ErrorBoundary fallbackTitle="Reels y Videos IA">
+          <VideoReelsShowcasePage onNavigateHome={() => navigateTo('home')} />
+        </ErrorBoundary>
       )}
 
       {currentView === 'raytracing-support' && (

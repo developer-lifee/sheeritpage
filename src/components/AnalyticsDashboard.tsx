@@ -227,6 +227,37 @@ export const AnalyticsDashboard: React.FC = () => {
   const [loadingHeatmap, setLoadingHeatmap] = useState(false);
   const [elementClicks, setElementClicks] = useState<Array<{ element: string; total_clicks: number; mobile_clicks: number; desktop_clicks: number }>>([]);
   const [funnelData, setFunnelData] = useState<{ funnel: Array<{ step: string; count: number; pct: number }>; conversionRate: string } | null>(null);
+  const [videoAbData, setVideoAbData] = useState<{
+    stats: Array<{
+      example_id: string;
+      example_title: string;
+      impressions: number;
+      plays: number;
+      watch_5s: number;
+      cta_whatsapp: number;
+      cta_cart: number;
+      total_conversions: number;
+      play_rate_pct: number;
+      conversion_rate_pct: number;
+      conv_per_play_pct: number;
+    }>;
+    byPlacement: Array<{
+      placement: string;
+      example_id: string;
+      example_title: string;
+      impressions: number;
+      plays: number;
+      total_conversions: number;
+      conversion_rate_pct: number;
+    }>;
+    winner: {
+      example_id: string;
+      example_title: string;
+      conversion_rate_pct: number;
+      play_rate_pct: number;
+      total_conversions: number;
+    } | null;
+  } | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -377,6 +408,23 @@ export const AnalyticsDashboard: React.FC = () => {
       setFunnelData(data);
     } catch (err) {
       console.error("Error fetching purchase funnel:", err);
+    }
+  };
+
+  const fetchVideoExamplesStats = async (tf = trafficTimeframe) => {
+    const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
+    try {
+      const res = await fetch(`${apiUrl}/api/admin/video-examples-stats?timeframe=${tf}`);
+      const data = await res.json();
+      if (data?.success) {
+        setVideoAbData({
+          stats: Array.isArray(data.stats) ? data.stats : [],
+          byPlacement: Array.isArray(data.byPlacement) ? data.byPlacement : [],
+          winner: data.winner || null
+        });
+      }
+    } catch (err) {
+      console.error("Error fetching video examples AB stats:", err);
     }
   };
 
@@ -595,6 +643,7 @@ export const AnalyticsDashboard: React.FC = () => {
       fetchHeatmapClicks(selectedHeatmapPage, selectedDeviceFilter);
       fetchElementClicks();
       fetchPurchaseFunnel();
+      fetchVideoExamplesStats();
     }
   }, [subTab, selectedHeatmapPage, selectedDeviceFilter]);
 
@@ -2182,6 +2231,7 @@ export const AnalyticsDashboard: React.FC = () => {
                         fetchTrafficStats(newTf);
                         fetchElementClicks(newTf);
                         fetchPurchaseFunnel(newTf);
+                        fetchVideoExamplesStats(newTf);
                         fetchHeatmapClicks(selectedHeatmapPage, selectedDeviceFilter, newTf);
                       }}
                       className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all ${
@@ -2464,6 +2514,103 @@ export const AnalyticsDashboard: React.FC = () => {
                   </div>
                 </div>
               )}
+
+              {/* Video Examples A/B Testing & Conversion */}
+              <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border dark:border-gray-700 space-y-4">
+                <div className="flex flex-wrap justify-between items-center gap-2 border-b dark:border-gray-750 pb-3">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-gray-750 dark:text-white flex items-center gap-1.5">
+                      🧪 Pruebas A/B: Conversión de Ejemplos de Reels y Videos IA
+                    </h3>
+                    <p className="text-[10px] text-gray-400">
+                      El sistema explora el orden en 30% de sesiones y prioriza el ganador en 70% de sesiones.
+                    </p>
+                  </div>
+                  {videoAbData?.winner && (
+                    <span className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 px-3 py-1 rounded-xl text-xs font-extrabold">
+                      🏆 Líder: {videoAbData.winner.example_title} ({videoAbData.winner.conversion_rate_pct}% conv.)
+                    </span>
+                  )}
+                </div>
+
+                {!videoAbData || videoAbData.stats.length === 0 ? (
+                  <p className="text-xs text-gray-400 italic">
+                    Aún no hay impresiones o clics registrados para los ejemplos de Reels y Videos IA en este rango de tiempo.
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="border-b dark:border-gray-700 text-[10px] uppercase text-gray-400">
+                            <th className="py-2 pr-3 font-extrabold">Ejemplo</th>
+                            <th className="py-2 px-2 font-extrabold text-right">Impresiones</th>
+                            <th className="py-2 px-2 font-extrabold text-right">Plays</th>
+                            <th className="py-2 px-2 font-extrabold text-right">Vistos &gt;5s</th>
+                            <th className="py-2 px-2 font-extrabold text-right">WhatsApp</th>
+                            <th className="py-2 px-2 font-extrabold text-right">Carrito</th>
+                            <th className="py-2 pl-2 font-extrabold text-right">Conversión</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y dark:divide-gray-750">
+                          {videoAbData.stats.map((row) => {
+                            const isWinner = videoAbData.winner?.example_id === row.example_id;
+                            return (
+                              <tr key={row.example_id} className={isWinner ? 'bg-rose-50/50 dark:bg-rose-950/20' : ''}>
+                                <td className="py-2.5 pr-3 font-bold text-gray-800 dark:text-gray-100">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span>{row.example_title}</span>
+                                    {isWinner && (
+                                      <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-500 text-white">
+                                        🏆 Mayor Conversión
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="py-2.5 px-2 text-right font-mono">{row.impressions}</td>
+                                <td className="py-2.5 px-2 text-right font-mono">
+                                  {row.plays} <span className="text-[10px] text-gray-400">({row.play_rate_pct}%)</span>
+                                </td>
+                                <td className="py-2.5 px-2 text-right font-mono">{row.watch_5s}</td>
+                                <td className="py-2.5 px-2 text-right font-mono text-emerald-600 dark:text-emerald-400 font-bold">{row.cta_whatsapp}</td>
+                                <td className="py-2.5 px-2 text-right font-mono text-indigo-600 dark:text-indigo-400 font-bold">{row.cta_cart}</td>
+                                <td className="py-2.5 pl-2 text-right font-black text-rose-600 dark:text-rose-400">
+                                  {row.conversion_rate_pct}%
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {videoAbData.byPlacement.length > 0 && (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
+                        {(['home_strip', 'videos_page'] as const).map((placeKey) => {
+                          const items = videoAbData.byPlacement.filter((p) => p.placement === placeKey);
+                          const label = placeKey === 'home_strip' ? '🏠 Página Principal (Inicio)' : '🎬 Página Dedicada (/videos)';
+                          const totalImp = items.reduce((acc, x) => acc + x.impressions, 0);
+                          const totalConv = items.reduce((acc, x) => acc + x.total_conversions, 0);
+                          const rate = totalImp > 0 ? ((totalConv / totalImp) * 100).toFixed(2) : '0.00';
+                          return (
+                            <div key={placeKey} className="p-3 rounded-xl bg-gray-50 dark:bg-gray-850 border dark:border-gray-750 flex items-center justify-between text-xs">
+                              <div>
+                                <div className="font-extrabold text-gray-800 dark:text-white">{label}</div>
+                                <div className="text-[10px] text-gray-400">
+                                  {totalImp} impresiones • {totalConv} clics de pedido
+                                </div>
+                              </div>
+                              <span className="px-2.5 py-1 rounded-lg bg-brand-primary/10 text-brand-primary font-black">
+                                {rate}% conv.
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
 
               {/* Element Click Ranking */}
               <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border dark:border-gray-700 space-y-4">

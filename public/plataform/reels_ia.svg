@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EC4899" />
+      <stop offset="52%" stop-color="#D946EF" />
+      <stop offset="100%" stop-color="#7C3AED" />
+    </linearGradient>
+    <linearGradient id="innerShine" x1="20" y1="16" x2="108" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.04" />
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#bgGrad)" />
+  <rect x="6" y="6" width="116" height="116" rx="25" fill="url(#innerShine)" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5" />
+
+  <!-- Claqueta / Frame de Reel -->
+  <rect x="26" y="34" width="76" height="62" rx="14" fill="#181029" fill-opacity="0.72" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="3" />
+  <path d="M26 48H102" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="3" />
+  <path d="M40 34L47 48M59 34L66 48M78 34L85 48" stroke="#F9A8D4" stroke-width="3" stroke-linecap="round" />
+
+  <!-- Play button center -->
+  <path d="M56 59C56 56.9 58.3 55.6 60.1 56.7L77.5 67.2C79.2 68.2 79.2 70.8 77.5 71.8L60.1 82.3C58.3 83.4 56 82.1 56 80V59Z" fill="#FFFFFF" />
+
+  <!-- Sparkle + Heart accent -->
+  <path d="M98 20L100.5 26.5L107 29L100.5 31.5L98 38L95.5 31.5L89 29L95.5 26.5L98 20Z" fill="#FEF08A" />
+  <path d="M31 24.5C31 22.3 32.8 20.5 35 20.5C36.3 20.5 37.5 21.1 38.2 22.1C38.9 21.1 40.1 20.5 41.4 20.5C43.6 20.5 45.4 22.3 45.4 24.5C45.4 27.9 40.4 31.3 38.2 33C36 31.3 31 27.9 31 24.5Z" fill="#FDF2F8" />
+</svg>

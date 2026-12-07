@@ -162,8 +162,11 @@ export function PlatformCard({
     ? activePlan.isPersonalEmail
     : checkIsPersonalEmail();
 
+  const isVideoProduct = (name || '').toLowerCase().includes('reel') || (name || '').toLowerCase().includes('videos ia');
+
   const getFallbackImage = (platformName: string, originalImage: string) => {
     const n = (platformName || '').toLowerCase();
+    if (n.includes('reel') || n.includes('videos ia')) return '/plataform/reels_ia.svg';
     if (n.includes('whatsapp') || n.includes('bot')) return '/plataform/whatsapp.svg';
     if (n.includes('claude')) return '/plataform/claude.svg';
     if (n.includes('netflix')) return '/plataform/netflix.webp';
@@ -200,7 +203,11 @@ export function PlatformCard({
           </span>
         ) : <div />}
 
-        {isPersonalEmail ? (
+        {isVideoProduct ? (
+          <span className="bg-rose-600/95 backdrop-blur-md text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full shadow-md border border-rose-400/40 flex items-center gap-1 tracking-tight shrink-0">
+            🎬 Pago Único
+          </span>
+        ) : isPersonalEmail ? (
           <span className="bg-emerald-600/95 backdrop-blur-md text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full shadow-md border border-emerald-400/40 flex items-center gap-1 tracking-tight shrink-0">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-200 animate-pulse"></span>
             ✉️ Correo Personal
@@ -252,7 +259,11 @@ export function PlatformCard({
 
           {/* Informative Sub-tag */}
           <div className="flex justify-center mb-2">
-            {isPersonalEmail ? (
+            {isVideoProduct ? (
+              <span className="inline-flex items-center gap-1 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg border border-rose-200 dark:border-rose-800">
+                🎬 Entrega digital por WhatsApp
+              </span>
+            ) : isPersonalEmail ? (
               <span className="inline-flex items-center gap-1 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg border border-emerald-200 dark:border-emerald-800">
                 ✉️ Se activa en tu correo personal
               </span>
@@ -320,7 +331,7 @@ export function PlatformCard({
                   </span>
                 </div>
                 <p className="text-2xl font-black text-rose-600 dark:text-rose-400 transition-all duration-300">
-                  {formatPrice(currentPrice)}/mes
+                  {formatPrice(currentPrice)}{isVideoProduct ? '/único' : '/mes'}
                 </p>
                 {countdownLabel && (
                   <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-300/70 dark:border-amber-700/60 text-[10px] font-bold text-amber-800 dark:text-amber-300 font-mono">
@@ -332,7 +343,7 @@ export function PlatformCard({
               <p className={`text-2xl font-bold transition-all duration-300 ${
                 !isPlanAvailable ? 'text-gray-400 dark:text-gray-500 line-through' : 'text-brand-primary dark:text-brand-light'
               }`}>
-                {formatPrice(currentPrice)}/mes
+                {formatPrice(currentPrice)}{isVideoProduct ? '/único' : '/mes'}
               </p>
             )}
           </div>
@@ -380,6 +391,19 @@ export function PlatformCard({
 
           {isPlanAvailable ? (
             <div className="flex flex-col gap-2 w-full">
+              {isVideoProduct && (
+                <button
+                  type="button"
+                  data-track-name="Home Card: Ver Ejemplos Reels"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    window.dispatchEvent(new CustomEvent('open-videos-page'));
+                  }}
+                  className="w-full py-2.5 bg-gradient-to-r from-rose-500 to-fuchsia-600 hover:from-rose-600 hover:to-fuchsia-700 text-white font-extrabold rounded-xl transition-all text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transform hover:-translate-y-0.5 active:scale-95 border border-rose-400/40 cursor-pointer"
+                >
+                  <span>🎬 Ver Ejemplos de Reels</span>
+                </button>
+              )}
               {(name.toLowerCase().includes('bot') || name.toLowerCase().includes('whatsapp')) && (
                 <button
                   type="button"

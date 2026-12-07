@@ -91,7 +91,17 @@ export function ComboMenu() {
 
   const isFixedPlan = (planName: string): boolean => {
     const name = planName.toLowerCase();
-    return name.includes('anual') || name.includes('trimestral') || name.includes('semestral') || name.includes('12 meses') || name.includes('3 meses');
+    return (
+      name.includes('anual') ||
+      name.includes('trimestral') ||
+      name.includes('semestral') ||
+      name.includes('12 meses') ||
+      name.includes('3 meses') ||
+      name.includes('pago único') ||
+      name.includes('reel') ||
+      name.includes('videoclip') ||
+      name.includes('canción + video')
+    );
   };
 
   // List of plan names for WhatsApp
