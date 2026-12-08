@@ -1024,21 +1024,25 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
     } catch {}
   };
 
-  // Validate stored token on mount
+  // Validate stored token on mount (nunca cerrar sesión por un 500/502 momentáneo)
   useEffect(() => {
     if (!token) {
       setAuthChecking(false);
       return;
     }
     let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
     setAuthChecking(true);
-    fetch(`${getApiUrl()}/api/claude-workspace/me`, {
-      headers: { Authorization: `Bearer ${token}` }
-    })
-      .then((r) => r.json().then((d) => ({ status: r.status, d })))
-      .then(({ status, d }) => {
+
+    const validateSession = async (attempt = 0) => {
+      try {
+        const r = await fetch(`${getApiUrl()}/api/claude-workspace/me`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const d = await r.json().catch(() => null);
         if (cancelled) return;
-        if (status === 200 && d?.success && d.user) {
+        if (r.status === 200 && d?.success && d.user) {
+          setLoginError('');
           setUser(d.user);
           setApiConfigured(d.apiConfigured !== false);
           setSelectedModel(d.user.defaultModel || d.user.allowedModels?.[0]?.id || 'claude-sonnet-5-5');
@@ -1047,22 +1051,44 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
           loadSkills(token);
           loadPcLink(token);
           loadMcps(token);
-        } else {
+          setAuthChecking(false);
+          return;
+        }
+        if (r.status === 401 || r.status === 403) {
           localStorage.removeItem(TOKEN_STORAGE_KEY);
           setToken('');
           setUser(null);
           if (d?.message) setLoginError(d.message);
+          setAuthChecking(false);
+          return;
         }
-      })
-      .catch(() => {
-        if (!cancelled) setLoginError('No se pudo conectar con el servidor.');
-      })
-      .finally(() => {
-        if (!cancelled) setAuthChecking(false);
-      });
+        // Error temporal del servidor (500/502/503/504): conservar token y reintentar
+        if (attempt < 2) {
+          retryTimer = setTimeout(() => {
+            if (!cancelled) validateSession(attempt + 1);
+          }, 2500);
+          return;
+        }
+        setLoginError('El servidor se está reiniciando. Recarga en unos segundos (tu sesión sigue guardada).');
+        setAuthChecking(false);
+      } catch {
+        if (cancelled) return;
+        if (attempt < 2) {
+          retryTimer = setTimeout(() => {
+            if (!cancelled) validateSession(attempt + 1);
+          }, 2500);
+          return;
+        }
+        setLoginError('No se pudo conectar con el servidor. Recarga en unos segundos (tu sesión sigue guardada).');
+        setAuthChecking(false);
+      }
+    };
+
+    validateSession(0);
 
     return () => {
       cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
     };
   }, [token]);
 
