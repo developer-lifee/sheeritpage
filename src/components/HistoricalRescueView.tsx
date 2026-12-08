@@ -63,6 +63,30 @@ interface RescueSummary {
   committedCount: number;
 }
 
+interface WinbackTemplateVariant {
+  id: string;
+  label: string;
+  enabled: boolean;
+  template: string;
+}
+
+interface WinbackVariantStat {
+  id: string;
+  label: string;
+  enabled: boolean;
+  sent: number;
+  seen: number;
+  replied: number;
+  interested: number;
+  bought: number;
+  optedOut: number;
+  seenRate: number;
+  replyRate: number;
+  interestRate: number;
+  buyRate: number;
+  isWinner: boolean;
+}
+
 interface WinbackConfig {
   is_active: boolean;
   interval_minutes: number;
@@ -71,6 +95,8 @@ interface WinbackConfig {
   window_end_hour: number;
   daily_cap: number;
   message_template: string;
+  ab_testing_enabled?: boolean;
+  template_variants?: WinbackTemplateVariant[];
   next_run_at: string | null;
   last_sent_at: string | null;
 }
@@ -97,6 +123,7 @@ interface WinbackQueueItem {
   read_at?: string | null;
   outcome_notes?: string | null;
   outcome_updated_by?: string | null;
+  template_variant?: string | null;
   sent_message: string | null;
   error_message: string | null;
   processed_at: string | null;
@@ -114,6 +141,7 @@ interface WinbackStatusData {
     opted_out: number;
   };
   outcomeCounts?: Record<WinbackOutcome, number>;
+  variantStats?: WinbackVariantStat[];
   sentToday: number;
   effectiveDailyRate: number;
   estimatedDaysRemaining: number;
@@ -152,6 +180,8 @@ export function HistoricalRescueView() {
   const [wbEndHour, setWbEndHour] = useState(20);
   const [wbDailyCap, setWbDailyCap] = useState(35);
   const [wbTemplate, setWbTemplate] = useState('');
+  const [wbAbEnabled, setWbAbEnabled] = useState(true);
+  const [wbVariants, setWbVariants] = useState<WinbackTemplateVariant[]>([]);
   const [wbTestPhone, setWbTestPhone] = useState('');
   const [winbackResults, setWinbackResults] = useState<WinbackQueueItem[]>([]);
   const [loadingWbResults, setLoadingWbResults] = useState(false);
@@ -220,6 +250,10 @@ export function HistoricalRescueView() {
         setWbEndHour(json.config.window_end_hour);
         setWbDailyCap(json.config.daily_cap);
         setWbTemplate(json.config.message_template);
+        setWbAbEnabled(json.config.ab_testing_enabled !== false);
+        if (Array.isArray(json.config.template_variants)) {
+          setWbVariants(json.config.template_variants);
+        }
       }
     } catch (e: any) {
       setFeedback({ type: 'err', text: e?.message || 'Error consultando campaña de reactivación' });
@@ -322,7 +356,9 @@ export function HistoricalRescueView() {
           window_start_hour: wbStartHour,
           window_end_hour: wbEndHour,
           daily_cap: wbDailyCap,
-          message_template: wbTemplate
+          message_template: wbTemplate,
+          ab_testing_enabled: wbAbEnabled,
+          template_variants: wbVariants
         })
       });
       const json = await res.json();
@@ -354,7 +390,9 @@ export function HistoricalRescueView() {
           window_start_hour: wbStartHour,
           window_end_hour: wbEndHour,
           daily_cap: wbDailyCap,
-          message_template: wbTemplate
+          message_template: wbTemplate,
+          ab_testing_enabled: wbAbEnabled,
+          template_variants: wbVariants
         })
       });
       const json = await res.json();
@@ -368,7 +406,7 @@ export function HistoricalRescueView() {
     }
   };
 
-  const handleSendWinbackTest = async () => {
+  const handleSendWinbackTest = async (overrideTemplate?: string) => {
     if (!wbTestPhone.trim()) {
       setFeedback({ type: 'err', text: 'Ingresa un número de WhatsApp para enviar el mensaje de prueba.' });
       return;
@@ -376,10 +414,11 @@ export function HistoricalRescueView() {
     setTestingWinback(true);
     setFeedback(null);
     try {
+      const tplToSend = overrideTemplate && overrideTemplate.trim() ? overrideTemplate : wbTemplate;
       const res = await fetch(`${getApiUrl()}/api/admin/winback/test`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: wbTestPhone.trim(), message_template: wbTemplate })
+        body: JSON.stringify({ phone: wbTestPhone.trim(), message_template: tplToSend })
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'No se pudo enviar la prueba');
@@ -984,6 +1023,160 @@ export function HistoricalRescueView() {
             </div>
           )}
 
+          {/* Experimento A/B/C/D — Conversión por Plantilla */}
+          {winbackData && (
+            <div className="bg-white dark:bg-gray-800 rounded-2xl border dark:border-gray-700 p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h4 className="text-sm font-bold dark:text-white flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-amber-500" />
+                    Experimento A/B/C/D de Plantillas (Rotación Equitativa)
+                  </h4>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                    Alterna automáticamente entre las variantes activas para medir cuál logra mayor respuesta y ventas reales (las compras se detectan solas).
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-2 text-xs font-bold dark:text-gray-200 cursor-pointer select-none px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-gray-900 border dark:border-gray-700">
+                  <input
+                    type="checkbox"
+                    checked={wbAbEnabled}
+                    onChange={e => setWbAbEnabled(e.target.checked)}
+                    className="rounded text-indigo-600"
+                  />
+                  Rotación A/B/C/D {wbAbEnabled ? 'Activa' : 'Desactivada'}
+                </label>
+              </div>
+
+              {winbackData.variantStats && winbackData.variantStats.length > 0 && (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b dark:border-gray-700 text-[10px] uppercase text-gray-400">
+                        <th className="py-2 pr-3">Variante</th>
+                        <th className="py-2 pr-3 text-right">Enviados</th>
+                        <th className="py-2 pr-3 text-right">Vistos</th>
+                        <th className="py-2 pr-3 text-right">Respuestas</th>
+                        <th className="py-2 pr-3 text-right">Interesados</th>
+                        <th className="py-2 pr-3 text-right">Compraron</th>
+                        <th className="py-2 pr-3 text-right">Bajas</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y dark:divide-gray-700/70">
+                      {winbackData.variantStats.map(vs => (
+                        <tr key={vs.id} className={vs.isWinner ? 'bg-emerald-500/10' : ''}>
+                          <td className="py-2 pr-3 font-bold dark:text-white">
+                            <span className="inline-flex items-center gap-1.5">
+                              <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
+                                vs.id === 'legacy'
+                                  ? 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300'
+                                  : vs.enabled
+                                    ? 'bg-indigo-500/20 text-indigo-600 dark:text-indigo-300'
+                                    : 'bg-gray-200 dark:bg-gray-700 text-gray-400 line-through'
+                              }`}>
+                                {vs.id}
+                              </span>
+                              <span>{vs.label}</span>
+                              {vs.isWinner && (
+                                <span className="px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[9px] uppercase">
+                                  🏆 Ganadora
+                                </span>
+                              )}
+                            </span>
+                          </td>
+                          <td className="py-2 pr-3 text-right font-mono dark:text-gray-200">{vs.sent}</td>
+                          <td className="py-2 pr-3 text-right font-mono text-sky-600 dark:text-sky-400">
+                            {vs.seen} <span className="text-[10px] text-gray-400">({vs.seenRate}%)</span>
+                          </td>
+                          <td className="py-2 pr-3 text-right font-mono text-indigo-600 dark:text-indigo-400">
+                            {vs.replied} <span className="text-[10px] text-gray-400">({vs.replyRate}%)</span>
+                          </td>
+                          <td className="py-2 pr-3 text-right font-mono text-amber-600 dark:text-amber-400 font-bold">
+                            {vs.interested} <span className="text-[10px] text-gray-400">({vs.interestRate}%)</span>
+                          </td>
+                          <td className="py-2 pr-3 text-right font-mono text-emerald-600 dark:text-emerald-400 font-black">
+                            {vs.bought} <span className="text-[10px] text-gray-400">({vs.buyRate}%)</span>
+                          </td>
+                          <td className="py-2 pr-3 text-right font-mono text-rose-500">{vs.optedOut}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {wbAbEnabled && wbVariants.length > 0 && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                  {wbVariants.map((variant, idx) => (
+                    <div
+                      key={variant.id}
+                      className={`p-3 rounded-xl border space-y-2 ${
+                        variant.enabled
+                          ? 'bg-gray-50/70 dark:bg-gray-900/50 border-indigo-200 dark:border-indigo-900/60'
+                          : 'bg-gray-100/60 dark:bg-gray-900/20 border-gray-200 dark:border-gray-700 opacity-65'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="inline-flex items-center gap-2 text-xs font-bold dark:text-white cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={variant.enabled}
+                            onChange={e => {
+                              const checked = e.target.checked;
+                              setWbVariants(prev => prev.map((v, i) => (i === idx ? { ...v, enabled: checked } : v)));
+                            }}
+                            className="rounded text-indigo-600"
+                          />
+                          <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 font-mono text-[10px]">
+                            {variant.id}
+                          </span>
+                          <input
+                            type="text"
+                            value={variant.label}
+                            onChange={e => {
+                              const val = e.target.value;
+                              setWbVariants(prev => prev.map((v, i) => (i === idx ? { ...v, label: val } : v)));
+                            }}
+                            className="bg-transparent border-b border-transparent focus:border-indigo-400 outline-none text-xs font-bold dark:text-white w-44"
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          disabled={testingWinback || !wbTestPhone.trim()}
+                          title={wbTestPhone.trim() ? `Probar variante ${variant.id} en ${wbTestPhone}` : 'Escribe tu teléfono en "Probar Mensaje" abajo'}
+                          onClick={() => handleSendWinbackTest(variant.template)}
+                          className="px-2 py-1 rounded-lg bg-emerald-600/15 hover:bg-emerald-600/25 disabled:opacity-40 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold cursor-pointer"
+                        >
+                          Probar {variant.id}
+                        </button>
+                      </div>
+                      <textarea
+                        rows={3}
+                        value={variant.template}
+                        onChange={e => {
+                          const val = e.target.value;
+                          setWbVariants(prev => prev.map((v, i) => (i === idx ? { ...v, template: val } : v)));
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded-lg border dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 text-[11px] leading-relaxed"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={savingWinback}
+                  onClick={handleSaveWinbackConfig}
+                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  Guardar Variantes y Configuración
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Settings + Test */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-7 bg-white dark:bg-gray-800 rounded-2xl border dark:border-gray-700 p-5 space-y-4">
@@ -1093,7 +1286,7 @@ export function HistoricalRescueView() {
                 <button
                   type="button"
                   disabled={testingWinback}
-                  onClick={handleSendWinbackTest}
+                  onClick={() => handleSendWinbackTest()}
                   className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
@@ -1219,6 +1412,11 @@ export function HistoricalRescueView() {
                           }`}>
                             {item.status}
                           </span>
+                          {item.template_variant && (
+                            <span className="ml-1 px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 font-mono text-[9px] font-bold">
+                              {item.template_variant}
+                            </span>
+                          )}
                           <div className="text-[10px] text-gray-400 mt-0.5">
                             {item.processed_at ? new Date(item.processed_at).toLocaleString('es-CO') : 'En cola'}
                           </div>
