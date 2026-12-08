@@ -778,6 +778,8 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   });
   const [controlsOpen, setControlsOpen] = useState(false);
   const [showModelComparison, setShowModelComparison] = useState(false);
+  const [quotaExpanded, setQuotaExpanded] = useState(false);
+  const [foldersExpanded, setFoldersExpanded] = useState(true);
 
   // Cola de mensajes mientras responde (de IAOffline)
   const [messageQueue, setMessageQueue] = useState<QueuedPrompt[]>([]);
@@ -2675,8 +2677,8 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
       {/* Left Sidebar */}
       {sidebarOpen && (
         <aside className={`fixed inset-y-0 left-0 z-40 w-[85vw] max-w-[300px] shadow-2xl md:static md:z-auto md:w-72 md:shadow-none shrink-0 border-r flex flex-col justify-between ${bgSidebar}`}>
-          <div className="p-3 flex flex-col min-h-0 flex-1">
-            <div className="flex items-center justify-between gap-2 px-1 mb-3">
+          <div className="p-3 flex flex-col min-h-0 flex-1 overflow-hidden">
+            <div className="flex items-center justify-between gap-2 px-1 mb-3 shrink-0">
               <div className="flex items-center gap-2">
                 <ClaudeStarburst size={22} />
                 <span className="text-base font-bold tracking-tight" style={{ fontFamily: 'Georgia, Cambria, serif' }}>
@@ -2695,13 +2697,13 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
             <button
               type="button"
               onClick={handleNewChat}
-              className="w-full mb-3 py-2.5 px-3 rounded-xl bg-[#d97757] hover:bg-[#c86646] text-white text-xs font-bold flex items-center gap-2 shadow-sm transition-all cursor-pointer"
+              className="w-full mb-3 py-2.5 px-3 rounded-xl bg-[#d97757] hover:bg-[#c86646] text-white text-xs font-bold flex items-center gap-2 shadow-sm transition-all cursor-pointer shrink-0"
             >
               <Plus className="w-4 h-4" />
               <span>Nuevo chat</span>
             </button>
 
-            <div className={`relative mb-3 rounded-xl border ${isDark ? 'bg-[#1e1d1b] border-[#2e2c28]' : 'bg-white border-[#dedad0]'}`}>
+            <div className={`relative mb-3 rounded-xl border shrink-0 ${isDark ? 'bg-[#1e1d1b] border-[#2e2c28]' : 'bg-white border-[#dedad0]'}`}>
               <Search className={`w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 ${bgMutedText}`} />
               <input
                 type="text"
@@ -2713,9 +2715,22 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
             </div>
 
             {/* Carpetas / Proyectos */}
-            <div className="mb-3">
+            <div className="mb-3 shrink-0">
               <div className="flex items-center justify-between px-1 mb-1.5">
-                <span className={`text-[10px] font-bold uppercase tracking-wider ${bgMutedText}`}>Carpetas</span>
+                <button
+                  type="button"
+                  onClick={() => setFoldersExpanded((v) => !v)}
+                  className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider cursor-pointer hover:opacity-80 ${bgMutedText}`}
+                  title={foldersExpanded ? 'Ocultar carpetas' : 'Mostrar carpetas'}
+                >
+                  {foldersExpanded ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+                  <span>Carpetas</span>
+                  {!foldersExpanded && activeFolderObj ? (
+                    <span className="normal-case font-semibold text-[#d97757] truncate max-w-[110px]">
+                      · {activeFolderObj.name}
+                    </span>
+                  ) : null}
+                </button>
                 <button
                   type="button"
                   onClick={openCreateFolder}
@@ -2726,65 +2741,67 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                   <span>Nueva</span>
                 </button>
               </div>
-              <div className="space-y-0.5 max-h-32 overflow-y-auto pr-0.5">
-                <button
-                  type="button"
-                  onClick={() => setActiveFolderId('')}
-                  className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
-                    activeFolderId === ''
-                      ? isDark ? 'bg-[#2a2925] text-white font-semibold' : 'bg-white text-gray-900 font-semibold shadow-sm'
-                      : isDark ? 'hover:bg-[#24221f] text-[#cfccc4]' : 'hover:bg-[#e3e0d5] text-[#3a3832]'
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-1.5 truncate">
-                    <Folder className="w-3.5 h-3.5 text-[#d97757]" />
-                    <span>Todos los chats</span>
-                  </span>
-                  <span className={`text-[10px] ${bgMutedText}`}>{conversations.length}</span>
-                </button>
-                {folders.map((f) => {
-                  const isSel = activeFolderId === f.id;
-                  const count = conversations.filter((c) => c.folder_id === f.id).length;
-                  return (
-                    <div
-                      key={f.id}
-                      onClick={() => setActiveFolderId(f.id)}
-                      className={`group flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
-                        isSel
-                          ? isDark ? 'bg-[#2a2925] text-white font-semibold' : 'bg-white text-gray-900 font-semibold shadow-sm'
-                          : isDark ? 'hover:bg-[#24221f] text-[#cfccc4]' : 'hover:bg-[#e3e0d5] text-[#3a3832]'
-                      }`}
-                    >
-                      <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
-                        <span>{f.icon || '📁'}</span>
-                        <span className="truncate">{f.name}</span>
-                      </span>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={(e) => openEditFolder(f, e)}
-                          title="Editar carpeta e instrucciones"
-                          className={`hidden group-hover:inline-flex p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10 ${bgMutedText}`}
-                        >
-                          <Edit2 className="w-3 h-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => handleDeleteFolder(f.id, e)}
-                          title="Eliminar carpeta"
-                          className="hidden group-hover:inline-flex p-0.5 rounded hover:bg-rose-500/20 text-rose-400"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                        <span className={`text-[10px] ${bgMutedText}`}>{count}</span>
+              {foldersExpanded && (
+                <div className="space-y-0.5 max-h-28 overflow-y-auto pr-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setActiveFolderId('')}
+                    className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
+                      activeFolderId === ''
+                        ? isDark ? 'bg-[#2a2925] text-white font-semibold' : 'bg-white text-gray-900 font-semibold shadow-sm'
+                        : isDark ? 'hover:bg-[#24221f] text-[#cfccc4]' : 'hover:bg-[#e3e0d5] text-[#3a3832]'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5 truncate">
+                      <Folder className="w-3.5 h-3.5 text-[#d97757]" />
+                      <span>Todos los chats</span>
+                    </span>
+                    <span className={`text-[10px] ${bgMutedText}`}>{conversations.length}</span>
+                  </button>
+                  {folders.map((f) => {
+                    const isSel = activeFolderId === f.id;
+                    const count = conversations.filter((c) => c.folder_id === f.id).length;
+                    return (
+                      <div
+                        key={f.id}
+                        onClick={() => setActiveFolderId(f.id)}
+                        className={`group flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
+                          isSel
+                            ? isDark ? 'bg-[#2a2925] text-white font-semibold' : 'bg-white text-gray-900 font-semibold shadow-sm'
+                            : isDark ? 'hover:bg-[#24221f] text-[#cfccc4]' : 'hover:bg-[#e3e0d5] text-[#3a3832]'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                          <span>{f.icon || '📁'}</span>
+                          <span className="truncate">{f.name}</span>
+                        </span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={(e) => openEditFolder(f, e)}
+                            title="Editar carpeta e instrucciones"
+                            className={`hidden group-hover:inline-flex p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10 ${bgMutedText}`}
+                          >
+                            <Edit2 className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => handleDeleteFolder(f.id, e)}
+                            title="Eliminar carpeta"
+                            className="hidden group-hover:inline-flex p-0.5 rounded hover:bg-rose-500/20 text-rose-400"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                          <span className={`text-[10px] ${bgMutedText}`}>{count}</span>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
-            <div className="flex-1 overflow-y-auto pr-1">
+            <div className="flex-1 min-h-[120px] overflow-y-auto pr-1">
               {conversations.length === 0 ? (
                 <p className={`text-xs px-2 py-4 italic ${bgMutedText}`}>Tus conversaciones aparecerán aquí.</p>
               ) : (
@@ -2798,291 +2815,254 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
           </div>
 
           {/* User Quota & Account Footer */}
-          <div className={`p-3 border-t space-y-3 ${isDark ? 'border-[#2e2c28]' : 'border-[#dedad0]'}`}>
-            <div className={`p-2.5 rounded-xl border text-[11px] space-y-2 ${isDark ? 'bg-[#1e1d1b] border-[#2e2c28]' : 'bg-white border-[#dedad0]'}`}>
-              <div className="flex items-center justify-between font-semibold gap-2">
-                <span>Saldo mensual</span>
-                <span className="text-[#d97757] font-bold">
-                  ${remainingBudgetCop.toLocaleString('es-CO')} COP ({remainingBudgetPct}%)
-                </span>
-              </div>
-              <div className="w-full h-1.5 rounded-full bg-black/15 dark:bg-white/10 overflow-hidden">
-                <div
-                  className={`h-full transition-all ${
-                    budgetUsedPct >= 90 ? 'bg-rose-500' : budgetUsedPct >= 70 ? 'bg-amber-500' : 'bg-[#d97757]'
-                  }`}
-                  style={{ width: `${Math.min(100, Math.max(budgetUsedPct, costMonthUsd > 0 ? 3 : 0))}%` }}
-                />
-              </div>
-              <div className="flex justify-between text-[10px] opacity-80">
-                <span>Disponible: ${remainingBudgetUsd.toFixed(2)} / ${monthlyBudgetUsd.toFixed(2)} USD</span>
-                <span>Hoy: {user.quota.messagesToday}/{user.quota.dailyLimit}</span>
-              </div>
+          <div className={`p-3 border-t space-y-2.5 shrink-0 ${isDark ? 'border-[#2e2c28]' : 'border-[#dedad0]'}`}>
+            <div className={`p-2.5 rounded-xl border text-[11px] space-y-1.5 ${isDark ? 'bg-[#1e1d1b] border-[#2e2c28]' : 'bg-white border-[#dedad0]'}`}>
+              <button
+                type="button"
+                onClick={() => setQuotaExpanded((v) => !v)}
+                className="w-full text-left space-y-1.5 cursor-pointer"
+                title={quotaExpanded ? 'Ocultar detalle de consumo' : 'Ver detalle de consumo y límites'}
+              >
+                <div className="flex items-center justify-between font-semibold gap-2">
+                  <span>Saldo mensual</span>
+                  <span className="inline-flex items-center gap-1 text-[#d97757] font-bold">
+                    <span>${remainingBudgetCop.toLocaleString('es-CO')} COP ({remainingBudgetPct}%)</span>
+                    <ChevronDown className={`w-3.5 h-3.5 transition-transform ${quotaExpanded ? '' : 'rotate-180'}`} />
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-black/15 dark:bg-white/10 overflow-hidden">
+                  <div
+                    className={`h-full transition-all ${
+                      budgetUsedPct >= 90 ? 'bg-rose-500' : budgetUsedPct >= 70 ? 'bg-amber-500' : 'bg-[#d97757]'
+                    }`}
+                    style={{ width: `${Math.min(100, Math.max(budgetUsedPct, costMonthUsd > 0 ? 3 : 0))}%` }}
+                  />
+                </div>
+                {!quotaExpanded && (
+                  <div className="flex items-center justify-between text-[10px] opacity-80 pt-0.5">
+                    <span>
+                      ${remainingBudgetUsd.toFixed(2)} USD · {unlimitedPace ? '⚡ Libre' : `5h: ${Math.max(0, 100 - window5hUsedPct)}%`}
+                    </span>
+                    <span className="text-[#d97757] font-semibold">Ver detalle ▲</span>
+                  </div>
+                )}
+              </button>
 
-              {/* Ventanas de uso (5 horas + Semanal 7 días) o Modo Libre */}
-              {monthlyBudgetUsd >= 3 && (
-                <div className={`p-2 rounded-lg border space-y-1.5 text-[10px] ${isDark ? 'bg-[#252420] border-[#35332e]' : 'bg-[#f4f2eb] border-[#e2ded3]'}`}>
-                  {unlimitedPace ? (
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="font-bold text-amber-500">⚡ Modo Libre (sin ventanas)</span>
-                        <button
-                          type="button"
-                          disabled={paceSaving}
-                          onClick={() => updatePaceMode(false)}
-                          className="px-1.5 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-500 font-bold text-[9.5px] cursor-pointer disabled:opacity-50"
-                        >
-                          Reactivar 5h/7d
-                        </button>
-                      </div>
-                      <p className="text-[9.5px] opacity-80 leading-snug">
-                        Puedes gastar todo tu saldo (${remainingBudgetUsd.toFixed(2)} USD) sin esperas. Si se agota antes del corte deberás recargar.
-                      </p>
-                    </div>
-                  ) : (
-                    <>
-                      <div>
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="font-bold">⏱️ Ventana 5h</span>
-                          <span className="font-mono opacity-85">
-                            ${cost5hUsd.toFixed(2)} / ${window5hBudgetUsd.toFixed(2)} USD
-                          </span>
+              {quotaExpanded && (
+                <div className="pt-1.5 space-y-2 max-h-[36vh] overflow-y-auto pr-0.5">
+                  <div className="flex justify-between text-[10px] opacity-80">
+                    <span>Disponible: ${remainingBudgetUsd.toFixed(2)} / ${monthlyBudgetUsd.toFixed(2)} USD</span>
+                    <span>Hoy: {user.quota.messagesToday}/{user.quota.dailyLimit}</span>
+                  </div>
+
+                  {/* Ventanas de uso (5 horas + Semanal 7 días) o Modo Libre */}
+                  {monthlyBudgetUsd >= 3 && (
+                    <div className={`p-2 rounded-lg border space-y-1.5 text-[10px] ${isDark ? 'bg-[#252420] border-[#35332e]' : 'bg-[#f4f2eb] border-[#e2ded3]'}`}>
+                      {unlimitedPace ? (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="font-bold text-amber-500">⚡ Modo Libre (sin ventanas)</span>
+                            <button
+                              type="button"
+                              disabled={paceSaving}
+                              onClick={() => updatePaceMode(false)}
+                              className="px-1.5 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-500 font-bold text-[9.5px] cursor-pointer disabled:opacity-50"
+                            >
+                              Reactivar 5h/7d
+                            </button>
+                          </div>
+                          <p className="text-[9.5px] opacity-80 leading-snug">
+                            Puedes gastar todo tu saldo (${remainingBudgetUsd.toFixed(2)} USD) sin esperas. Si se agota antes del corte deberás recargar.
+                          </p>
                         </div>
-                        <div className="w-full h-1 rounded-full bg-black/15 dark:bg-white/10 overflow-hidden mt-1">
-                          <div
-                            className={`h-full transition-all ${
-                              window5hUsedPct >= 95 ? 'bg-rose-500' : window5hUsedPct >= 75 ? 'bg-amber-500' : 'bg-emerald-500'
-                            }`}
-                            style={{ width: `${Math.min(100, Math.max(window5hUsedPct, cost5hUsd > 0 ? 4 : 0))}%` }}
-                          />
-                        </div>
-                        {window5hRemainingUsd <= 0 && (
-                          <div className="mt-1 flex items-center justify-between gap-1.5 text-[9.5px] text-amber-500 font-semibold">
-                            <span>
-                              Renueva en {window5hResetInMinutes >= 60 ? `${Math.floor(window5hResetInMinutes / 60)}h ${window5hResetInMinutes % 60}m` : `${Math.max(1, window5hResetInMinutes)}m`}
-                            </span>
-                            {haikuEstimate && selectedModel !== haikuEstimate.modelId && (
-                              <button
-                                type="button"
-                                onClick={() => setSelectedModel(haikuEstimate.modelId)}
-                                className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-500 font-bold cursor-pointer"
-                              >
-                                Usar Haiku
-                              </button>
+                      ) : (
+                        <>
+                          <div>
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="font-bold">⏱️ Ventana 5h</span>
+                              <span className="font-mono opacity-85">
+                                ${cost5hUsd.toFixed(2)} / ${window5hBudgetUsd.toFixed(2)} USD
+                              </span>
+                            </div>
+                            <div className="w-full h-1 rounded-full bg-black/15 dark:bg-white/10 overflow-hidden mt-1">
+                              <div
+                                className={`h-full transition-all ${
+                                  window5hUsedPct >= 95 ? 'bg-rose-500' : window5hUsedPct >= 75 ? 'bg-amber-500' : 'bg-emerald-500'
+                                }`}
+                                style={{ width: `${Math.min(100, Math.max(window5hUsedPct, cost5hUsd > 0 ? 4 : 0))}%` }}
+                              />
+                            </div>
+                            {window5hRemainingUsd <= 0 && (
+                              <div className="mt-1 flex items-center justify-between gap-1.5 text-[9.5px] text-amber-500 font-semibold">
+                                <span>
+                                  Renueva en {window5hResetInMinutes >= 60 ? `${Math.floor(window5hResetInMinutes / 60)}h ${window5hResetInMinutes % 60}m` : `${Math.max(1, window5hResetInMinutes)}m`}
+                                </span>
+                                {haikuEstimate && selectedModel !== haikuEstimate.modelId && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedModel(haikuEstimate.modelId)}
+                                    className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-500 font-bold cursor-pointer"
+                                  >
+                                    Usar Haiku
+                                  </button>
+                                )}
+                              </div>
                             )}
                           </div>
-                        )}
-                      </div>
 
-                      <div>
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="font-bold">📅 Semanal (7d)</span>
-                          <span className="font-mono opacity-85">
-                            ${cost7dUsd.toFixed(2)} / ${window7dBudgetUsd.toFixed(2)} USD
-                          </span>
-                        </div>
-                        <div className="w-full h-1 rounded-full bg-black/15 dark:bg-white/10 overflow-hidden mt-1">
-                          <div
-                            className={`h-full transition-all ${
-                              window7dUsedPct >= 95 ? 'bg-rose-500' : window7dUsedPct >= 75 ? 'bg-amber-500' : 'bg-sky-500'
-                            }`}
-                            style={{ width: `${Math.min(100, Math.max(window7dUsedPct, cost7dUsd > 0 ? 4 : 0))}%` }}
-                          />
-                        </div>
-                        {window7dUsedPct >= 100 && window7dResetInHours > 0 && (
-                          <div className="mt-0.5 text-[9.5px] text-rose-400 font-semibold">
-                            Cupo semanal lleno · se libera en ~{window7dResetInHours >= 24 ? `${Math.ceil(window7dResetInHours / 24)}d` : `${window7dResetInHours}h`}
+                          <div>
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="font-bold">📅 Semanal (7d)</span>
+                              <span className="font-mono opacity-85">
+                                ${cost7dUsd.toFixed(2)} / ${window7dBudgetUsd.toFixed(2)} USD
+                              </span>
+                            </div>
+                            <div className="w-full h-1 rounded-full bg-black/15 dark:bg-white/10 overflow-hidden mt-1">
+                              <div
+                                className={`h-full transition-all ${
+                                  window7dUsedPct >= 95 ? 'bg-rose-500' : window7dUsedPct >= 75 ? 'bg-amber-500' : 'bg-sky-500'
+                                }`}
+                                style={{ width: `${Math.min(100, Math.max(window7dUsedPct, cost7dUsd > 0 ? 4 : 0))}%` }}
+                              />
+                            </div>
+                            {window7dUsedPct >= 100 && window7dResetInHours > 0 && (
+                              <div className="mt-0.5 text-[9.5px] text-rose-400 font-semibold">
+                                Cupo semanal lleno · se libera en ~{window7dResetInHours >= 24 ? `${Math.ceil(window7dResetInHours / 24)}d` : `${window7dResetInHours}h`}
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </div>
 
-                      <button
-                        type="button"
-                        onClick={() => setPaceModalOpen(true)}
-                        className={`w-full mt-1 py-1 px-2 rounded-md border text-[9.5px] font-bold text-center transition-colors cursor-pointer ${
-                          isDark
-                            ? 'border-amber-500/35 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
-                            : 'border-amber-400/60 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                        }`}
-                      >
-                        ⚡ Deslimitar consumo (quitar topes 5h/7d)
-                      </button>
-                    </>
-                  )}
-                </div>
-              )}
-              <div
-                className={`p-2 rounded-lg border text-[10px] leading-snug ${
-                  costMonthCop === 0
-                    ? isDark
-                      ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
-                      : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                    : paceDeltaCop > 0
-                      ? paceDeltaPct >= 25
-                        ? isDark
-                          ? 'bg-rose-500/10 border-rose-500/35 text-rose-300'
-                          : 'bg-rose-50 border-rose-200 text-rose-800'
-                        : isDark
-                          ? 'bg-amber-500/10 border-amber-500/35 text-amber-300'
-                          : 'bg-amber-50 border-amber-200 text-amber-800'
-                      : isDark
-                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                        : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                }`}
-              >
-                {costMonthCop === 0 ? (
-                  <div>
-                    <span className="font-bold">✅ Ritmo ideal:</span> ~${Math.round(idealDailyCop).toLocaleString('es-CO')} COP/día · Sin consumo aún este mes.
-                  </div>
-                ) : paceDeltaCop > 0 ? (
-                  <>
-                    <div className="font-bold">
-                      ⚠️ Vas +{paceDeltaPct}% por encima del promedio (+${dailyDeltaCop.toLocaleString('es-CO')} COP/día)
-                    </div>
-                    <div className="opacity-90 mt-0.5">
-                      Pronóstico mes: ${projectedMonthCop.toLocaleString('es-CO')} COP (+${paceDeltaCop.toLocaleString('es-CO')} sobre tu meta · ideal ${Math.round(idealDailyCop).toLocaleString('es-CO')}/día).
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="font-bold">
-                      ✅ Vas {paceDeltaCop === 0 ? 'en el promedio ideal' : `${paceDeltaPct}% por debajo del promedio`} (${Math.round(actualDailyCop).toLocaleString('es-CO')}/día)
-                    </div>
-                    <div className="opacity-90 mt-0.5">
-                      Pronóstico mes: ${projectedMonthCop.toLocaleString('es-CO')} COP (${Math.abs(paceDeltaCop).toLocaleString('es-CO')} debajo de la meta · ideal ${Math.round(idealDailyCop).toLocaleString('es-CO')}/día).
-                    </div>
-                  </>
-                )}
-              </div>
-              {(activeFolderObj || activeSkillsList.length > 0 || (pcLink?.bridge?.online && pcLink?.cliEnabled !== false) || mcps.some((m) => m.enabled)) && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10.5px]">
-          {pcLink?.bridge?.online && pcLink?.cliEnabled !== false && (
-            <button
-              type="button"
-              onClick={() => setUsePcBridge((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border font-semibold cursor-pointer transition-colors ${
-                usePcBridge
-                  ? 'border-emerald-500/45 bg-emerald-500/10 text-emerald-500'
-                  : isDark
-                    ? 'bg-[#2a2925] border-[#3b3934] text-[#a39f95]'
-                    : 'bg-white border-[#dedad0] text-gray-500'
-              }`}
-              title="Clic para activar/pausar el uso directo de tu PC en este chat"
-            >
-              <span className={`w-1.5 h-1.5 rounded-full ${usePcBridge ? 'bg-emerald-400 animate-pulse' : 'bg-gray-400'}`} />
-              <span>
-                {usePcBridge
-                  ? `PC activo: ${pcLink.bridge.hostname || 'Mi PC'}${allowScreenControl ? ' · Pantalla ON' : ''}`
-                  : 'PC en pausa (clic para usar)'}
-              </span>
-            </button>
-          )}
-          {mcps.filter((m) => m.enabled).length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setMcpMsg(null);
-                setMcpModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-sky-500/40 bg-sky-500/10 text-sky-500 font-semibold cursor-pointer"
-              title="Administrar servidores MCP conectados"
-            >
-              <Plug className="w-3 h-3" />
-              <span>{mcps.filter((m) => m.enabled).length} MCP activo{mcps.filter((m) => m.enabled).length > 1 ? 's' : ''}</span>
-            </button>
-          )}
-          {activeFolderObj && (
-            <button
-              type="button"
-              onClick={() => openEditFolder(activeFolderObj)}
-              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border font-semibold cursor-pointer ${
-                isDark ? 'bg-[#2a2925] border-[#3b3934] text-[#edece8]' : 'bg-white border-[#dedad0] text-gray-700'
-              }`}
-              title="Editar instrucciones de esta carpeta"
-            >
-              <span>{activeFolderObj.icon}</span>
-              <span>{activeFolderObj.name}</span>
-              {activeFolderObj.instructions ? <span className="text-[#d97757]">· con contexto</span> : null}
-            </button>
-          )}
-          {activeSkillsList.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setSkillMsg(null);
-                setSkillsModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-[#d97757]/40 bg-[#d97757]/10 text-[#d97757] font-semibold cursor-pointer"
-              title="Administrar skills activos"
-            >
-              <Wand2 className="w-3 h-3" />
-              <span>{activeSkillsList.length} skill{activeSkillsList.length > 1 ? 's' : ''} activo{activeSkillsList.length > 1 ? 's' : ''}</span>
-            </button>
-          )}
-        </div>
-      )}
-
-      {activeEstimate && (
-                <div className={`text-[10px] px-2 py-1 rounded-lg ${isDark ? 'bg-[#2a2925] text-[#d8d5cc]' : 'bg-[#f5f4ef] text-[#4a473f]'}`}>
-                  Con <strong>{activeEstimate.name}</strong>: ~{activeEstimate.estimatedMsgsRemaining.toLocaleString('es-CO')} msgs aprox.
-                </div>
-              )}
-
-              {modelEstimates.length > 0 && (
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => setShowModelComparison((v) => !v)}
-                    className={`w-full flex items-center justify-between text-[10px] font-semibold pt-1 cursor-pointer ${
-                      isDark ? 'text-[#d97757] hover:text-[#e68d70]' : 'text-[#c05d3d] hover:text-[#a84d30]'
-                    }`}
-                  >
-                    <span>📊 Comparar consumo por modelo</span>
-                    <span>{showModelComparison ? '▲' : '▼'}</span>
-                  </button>
-
-                  {showModelComparison && (
-                    <div className={`mt-2 pt-2 border-t space-y-1.5 ${isDark ? 'border-[#2e2c28]' : 'border-[#e6e2d8]'}`}>
-                      {modelEstimates.map((est) => {
-                        const isSelected = est.modelId === selectedModel;
-                        const maxFull = Math.max(...modelEstimates.map((x) => x.estimatedMsgsFullPlan), 1);
-                        const barPct = Math.max(6, Math.round((est.estimatedMsgsFullPlan / maxFull) * 100));
-                        return (
                           <button
-                            key={est.modelId}
                             type="button"
-                            onClick={() => setSelectedModel(est.modelId)}
-                            className={`w-full text-left p-1.5 rounded-lg border transition-colors cursor-pointer ${
-                              isSelected
-                                ? 'border-[#d97757]/60 bg-[#d97757]/10'
-                                : isDark ? 'border-transparent hover:bg-[#2a2925]' : 'border-transparent hover:bg-[#f5f4ef]'
+                            onClick={() => setPaceModalOpen(true)}
+                            className={`w-full mt-1 py-1 px-2 rounded-md border text-[9.5px] font-bold text-center transition-colors cursor-pointer ${
+                              isDark
+                                ? 'border-amber-500/35 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
+                                : 'border-amber-400/60 bg-amber-50 text-amber-800 hover:bg-amber-100'
                             }`}
                           >
-                            <div className="flex items-center justify-between text-[10px]">
-                              <span className="font-semibold truncate pr-1">
-                                {est.name.replace('Claude ', '')}
-                                {est.relativeMultiplier > 1 ? ` · ${est.relativeMultiplier}x` : ' · Base'}
-                              </span>
-                              <span className="font-bold shrink-0">
-                                ~{est.estimatedMsgsRemaining.toLocaleString('es-CO')} msgs
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between gap-2 mt-1">
-                              <div className="flex-1 h-1 rounded-full bg-black/15 dark:bg-white/10 overflow-hidden">
-                                <div className="h-full bg-[#d97757]" style={{ width: `${barPct}%` }} />
-                              </div>
-                              <span className="text-[9px] opacity-70 shrink-0">
-                                ~${est.avgCostPerMsgCop.toLocaleString('es-CO')} COP/msg
-                              </span>
-                            </div>
+                            ⚡ Deslimitar consumo (quitar topes 5h/7d)
                           </button>
-                        );
-                      })}
-                      <p className="text-[9px] opacity-65 leading-tight pt-0.5">
-                        Estimado con turnos promedio (~2k entrada / 600 salida; máx. ${monthlyBudgetCop.toLocaleString('es-CO')} COP/mes). El caché reduce el costo en chats largos.
-                      </p>
+                        </>
+                      )}
                     </div>
                   )}
+
+                  <div
+                    className={`p-2 rounded-lg border text-[10px] leading-snug ${
+                      costMonthCop === 0
+                        ? isDark
+                          ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
+                          : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : paceDeltaCop > 0
+                          ? paceDeltaPct >= 25
+                            ? isDark
+                              ? 'bg-rose-500/10 border-rose-500/35 text-rose-300'
+                              : 'bg-rose-50 border-rose-200 text-rose-800'
+                            : isDark
+                              ? 'bg-amber-500/10 border-amber-500/35 text-amber-300'
+                              : 'bg-amber-50 border-amber-200 text-amber-800'
+                          : isDark
+                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                            : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    }`}
+                  >
+                    {costMonthCop === 0 ? (
+                      <div>
+                        <span className="font-bold">✅ Ritmo ideal:</span> ~${Math.round(idealDailyCop).toLocaleString('es-CO')} COP/día · Sin consumo aún este mes.
+                      </div>
+                    ) : paceDeltaCop > 0 ? (
+                      <>
+                        <div className="font-bold">
+                          ⚠️ Vas +{paceDeltaPct}% por encima del promedio (+${dailyDeltaCop.toLocaleString('es-CO')} COP/día)
+                        </div>
+                        <div className="opacity-90 mt-0.5">
+                          Pronóstico mes: ${projectedMonthCop.toLocaleString('es-CO')} COP (+${paceDeltaCop.toLocaleString('es-CO')} sobre tu meta · ideal ${Math.round(idealDailyCop).toLocaleString('es-CO')}/día).
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="font-bold">
+                          ✅ Vas {paceDeltaCop === 0 ? 'en el promedio ideal' : `${paceDeltaPct}% por debajo del promedio`} (${Math.round(actualDailyCop).toLocaleString('es-CO')}/día)
+                        </div>
+                        <div className="opacity-90 mt-0.5">
+                          Pronóstico mes: ${projectedMonthCop.toLocaleString('es-CO')} COP (${Math.abs(paceDeltaCop).toLocaleString('es-CO')} debajo de la meta · ideal ${Math.round(idealDailyCop).toLocaleString('es-CO')}/día).
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  {activeEstimate && (
+                    <div className={`text-[10px] px-2 py-1 rounded-lg ${isDark ? 'bg-[#2a2925] text-[#d8d5cc]' : 'bg-[#f5f4ef] text-[#4a473f]'}`}>
+                      Con <strong>{activeEstimate.name}</strong>: ~{activeEstimate.estimatedMsgsRemaining.toLocaleString('es-CO')} msgs aprox.
+                    </div>
+                  )}
+
+                  {modelEstimates.length > 0 && (
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => setShowModelComparison((v) => !v)}
+                        className={`w-full flex items-center justify-between text-[10px] font-semibold pt-1 cursor-pointer ${
+                          isDark ? 'text-[#d97757] hover:text-[#e68d70]' : 'text-[#c05d3d] hover:text-[#a84d30]'
+                        }`}
+                      >
+                        <span>📊 Comparar consumo por modelo</span>
+                        <span>{showModelComparison ? '▲' : '▼'}</span>
+                      </button>
+
+                      {showModelComparison && (
+                        <div className={`mt-2 pt-2 border-t space-y-1.5 ${isDark ? 'border-[#2e2c28]' : 'border-[#e6e2d8]'}`}>
+                          {modelEstimates.map((est) => {
+                            const isSelected = est.modelId === selectedModel;
+                            const maxFull = Math.max(...modelEstimates.map((x) => x.estimatedMsgsFullPlan), 1);
+                            const barPct = Math.max(6, Math.round((est.estimatedMsgsFullPlan / maxFull) * 100));
+                            return (
+                              <button
+                                key={est.modelId}
+                                type="button"
+                                onClick={() => setSelectedModel(est.modelId)}
+                                className={`w-full text-left p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                                  isSelected
+                                    ? 'border-[#d97757]/60 bg-[#d97757]/10'
+                                    : isDark ? 'border-transparent hover:bg-[#2a2925]' : 'border-transparent hover:bg-[#f5f4ef]'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between text-[10px]">
+                                  <span className="font-semibold truncate pr-1">
+                                    {est.name.replace('Claude ', '')}
+                                    {est.relativeMultiplier > 1 ? ` · ${est.relativeMultiplier}x` : ' · Base'}
+                                  </span>
+                                  <span className="font-bold shrink-0">
+                                    ~{est.estimatedMsgsRemaining.toLocaleString('es-CO')} msgs
+                                  </span>
+                                </div>
+                                <div className="flex items-center justify-between gap-2 mt-1">
+                                  <div className="flex-1 h-1 rounded-full bg-black/15 dark:bg-white/10 overflow-hidden">
+                                    <div className="h-full bg-[#d97757]" style={{ width: `${barPct}%` }} />
+                                  </div>
+                                  <span className="text-[9px] opacity-70 shrink-0">
+                                    ~${est.avgCostPerMsgCop.toLocaleString('es-CO')} COP/msg
+                                  </span>
+                                </div>
+                              </button>
+                            );
+                          })}
+                          <p className="text-[9px] opacity-65 leading-tight pt-0.5">
+                            Estimado con turnos promedio (~2k entrada / 600 salida; máx. ${monthlyBudgetCop.toLocaleString('es-CO')} COP/mes). El caché reduce el costo en chats largos.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setQuotaExpanded(false)}
+                    className={`w-full pt-1 text-[10px] font-semibold text-center cursor-pointer ${bgMutedText} hover:text-[#d97757]`}
+                  >
+                    Ocultar detalle ▼
+                  </button>
                 </div>
               )}
             </div>
