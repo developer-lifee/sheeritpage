@@ -2282,7 +2282,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
             ref={fileInputRef}
             type="file"
             multiple
-            accept="image/*,.pdf,.txt,.md,.csv,.json,.js,.jsx,.ts,.tsx,.py,.html,.css,.sql,.xml"
+            accept="image/*,audio/*,.mp3,.wav,.m4a,.ogg,.oga,.opus,.webm,.aac,.flac,.pdf,.txt,.md,.csv,.json,.js,.jsx,.ts,.tsx,.py,.html,.css,.sql,.xml"
             className="hidden"
             onChange={(e) => {
               Array.from(e.target.files || []).forEach((f) => readFileAsAttachment(f));
@@ -2292,7 +2292,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            title="Adjuntar imagen, PDF o código"
+            title="Adjuntar imagen, audio, PDF o código"
             className={`p-2 rounded-xl border text-xs transition-colors cursor-pointer ${
               isDark ? 'border-[#3b3934] hover:bg-[#35332e]' : 'border-[#dedad0] hover:bg-[#f0eee6]'
             }`}
