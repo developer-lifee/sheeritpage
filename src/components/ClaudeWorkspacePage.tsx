@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Code2,
   Copy,
+  Download,
   Edit2,
   Eye,
   EyeOff,
@@ -802,6 +803,23 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   const [copiedPcCmd, setCopiedPcCmd] = useState(false);
   const [showCliKey, setShowCliKey] = useState(false);
 
+  // Browser DOM Extension Bridge (Chrome/Edge/Brave)
+  const [browserLink, setBrowserLink] = useState<{
+    browser: {
+      online: boolean;
+      version: string | null;
+      tabsCount: number;
+      activeTitle: string | null;
+      activeUrl: string | null;
+      lastSeenAt: string | null;
+    };
+    version?: string;
+    apiKeyPrefix?: string;
+  } | null>(null);
+  const [useBrowserBridge, setUseBrowserBridge] = useState(true);
+  const [browserModalOpen, setBrowserModalOpen] = useState(false);
+  const [browserBusy, setBrowserBusy] = useState(false);
+
   // Remote MCP Servers
   const [mcps, setMcps] = useState<McpServerItem[]>([]);
   const [mcpModalOpen, setMcpModalOpen] = useState(false);
@@ -1024,6 +1042,24 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
     } catch {}
   };
 
+  const loadBrowserLink = async (tok = token) => {
+    if (!tok) return;
+    try {
+      const res = await fetch(`${getApiUrl()}/api/claude-workspace/browser-link`, {
+        headers: { Authorization: `Bearer ${tok}` }
+      });
+      const data = await res.json();
+      if (data?.success) {
+        setBrowserLink((prev) => {
+          if (!prev?.browser?.online && data.browser?.online) {
+            setUseBrowserBridge(true);
+          }
+          return data;
+        });
+      }
+    } catch {}
+  };
+
   // Validate stored token on mount (nunca cerrar sesión por un 500/502 momentáneo)
   useEffect(() => {
     if (!token) {
@@ -1050,6 +1086,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
           loadFolders(token);
           loadSkills(token);
           loadPcLink(token);
+          loadBrowserLink(token);
           loadMcps(token);
           setAuthChecking(false);
           return;
@@ -1116,6 +1153,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
       loadFolders(data.token);
       loadSkills(data.token);
       loadPcLink(data.token);
+      loadBrowserLink(data.token);
       loadMcps(data.token);
     } catch {
       setLoginError('Error de conexión intentando iniciar sesión.');
@@ -1126,12 +1164,13 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
 
   useEffect(() => {
     if (!token || !user) return;
-    const intervalMs = pcModalOpen ? 3000 : 15000;
+    const intervalMs = pcModalOpen || browserModalOpen ? 3000 : 15000;
     const timer = setInterval(() => {
       loadPcLink(token);
+      loadBrowserLink(token);
     }, intervalMs);
     return () => clearInterval(timer);
-  }, [token, user, pcModalOpen]);
+  }, [token, user, pcModalOpen, browserModalOpen]);
 
   const handleLogout = async () => {
     try {
@@ -1683,6 +1722,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
           system_prompt: customSystemPrompt,
           folder_id: activeFolderId || undefined,
           use_pc_bridge: Boolean(usePcBridge && pcLink?.bridge?.online && pcLink?.cliEnabled !== false),
+          useBrowserBridge: Boolean(useBrowserBridge && browserLink?.browser?.online),
           allow_screen_control: Boolean(allowScreenControl),
           attachments: attsToSend
         })
@@ -3043,6 +3083,33 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
             <button
               type="button"
               onClick={() => {
+                setBrowserModalOpen(true);
+                loadBrowserLink();
+              }}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer transition-colors ${
+                browserLink?.browser?.online
+                  ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-500'
+                  : isDark
+                    ? 'bg-[#2a2925] border-[#3b3934] text-[#edece8] hover:border-indigo-400/60'
+                    : 'bg-white border-[#dedad0] text-gray-800 hover:border-indigo-500'
+              }`}
+              title="Extensión Chrome: control DOM rápido del navegador (sin capturas lentas)"
+            >
+              {browserLink?.browser?.online ? (
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              ) : (
+                <Globe className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {browserLink?.browser?.online
+                  ? `Chrome (${browserLink.browser.tabsCount || 0})`
+                  : 'Chrome'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
                 setPcMsg(null);
                 if (pcLink?.bridge?.cwd) setPcCwdInput(pcLink.bridge.cwd);
                 setPcModalOpen(true);
@@ -3868,6 +3935,141 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                     })}
                   </div>
                 )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Browser DOM Extension Modal */}
+      {browserModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setBrowserModalOpen(false)}
+        >
+          <div
+            className={`w-full max-w-lg rounded-2xl border p-5 shadow-2xl space-y-4 ${
+              isDark ? 'bg-[#1f1e1b] border-[#3b3934] text-[#edece8]' : 'bg-white border-gray-200 text-gray-900'
+            }`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-extrabold flex items-center gap-2">
+                  <Globe className="w-4 h-4 text-indigo-400" />
+                  Extensión Chrome — Control DOM en vivo
+                </h3>
+                <p className={`text-xs mt-0.5 ${isDark ? 'text-[#a3a19b]' : 'text-gray-500'}`}>
+                  Claude lee y opera tus pestañas de Chrome/Edge/Brave directo por DOM (10× más rápido y económico que capturas, usando tus sesiones ya abiertas).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBrowserModalOpen(false)}
+                className="p-1 rounded-lg opacity-70 hover:opacity-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div
+              className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${
+                browserLink?.browser?.online
+                  ? 'border-emerald-500/40 bg-emerald-500/10'
+                  : isDark
+                    ? 'border-[#3b3934] bg-[#262522]'
+                    : 'border-gray-200 bg-gray-50'
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-xs font-bold">
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full ${
+                      browserLink?.browser?.online ? 'bg-emerald-400 animate-pulse' : 'bg-gray-400'
+                    }`}
+                  />
+                  <span>
+                    {browserLink?.browser?.online
+                      ? `Conectado · ${browserLink.browser.tabsCount || 0} pestañas abiertas`
+                      : 'Extensión aún no conectada'}
+                  </span>
+                </div>
+                {browserLink?.browser?.online && browserLink.browser.activeTitle && (
+                  <p className={`text-[11px] truncate mt-1 ${isDark ? 'text-[#b7b5ae]' : 'text-gray-600'}`}>
+                    Pestaña activa: {browserLink.browser.activeTitle}
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => loadBrowserLink()}
+                  className={`p-1.5 rounded-lg border text-xs cursor-pointer ${
+                    isDark ? 'border-[#3b3934] hover:bg-[#32302b]' : 'border-gray-300 hover:bg-gray-100'
+                  }`}
+                  title="Actualizar estado"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                </button>
+                {browserLink?.browser?.online && (
+                  <button
+                    type="button"
+                    disabled={browserBusy}
+                    onClick={async () => {
+                      setBrowserBusy(true);
+                      try {
+                        await fetch(`${getApiUrl()}/api/claude-workspace/browser-link/disconnect`, {
+                          method: 'POST',
+                          headers: { Authorization: `Bearer ${token}` }
+                        });
+                        await loadBrowserLink();
+                      } finally {
+                        setBrowserBusy(false);
+                      }
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 text-[11px] font-bold cursor-pointer"
+                  >
+                    Desconectar
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {browserLink?.browser?.online && (
+              <label className="flex items-center justify-between text-xs font-semibold px-1 cursor-pointer">
+                <span>Permitir que Claude controle pestañas en este chat</span>
+                <input
+                  type="checkbox"
+                  checked={useBrowserBridge}
+                  onChange={(e) => setUseBrowserBridge(e.target.checked)}
+                  className="rounded text-indigo-500"
+                />
+              </label>
+            )}
+
+            <div className="space-y-2.5">
+              <a
+                href={`${getApiUrl()}/api/claude-workspace/browser-extension.zip?token=${encodeURIComponent(token)}`}
+                download="sheerit-claude-browser.zip"
+                className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/25 transition-colors"
+              >
+                <Download className="w-4 h-4" />
+                Descargar Extensión Chrome Pre-configurada (.zip)
+              </a>
+
+              <div className={`p-3.5 rounded-xl border text-xs space-y-1.5 ${isDark ? 'border-[#3b3934] bg-[#262522]' : 'border-gray-200 bg-gray-50'}`}>
+                <div className="font-bold text-[11px] uppercase tracking-wider opacity-75">
+                  Instalación en 30 segundos (sin Node.js ni terminal)
+                </div>
+                <ol className="list-decimal list-inside space-y-1 text-[11px] leading-relaxed">
+                  <li>Descomprime el archivo <code>sheerit-claude-browser.zip</code> en una carpeta fija.</li>
+                  <li>Abre <code>chrome://extensions</code> (o <code>edge://extensions</code> / <code>brave://extensions</code>).</li>
+                  <li>Activa arriba a la derecha <strong>Modo de desarrollador</strong>.</li>
+                  <li>Pulsa <strong>Cargar descomprimida</strong> y selecciona la carpeta descomprimida.</li>
+                </ol>
+                <p className={`text-[11px] pt-1 ${isDark ? 'text-emerald-400/90' : 'text-emerald-700'}`}>
+                  ✨ Ya viene vinculada con tu llave personal — en 2 segundos este botón se pondrá en verde y podrás controlar tus pestañas incluso desde el celular.
+                </p>
               </div>
             </div>
           </div>
