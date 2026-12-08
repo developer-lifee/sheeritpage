@@ -763,6 +763,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
+  const [streamElapsedSec, setStreamElapsedSec] = useState(0);
   const [selectedModel, setSelectedModel] = useState('claude-sonnet-5-5');
   const [thinkingLevel, setThinkingLevel] = useState<'off' | 'low' | 'medium' | 'high'>('off');
   const [verbosity, setVerbosity] = useState<'concise' | 'balanced' | 'detailed'>('balanced');
@@ -1161,6 +1162,70 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
       setLoginLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!isStreaming) {
+      setStreamElapsedSec(0);
+      return;
+    }
+    const startedAt = Date.now();
+    setStreamElapsedSec(0);
+    const id = window.setInterval(() => {
+      setStreamElapsedSec(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [isStreaming]);
+
+  const liveActivityStatus = useMemo(() => {
+    if (!isStreaming) {
+      return { working: false, tone: 'idle' as const, label: 'Quieto · Listo' };
+    }
+    const lastMsg = messages[messages.length - 1];
+    const runningTool = lastMsg?.role === 'assistant'
+      ? [...(lastMsg.toolEvents || [])].reverse().find((t) => t.status === 'running')
+      : null;
+    if (runningTool) {
+      const toolMap: Record<string, string> = {
+        browser_list_tabs: 'Revisando pestañas',
+        browser_read_dom: 'Leyendo página (DOM)',
+        browser_click: 'Haciendo clic en Chrome',
+        browser_type: 'Escribiendo en Chrome',
+        browser_navigate: 'Navegando en Chrome',
+        browser_scroll: 'Desplazando página',
+        browser_screenshot: 'Capturando pestaña',
+        pc_list_files: 'Explorando archivos PC',
+        pc_read_file: 'Leyendo archivo en PC',
+        pc_write_file: 'Guardando archivo en PC',
+        pc_edit_file: 'Editando código en PC',
+        pc_run_command: 'Ejecutando comando en PC',
+        pc_screenshot: 'Viendo pantalla PC',
+        pc_mouse: 'Controlando mouse PC',
+        pc_keyboard: 'Escribiendo en PC',
+        web_search: 'Buscando en internet',
+        web_fetch: 'Leyendo enlace web'
+      };
+      return {
+        working: true,
+        tone: 'tool' as const,
+        label: toolMap[runningTool.name] || `Usando ${runningTool.name}`
+      };
+    }
+    if (lastMsg?.role === 'assistant' && lastMsg.content && lastMsg.content.trim().length > 0) {
+      return { working: true, tone: 'writing' as const, label: 'Respondiendo' };
+    }
+    return { working: true, tone: 'thinking' as const, label: 'Pensando' };
+  }, [isStreaming, messages]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (liveActivityStatus.working) {
+      const mm = Math.floor(streamElapsedSec / 60);
+      const ss = String(streamElapsedSec % 60).padStart(2, '0');
+      document.title = `⚡ ${liveActivityStatus.label} (${mm}:${ss}) · Sheerit Claude`;
+    } else {
+      document.title = 'Sheerit Claude Workspace';
+    }
+  }, [liveActivityStatus, streamElapsedSec]);
 
   useEffect(() => {
     if (!token || !user) return;
@@ -3080,6 +3145,43 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <div
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold transition-all ${
+                liveActivityStatus.working
+                  ? liveActivityStatus.tone === 'tool'
+                    ? 'border-sky-500/50 bg-sky-500/15 text-sky-400'
+                    : liveActivityStatus.tone === 'writing'
+                      ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-400'
+                      : 'border-amber-500/50 bg-amber-500/15 text-amber-400'
+                  : isDark
+                    ? 'border-[#3b3934] bg-[#24231f] text-[#9b9992]'
+                    : 'border-[#e2dfd6] bg-[#f7f5ef] text-gray-500'
+              }`}
+              title={
+                liveActivityStatus.working
+                  ? `Claude está trabajando (${liveActivityStatus.label})`
+                  : 'Claude está quieto esperando tu próximo mensaje'
+              }
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  liveActivityStatus.working
+                    ? liveActivityStatus.tone === 'tool'
+                      ? 'bg-sky-400 animate-ping'
+                      : liveActivityStatus.tone === 'writing'
+                        ? 'bg-emerald-400 animate-pulse'
+                        : 'bg-amber-400 animate-pulse'
+                    : 'bg-emerald-500/70'
+                }`}
+              />
+              <span className="max-w-[140px] truncate">{liveActivityStatus.label}</span>
+              {liveActivityStatus.working && (
+                <span className="font-mono text-[10px] opacity-80">
+                  {Math.floor(streamElapsedSec / 60)}:{String(streamElapsedSec % 60).padStart(2, '0')}
+                </span>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={() => {
