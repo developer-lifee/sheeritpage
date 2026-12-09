@@ -176,7 +176,7 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
         setMessage('ℹ️ No se encontraron servicios activos para este número. Procediendo como Venta Nueva.');
         setCustomerServices([]);
         setIsRenewal(false);
-        setSelectedServiceToRenew(null);
+        setSelectedServicesToRenew([]);
       }
     } catch (err) {
       console.error(err);
@@ -389,14 +389,108 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
 
         {/* Customer Active Services (for Renewals - Multi-Select) */}
         {customerServices.length > 0 && (() => {
+          const resolveRenewalCatalogMatch = (srv: any): { platformId: string; planName: string; price: number } | null => {
+            const raw = String(srv.Streaming || '').trim();
+            if (!raw) return null;
+            const norm = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+            const findPlat = (predicate: (p: Platform) => boolean) => platforms.find(predicate);
+            let matchedPlat: Platform | undefined;
+
+            if (norm.includes('netflix')) {
+              matchedPlat = findPlat(p => p.name.toLowerCase().includes('netflix'));
+            } else if (norm.includes('amazon') || norm.includes('prime')) {
+              matchedPlat = findPlat(p => p.name.toLowerCase().includes('prime'));
+            } else if (norm.includes('disney')) {
+              matchedPlat = findPlat(p => p.name.toLowerCase().includes('disney'));
+            } else if (norm.includes('hbo') || /\bmax\b/.test(norm)) {
+              matchedPlat = findPlat(p => p.name.toLowerCase().includes('hbo'));
+            } else if (norm.includes('gpt') || norm.includes('chatgpt')) {
+              matchedPlat = findPlat(p => p.name.toLowerCase().includes('chatgpt'));
+            } else if (norm.includes('claude')) {
+              matchedPlat = findPlat(p => p.name.toLowerCase().includes('claude'));
+            } else if (norm.includes('gemini')) {
+              matchedPlat = findPlat(p => p.name.toLowerCase().includes('gemini'));
+            } else if (norm.includes('spotify')) {
+              matchedPlat = findPlat(p => p.name.toLowerCase().includes('spotify'));
+            } else if (norm.includes('youtube')) {
+              matchedPlat = findPlat(p => p.name.toLowerCase().includes('youtube'));
+            } else if (norm.includes('paramount')) {
+              matchedPlat = findPlat(p => p.name.toLowerCase().includes('paramount'));
+            } else if (norm.includes('vix')) {
+              matchedPlat = findPlat(p => p.name.toLowerCase().includes('vix'));
+            } else if (norm.includes('crunchy')) {
+              matchedPlat = findPlat(p => p.name.toLowerCase().includes('crunchy'));
+            } else if (norm.includes('apple')) {
+              matchedPlat = findPlat(p => p.name.toLowerCase().includes('apple'));
+            } else if (norm.includes('office') || norm.includes('365') || norm.includes('microsoft')) {
+              matchedPlat = findPlat(p => p.name.toLowerCase().includes('microsoft') || p.name.toLowerCase().includes('365'));
+            } else if (norm.includes('platzi')) {
+              matchedPlat = findPlat(p => p.name.toLowerCase().includes('platzi'));
+            } else if (norm.includes('iptv')) {
+              matchedPlat = findPlat(p => p.name.toLowerCase().includes('iptv'));
+            } else if (norm.includes('canva')) {
+              matchedPlat = findPlat(p => p.name.toLowerCase().includes('canva'));
+            } else {
+              const firstWord = norm.split(/\s+/)[0];
+              matchedPlat = findPlat(p => p.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(firstWord));
+            }
+
+            if (!matchedPlat || !matchedPlat.plans || matchedPlat.plans.length === 0) return null;
+
+            const plans = matchedPlat.plans;
+            let matchedPlan: Plan | undefined;
+            const findPlan = (re: RegExp) => plans.find(pl => re.test(pl.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()));
+
+            if (norm.includes('netflix')) {
+              matchedPlan = norm.includes('extra') ? findPlan(/extra/) : findPlan(/4k|estandar|perfil/);
+            } else if (norm.includes('hbo') || /\bmax\b/.test(norm)) {
+              matchedPlan = norm.includes('platino') ? findPlan(/platino/) : findPlan(/estandar/);
+            } else if (norm.includes('apple')) {
+              matchedPlan = norm.includes('tv') ? findPlan(/tv/) : findPlan(/one/);
+            } else if (norm.includes('gpt') || norm.includes('chatgpt')) {
+              if (/\b(scale|50x|100x|200)\b/.test(norm)) matchedPlan = findPlan(/scale|100x/);
+              else if (/\b(pro|20x|25x|100)\b/.test(norm)) matchedPlan = findPlan(/20x|25x|pro/);
+              else if (/\b(4x|6x|x2|plus\s*4|plus\s*6)\b/.test(norm)) matchedPlan = findPlan(/4x|6x/);
+              else matchedPlan = findPlan(/1\.5x|2\.5x/) || plans[0];
+            } else if (norm.includes('claude')) {
+              if (/\b(scale|100x|50x|230)\b/.test(norm)) matchedPlan = findPlan(/scale|100x/);
+              else if (/\b(5x|x5|20x|25x|max|ultra)\b/.test(norm)) matchedPlan = findPlan(/5x|20x|25x/);
+              else if (/\b(4x|6x|x2|2x|35)\b/.test(norm)) matchedPlan = findPlan(/4x|6x/);
+              else matchedPlan = findPlan(/1\.5x|2\.5x/) || plans[0];
+            } else if (norm.includes('gemini')) {
+              if (norm.includes('ultra') && (norm.includes('propio') || norm.includes('personal'))) matchedPlan = findPlan(/ultra.*propio/);
+              else if (norm.includes('ultra')) matchedPlan = findPlan(/ultra/);
+              else if (norm.includes('propio') || norm.includes('personal')) matchedPlan = findPlan(/propio/);
+              else matchedPlan = findPlan(/compartida/) || plans[0];
+            } else if (norm.includes('spotify')) {
+              matchedPlan = (norm.includes('personal') || norm.includes('propio') || norm.includes('tu correo'))
+                ? findPlan(/personal/)
+                : findPlan(/sheerit|nuestro/) || plans[0];
+            } else if (norm.includes('office') || norm.includes('365') || norm.includes('microsoft')) {
+              matchedPlan = norm.includes('personal') ? findPlan(/personal/) : findPlan(/compartida/) || plans[0];
+            } else if (norm.includes('canva')) {
+              matchedPlan = norm.includes('anual') ? findPlan(/anual/) : findPlan(/mensual/) || plans[0];
+            } else if (norm.includes('platzi')) {
+              matchedPlan = (norm.includes('trimestral') || norm.includes('personal')) ? findPlan(/trimestral|personal/) : findPlan(/compartida/) || plans[0];
+            }
+
+            const finalPlan = matchedPlan || plans[0];
+            return {
+              platformId: String(matchedPlat.id),
+              planName: finalPlan.name,
+              price: Number(finalPlan.price || 0)
+            };
+          };
+
           const syncRenewalItems = (nextServices: any[]) => {
             setSelectedServicesToRenew(nextServices);
             setIsRenewal(nextServices.length > 0);
+            setHasCustomTotal(false);
             const mappedItems = nextServices
               .map(srv => {
-                const cleanPlatName = String(srv.Streaming || '').split(' ')[0].toLowerCase();
-                const matchedPlat = platforms.find(p => p.name.toLowerCase().includes(cleanPlatName));
-                return matchedPlat ? { platformId: String(matchedPlat.id), planName: matchedPlat.plans[0]?.name || '' } : null;
+                const match = resolveRenewalCatalogMatch(srv);
+                return match ? { platformId: match.platformId, planName: match.planName } : null;
               })
               .filter(Boolean) as { platformId: string; planName: string }[];
             setSelectedItems(mappedItems);
@@ -442,7 +536,17 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
                       }`}
                     >
                       <div className="min-w-0 pr-2">
-                        <span className="text-[10px] font-black text-brand-primary uppercase tracking-wider block">{service.Streaming}</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-black text-brand-primary uppercase tracking-wider">{service.Streaming}</span>
+                          {(() => {
+                            const match = resolveRenewalCatalogMatch(service);
+                            return match && match.price > 0 ? (
+                              <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                                ${match.price.toLocaleString('es-CO')}
+                              </span>
+                            ) : null;
+                          })()}
+                        </div>
                         <p className="text-xs font-bold text-gray-800 dark:text-gray-250 truncate">{service.correo}</p>
                         <span className="text-[10px] text-gray-400 block mt-0.5">Vence: {service.deben || service.vencimiento}</span>
                       </div>
