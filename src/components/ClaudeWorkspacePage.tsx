@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowDown,
+  BookOpen,
+  Brain,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -758,6 +760,16 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   const [skillSaving, setSkillSaving] = useState(false);
   const [skillMsg, setSkillMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
+  // Memoria persistente e Instrucciones permanentes globales
+  const [memoryModalOpen, setMemoryModalOpen] = useState(false);
+  const [memoryTab, setMemoryTab] = useState<'instructions' | 'memories'>('instructions');
+  const [customInstructionsInput, setCustomInstructionsInput] = useState('');
+  const [memories, setMemories] = useState<{ id: string; content: string; category?: string; source?: string; created_at?: string }[]>([]);
+  const [newMemoryInput, setNewMemoryInput] = useState('');
+  const [newMemoryCategory, setNewMemoryCategory] = useState('general');
+  const [memorySaving, setMemorySaving] = useState(false);
+  const [memoryNotice, setMemoryNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
   // Chat messages & composer
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [input, setInput] = useState('');
@@ -1011,6 +1023,20 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
     } catch {}
   };
 
+  const loadMemory = async (tok = token) => {
+    if (!tok) return;
+    try {
+      const res = await fetch(`${getApiUrl()}/api/claude-workspace/memory`, {
+        headers: { Authorization: `Bearer ${tok}` }
+      });
+      const data = await res.json();
+      if (data?.success) {
+        setCustomInstructionsInput(String(data.customInstructions || ''));
+        if (Array.isArray(data.memories)) setMemories(data.memories);
+      }
+    } catch {}
+  };
+
   const loadMcps = async (tok = token) => {
     if (!tok) return;
     try {
@@ -1088,6 +1114,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
           loadConversations(token);
           loadFolders(token);
           loadSkills(token);
+          loadMemory(token);
           loadPcLink(token);
           loadBrowserLink(token);
           loadMcps(token);
@@ -1155,6 +1182,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
       loadConversations(data.token);
       loadFolders(data.token);
       loadSkills(data.token);
+      loadMemory(data.token);
       loadPcLink(data.token);
       loadBrowserLink(data.token);
       loadMcps(data.token);
@@ -1429,6 +1457,65 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
         headers: { Authorization: `Bearer ${token}` }
       });
       setSkills((prev) => prev.filter((s) => s.id !== skillId));
+    } catch {}
+  };
+
+  const handleSaveCustomInstructions = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMemorySaving(true);
+    setMemoryNotice(null);
+    try {
+      const res = await fetch(`${getApiUrl()}/api/claude-workspace/custom-instructions`, {
+        method: 'PUT',
+        headers: authHeaders(),
+        body: JSON.stringify({ customInstructions: customInstructionsInput })
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        setMemoryNotice({ type: 'err', text: data?.message || 'No se pudieron guardar las instrucciones.' });
+      } else {
+        setMemoryNotice({ type: 'ok', text: 'Instrucciones permanentes guardadas. Ya aplican a todos tus chats.' });
+      }
+    } catch {
+      setMemoryNotice({ type: 'err', text: 'Error de conexión guardando instrucciones.' });
+    } finally {
+      setMemorySaving(false);
+    }
+  };
+
+  const handleAddMemory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newMemoryInput.trim()) return;
+    setMemorySaving(true);
+    setMemoryNotice(null);
+    try {
+      const res = await fetch(`${getApiUrl()}/api/claude-workspace/memories`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ content: newMemoryInput.trim(), category: newMemoryCategory })
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        setMemoryNotice({ type: 'err', text: data?.message || 'No se pudo guardar la memoria.' });
+      } else {
+        setMemories((prev) => [data.memory, ...prev]);
+        setNewMemoryInput('');
+        setMemoryNotice({ type: 'ok', text: 'Recuerdo guardado permanentemente.' });
+      }
+    } catch {
+      setMemoryNotice({ type: 'err', text: 'Error de conexión guardando memoria.' });
+    } finally {
+      setMemorySaving(false);
+    }
+  };
+
+  const handleDeleteMemory = async (memId: string) => {
+    try {
+      await fetch(`${getApiUrl()}/api/claude-workspace/memories/${memId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setMemories((prev) => prev.filter((m) => m.id !== memId));
     } catch {}
   };
 
@@ -3242,6 +3329,29 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
             <button
               type="button"
               onClick={() => {
+                setMemoryNotice(null);
+                loadMemory(token);
+                setMemoryModalOpen(true);
+              }}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer transition-colors ${
+                memories.length > 0 || customInstructionsInput.trim().length > 0
+                  ? 'border-purple-500/50 bg-purple-500/15 text-purple-300'
+                  : isDark ? 'bg-[#2a2925] border-[#3b3934] text-[#edece8] hover:border-purple-500/50' : 'bg-white border-[#dedad0] text-gray-800 hover:border-purple-500'
+              }`}
+              title="Instrucciones permanentes y Memoria de Claude entre todos tus chats"
+            >
+              <Brain className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Memoria</span>
+              {(memories.length > 0 || customInstructionsInput.trim().length > 0) && (
+                <span className="px-1.5 rounded-full bg-purple-500 text-white text-[9px]">
+                  {memories.length + (customInstructionsInput.trim() ? 1 : 0)}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
                 setSkillMsg(null);
                 setSkillsModalOpen(true);
               }}
@@ -4022,6 +4132,177 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                   </div>
                 )}
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Memoria Persistente & Instrucciones Permanentes Modal */}
+      {memoryModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+          onClick={() => setMemoryModalOpen(false)}
+        >
+          <div
+            className={`w-full max-w-2xl max-h-[90dvh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden ${bgCard}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={`px-5 py-3.5 border-b flex items-center justify-between ${isDark ? 'border-[#3b3934]' : 'border-[#dedad0]'}`}>
+              <div className="flex items-center gap-2">
+                <Brain className="w-4 h-4 text-purple-400" />
+                <h3 className="font-bold text-sm">Memoria e Instrucciones Permanentes</h3>
+              </div>
+              <button type="button" onClick={() => setMemoryModalOpen(false)} className="cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
+              <div className={`p-3 rounded-xl border text-[11px] leading-relaxed ${isDark ? 'bg-[#1e1d1b] border-[#3b3934] text-[#cfccc4]' : 'bg-[#f8f7f3] border-[#dedad0] text-gray-700'}`}>
+                A diferencia de los chats individuales, todo lo que guardes aquí se aplica automáticamente en <b>todos tus chats nuevos y actuales</b> (y Claude también guarda recuerdos solo cuando le dices <i>&quot;recuerda que...&quot;</i>).
+              </div>
+
+              {memoryNotice && (
+                <div className={`p-2.5 rounded-xl text-xs font-semibold ${memoryNotice.type === 'ok' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}`}>
+                  {memoryNotice.text}
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setMemoryTab('instructions')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold cursor-pointer ${
+                    memoryTab === 'instructions'
+                      ? 'bg-[#d97757] text-white'
+                      : isDark ? 'bg-[#1e1d1b] text-[#cfccc4]' : 'bg-[#eceae1] text-gray-700'
+                  }`}
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>Instrucciones Globales</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMemoryTab('memories')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold cursor-pointer ${
+                    memoryTab === 'memories'
+                      ? 'bg-[#d97757] text-white'
+                      : isDark ? 'bg-[#1e1d1b] text-[#cfccc4]' : 'bg-[#eceae1] text-gray-700'
+                  }`}
+                >
+                  <Brain className="w-3.5 h-3.5" />
+                  <span>Memorias Guardadas ({memories.length})</span>
+                </button>
+              </div>
+
+              {memoryTab === 'instructions' ? (
+                <form onSubmit={handleSaveCustomInstructions} className="space-y-3">
+                  <div>
+                    <label className={`block text-[11px] font-semibold mb-1.5 ${bgMutedText}`}>
+                      ¿Qué debe saber Claude sobre ti, tu negocio, tu estilo o reglas fijas en TODOS los chats?
+                    </label>
+                    <textarea
+                      rows={6}
+                      value={customInstructionsInput}
+                      onChange={(e) => setCustomInstructionsInput(e.target.value)}
+                      placeholder="Ej: Soy director de marketing en Colombia. Respóndeme siempre en español claro y directo, con tablas cuando compare datos, y aplica el tono cercano de nuestra marca."
+                      className={`w-full px-3.5 py-2.5 rounded-xl border text-xs outline-none resize-y ${
+                        isDark ? 'bg-[#2a2925] border-[#3b3934] text-[#edece8]' : 'bg-white border-[#dedad0] text-gray-900'
+                      }`}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`text-[10px] ${bgMutedText}`}>
+                      Inyectado con Prompt Caching (ahorro de saldo del 90%)
+                    </span>
+                    <button
+                      type="submit"
+                      disabled={memorySaving}
+                      className="px-4 py-2 rounded-xl bg-[#d97757] hover:bg-[#c86646] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      {memorySaving ? 'Guardando...' : 'Guardar Instrucciones Globales'}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="space-y-4">
+                  <form onSubmit={handleAddMemory} className="space-y-2.5">
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <select
+                        value={newMemoryCategory}
+                        onChange={(e) => setNewMemoryCategory(e.target.value)}
+                        className={`px-3 py-2 rounded-xl border text-xs outline-none ${
+                          isDark ? 'bg-[#2a2925] border-[#3b3934]' : 'bg-white border-[#dedad0]'
+                        }`}
+                      >
+                        <option value="general">General</option>
+                        <option value="negocio">Negocio</option>
+                        <option value="marca">Marca / Tono</option>
+                        <option value="estilo">Estilo de respuesta</option>
+                        <option value="preferencia">Preferencia</option>
+                        <option value="proyecto">Proyecto</option>
+                      </select>
+                      <input
+                        type="text"
+                        value={newMemoryInput}
+                        onChange={(e) => setNewMemoryInput(e.target.value)}
+                        placeholder="Ej: Mis reportes de Metricool van ordenados por ROI semanal..."
+                        className={`flex-1 px-3 py-2 rounded-xl border text-xs outline-none ${
+                          isDark ? 'bg-[#2a2925] border-[#3b3934]' : 'bg-white border-[#dedad0]'
+                        }`}
+                      />
+                      <button
+                        type="submit"
+                        disabled={memorySaving || !newMemoryInput.trim()}
+                        className="px-4 py-2 rounded-xl bg-[#d97757] hover:bg-[#c86646] text-white text-xs font-bold cursor-pointer disabled:opacity-50 shrink-0"
+                      >
+                        + Agregar
+                      </button>
+                    </div>
+                  </form>
+
+                  <div className="space-y-2">
+                    {memories.length === 0 ? (
+                      <p className={`text-xs italic py-3 ${bgMutedText}`}>
+                        Aún no tienes memorias guardadas. Agrega una arriba o dile a Claude en cualquier chat: &quot;recuerda que...&quot;.
+                      </p>
+                    ) : (
+                      memories.map((m) => (
+                        <div
+                          key={m.id}
+                          className={`p-3 rounded-xl border flex items-start justify-between gap-3 ${
+                            isDark ? 'bg-[#1e1d1b] border-[#3b3934]' : 'bg-[#f8f7f3] border-[#dedad0]'
+                          }`}
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
+                                m.source === 'auto' ? 'bg-purple-500/20 text-purple-300' : 'bg-sky-500/20 text-sky-300'
+                              }`}>
+                                {m.source === 'auto' ? 'Auto (Chat)' : 'Manual'}
+                              </span>
+                              {m.category && (
+                                <span className={`text-[10px] font-semibold ${bgMutedText}`}>
+                                  {m.category}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs leading-relaxed break-words">{m.content}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteMemory(m.id)}
+                            className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-400 cursor-pointer shrink-0"
+                            title="Olvidar / eliminar memoria"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
