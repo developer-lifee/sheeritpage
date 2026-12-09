@@ -3461,8 +3461,12 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                               );
                             }}
                           />
-                        ) : (
+                        ) : isStreaming && idx === messages.length - 1 ? (
                           <div className={`text-xs italic ${bgMutedText}`}>Escribiendo respuesta...</div>
+                        ) : (
+                          <div className={`text-xs italic ${bgMutedText}`}>
+                            Sin respuesta de texto en este turno. Escribe &quot;continúa&quot; para reintentar.
+                          </div>
                         )}
 
                         {msg.content && !isStreaming && (
