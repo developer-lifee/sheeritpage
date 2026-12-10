@@ -1551,8 +1551,11 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
 
   const isCutOrChurnTicket = (t: Ticket | null): boolean => {
     if (!t) return false;
-    const text = `${t.category || ''} ${t.summary || ''} ${(t as any).advisorReason || ''} ${(t as any).reason || ''}`.toLowerCase();
-    return text.includes('corte') || text.includes('cortar') || text.includes('churn') || text.includes('cancel');
+    const accountsObs = Array.isArray(t.accounts)
+      ? t.accounts.map((a: any) => String(a?.observaciones || a?.Observaciones || '')).join(' ')
+      : '';
+    const text = `${t.category || ''} ${t.summary || ''} ${(t as any).advisorReason || ''} ${(t as any).reason || ''} ${accountsObs}`.toLowerCase();
+    return text.includes('corte') || text.includes('cortar') || text.includes('churn') || text.includes('cancel') || text.includes('no renueva') || text.includes('no renovación');
   };
 
   const handleResolveClick = (t: Ticket) => {

@@ -86,23 +86,18 @@ function formatServiceDetails(client: any): string {
     const pin = (client["pin perfil"] || client.pin || client.pin_perfil || '').toString().trim();
     const customerMail = (client["customer mail"] || client.customerMail || client["Customer Mail"] || '').toString().trim();
 
+    const isSpotifyPersonal = streamingLower.includes('spotify') && (Boolean(customerMail) || !password || streamingLower.includes('personal') || streamingLower.includes('individual') || streamingLower.includes('familiar'));
     const isFamilyOrInvitation = streamingLower.includes('youtube') ||
         streamingLower.includes('apple') ||
-        streamingLower.includes('spotify familiar') ||
-        streamingLower.includes('extra');
+        streamingLower.includes('extra') ||
+        isSpotifyPersonal;
 
     let lines = [streamingUpper];
 
-    if (isFamilyOrInvitation) {
-        if (customerMail) {
-            lines.push(`📧 Correo registrado: ${customerMail}`);
-            lines.push(`📌 Estado: Acceso por invitación / perfil propio`);
-        } else if (accountEmail) {
-            lines.push(`📧 Correo: ${accountEmail}`);
-            if (password && password !== 'N/A') {
-                lines.push(`🔑 Contraseña: ${password}`);
-            }
-        }
+    if (isFamilyOrInvitation && (customerMail || !password || isSpotifyPersonal)) {
+        const safePersonalEmail = customerMail || (!password ? accountEmail : 'Cuenta personal del cliente');
+        lines.push(`📧 Correo registrado: ${safePersonalEmail}`);
+        lines.push(`📌 Estado: Acceso por invitación / perfil propio`);
     } else {
         if (accountEmail) {
             lines.push(`📧 Correo: ${accountEmail}`);
@@ -1623,7 +1618,7 @@ export const ClientsView: React.FC = () => {
 
     const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
-    const sendSingle = async (phone: string, type: 'custom' | 'credentials' | 'payment', messageText?: string, platformFilter?: string) => {
+    const sendSingle = async (phone: string, type: 'custom' | 'credentials' | 'payment', messageText?: string, platformFilter?: string, rowNumber?: number) => {
         const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
         const body: any = { phone, type };
         if (type === 'custom') {
@@ -1631,6 +1626,9 @@ export const ClientsView: React.FC = () => {
         }
         if (platformFilter) {
             body.platform = platformFilter;
+        }
+        if (rowNumber !== undefined && rowNumber !== null) {
+            body.rowNumber = rowNumber;
         }
         const res = await fetch(`${apiUrl}/api/admin/actions/send-info`, {
             method: 'POST',
@@ -1700,8 +1698,9 @@ export const ClientsView: React.FC = () => {
                         .replace(/{Vencimiento}/g, formatExcelDate(client.deben || client.vencimiento));
                 }
 
-                const platformParam = filterServices.length === 1 ? filterServices[0] : (filterServices.length > 1 ? filterServices.join(', ') : undefined);
-                const res = await sendSingle(phone, messageType, finalMessage, platformParam);
+                const rowPlatform = (client.Streaming || client.Plataforma || '').toString().trim() || undefined;
+                const platformParam = rowPlatform || (filterServices.length === 1 ? filterServices[0] : (filterServices.length > 1 ? filterServices.join(', ') : undefined));
+                const res = await sendSingle(phone, messageType, finalMessage, platformParam, client._rowNumber);
 
                 if (res.success) {
                     successCount++;
@@ -2554,11 +2553,18 @@ export const ClientsView: React.FC = () => {
                                     let badgeBg = "bg-gray-100 dark:bg-gray-700/50";
                                     let statusText = "";
 
-                                    const obs = String(c.observaciones || c.Observaciones || '').toLowerCase();
+                                    const rawObs = String(c.observaciones || c.Observaciones || '').trim();
+                                    const obs = rawObs.toLowerCase();
                                     const isAlreadyCut = obs.includes('cortado');
+                                    const isVoluntaryNonRenewal = !isAlreadyCut && (obs.includes('no renueva') || obs.includes('cortar (bot'));
                                     const isPendingCut = !isAlreadyCut && (obs.includes('cortar') || obs.includes('corte'));
 
-                                    if (isAlreadyCut) {
+                                    if (isVoluntaryNonRenewal) {
+                                        const botDateMatch = rawObs.match(/(\d{1,2}\/\d{1,2}\/\d{2,4})/);
+                                        badgeColor = "text-orange-800 dark:text-orange-200";
+                                        badgeBg = "bg-orange-100 dark:bg-orange-950/70 border border-orange-400 dark:border-orange-700 rounded-lg whitespace-nowrap";
+                                        statusText = botDateMatch ? `🚫 Por cortar (${botDateMatch[1]})` : "🚫 Por cortar · No renueva";
+                                    } else if (isAlreadyCut) {
                                         badgeColor = "text-rose-700 dark:text-rose-300";
                                         badgeBg = "bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800";
                                         statusText = "✂️ Cortado";
