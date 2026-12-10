@@ -1609,11 +1609,11 @@ export const ClientsView: React.FC = () => {
 
     // Auto-select filtered clients on filter change
     useEffect(() => {
-        const phones = filtered
-            .map(c => (c.numero || c.Numero || '').toString().replace(/\D/g, ''))
+        const rowKeys = filtered
+            .map((c, idx) => ((c.numero || c.Numero || c.whatsapp || '').toString().replace(/\D/g, '') ? getBulkRowKey(c, idx) : ''))
             .filter(Boolean);
-        const uniquePhones = Array.from(new Set(phones));
-        setSelectedClientPhones(uniquePhones);
+        const uniqueRowKeys = Array.from(new Set(rowKeys));
+        setSelectedClientPhones(uniqueRowKeys);
     }, [generalSearch, filterName, filterPhone, filterServices, filterEmail, filterPaymentStatus, clients]);
 
     const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
