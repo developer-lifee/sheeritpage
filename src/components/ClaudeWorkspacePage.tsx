@@ -324,7 +324,7 @@ function ClaudeStarburst({ size = 28 }: { size?: number }) {
 
 function formatInlineMarkdown(text: string): React.ReactNode[] {
   const parts: React.ReactNode[] = [];
-  const regex = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\))/g;
+  const regex = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*|\[([^\]]+)\]\(((?:https?:\/\/|\/api\/claude-workspace\/files\/)[^\s)]+)\))/g;
   let lastIdx = 0;
   let match: RegExpExecArray | null;
   let keyCounter = 0;
@@ -348,17 +348,36 @@ function formatInlineMarkdown(text: string): React.ReactNode[] {
     } else if (token.startsWith('*') && token.endsWith('*')) {
       parts.push(<em key={`i_${keyCounter++}`}>{token.slice(1, -1)}</em>);
     } else if (match[2] && match[3]) {
-      parts.push(
-        <a
-          key={`a_${keyCounter++}`}
-          href={match[3]}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-[#d97757] underline underline-offset-2 hover:opacity-80"
-        >
-          {match[2]}
-        </a>
-      );
+      const rawHref = match[3];
+      const isGeneratedDoc = rawHref.includes('/api/claude-workspace/files/');
+      const resolvedHref = rawHref.startsWith('/api/') ? `${getApiUrl()}${rawHref}` : rawHref;
+      if (isGeneratedDoc) {
+        parts.push(
+          <a
+            key={`a_${keyCounter++}`}
+            href={resolvedHref}
+            download
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 my-1 rounded-xl bg-[#d97757]/15 border border-[#d97757]/40 text-[#d97757] font-semibold text-xs hover:bg-[#d97757]/25 transition-colors no-underline"
+          >
+            <Download className="w-3.5 h-3.5 shrink-0" />
+            <span>{match[2].replace(/^📥\s*/, '')}</span>
+          </a>
+        );
+      } else {
+        parts.push(
+          <a
+            key={`a_${keyCounter++}`}
+            href={resolvedHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[#d97757] underline underline-offset-2 hover:opacity-80"
+          >
+            {match[2]}
+          </a>
+        );
+      }
     }
     lastIdx = regex.lastIndex;
   }
@@ -442,6 +461,17 @@ function CodeFenceBlock({
       >
         <code>{code}</code>
       </pre>
+      {isDraggingFiles && (
+        <div className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center bg-black/55 backdrop-blur-xs animate-fadeIn">
+          <div className="mx-4 max-w-md w-full rounded-2xl border-2 border-dashed border-[#d97757] bg-[#262522]/95 px-6 py-8 text-center shadow-2xl">
+            <FileText className="w-10 h-10 text-[#d97757] mx-auto mb-3" />
+            <p className="text-base font-bold text-white">Suelta tus archivos aquí para adjuntarlos</p>
+            <p className="text-xs text-gray-300 mt-1.5">
+              PDF (hasta 30 MB), Word (.docx), Excel (.xlsx), imágenes, audio o código
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -575,6 +605,17 @@ function MarkdownTableBlock({
           </tbody>
         </table>
       </div>
+      {isDraggingFiles && (
+        <div className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center bg-black/55 backdrop-blur-xs animate-fadeIn">
+          <div className="mx-4 max-w-md w-full rounded-2xl border-2 border-dashed border-[#d97757] bg-[#262522]/95 px-6 py-8 text-center shadow-2xl">
+            <FileText className="w-10 h-10 text-[#d97757] mx-auto mb-3" />
+            <p className="text-base font-bold text-white">Suelta tus archivos aquí para adjuntarlos</p>
+            <p className="text-xs text-gray-300 mt-1.5">
+              PDF (hasta 30 MB), Word (.docx), Excel (.xlsx), imágenes, audio o código
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -697,6 +738,17 @@ function RichMarkdown({
           </div>
         );
       })}
+      {isDraggingFiles && (
+        <div className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center bg-black/55 backdrop-blur-xs animate-fadeIn">
+          <div className="mx-4 max-w-md w-full rounded-2xl border-2 border-dashed border-[#d97757] bg-[#262522]/95 px-6 py-8 text-center shadow-2xl">
+            <FileText className="w-10 h-10 text-[#d97757] mx-auto mb-3" />
+            <p className="text-base font-bold text-white">Suelta tus archivos aquí para adjuntarlos</p>
+            <p className="text-xs text-gray-300 mt-1.5">
+              PDF (hasta 30 MB), Word (.docx), Excel (.xlsx), imágenes, audio o código
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -867,6 +919,8 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   const abortControllerRef = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
+  const dragDepthRef = useRef(0);
 
   // Voz: dictado con IA (MediaRecorder -> Gemini) + lectura en voz alta (TTS)
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
@@ -1625,7 +1679,14 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
     return () => clearTimeout(t);
   }, [isStreaming, queuePaused, messageQueue]);
 
+  const MAX_ATTACHMENT_BYTES = 30 * 1024 * 1024; // 30 MB
+
   const readFileAsAttachment = (file: File, fallbackPrefix = 'archivo') => {
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+      showTempVoiceError(`El archivo "${file.name}" pesa ${sizeMb} MB (el límite máximo por archivo es 30 MB).`);
+      return;
+    }
     const reader = new FileReader();
     reader.onload = (evt) => {
       const dataUrl = typeof evt.target?.result === 'string' ? evt.target.result : '';
@@ -1637,6 +1698,53 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
     };
     reader.readAsDataURL(file);
   };
+
+  useEffect(() => {
+    if (!token) return;
+    const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types || []).includes('Files');
+
+    const onDragEnter = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dragDepthRef.current += 1;
+      setIsDraggingFiles(true);
+    };
+    const onDragOver = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    };
+    const onDragLeave = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+      if (dragDepthRef.current === 0) setIsDraggingFiles(false);
+    };
+    const onDrop = (e: DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dragDepthRef.current = 0;
+      setIsDraggingFiles(false);
+      const files = Array.from(e.dataTransfer?.files || []);
+      if (files.length > 0) {
+        files.slice(0, 6).forEach((f) => readFileAsAttachment(f));
+      }
+    };
+
+    window.addEventListener('dragenter', onDragEnter);
+    window.addEventListener('dragover', onDragOver);
+    window.addEventListener('dragleave', onDragLeave);
+    window.addEventListener('drop', onDrop);
+    return () => {
+      window.removeEventListener('dragenter', onDragEnter);
+      window.removeEventListener('dragover', onDragOver);
+      window.removeEventListener('dragleave', onDragLeave);
+      window.removeEventListener('drop', onDrop);
+    };
+  }, [token]);
 
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const cd = e.clipboardData;
@@ -2476,7 +2584,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
             ref={fileInputRef}
             type="file"
             multiple
-            accept="image/*,audio/*,.mp3,.wav,.m4a,.ogg,.oga,.opus,.webm,.aac,.flac,.pdf,.txt,.md,.csv,.json,.js,.jsx,.ts,.tsx,.py,.html,.css,.sql,.xml"
+            accept="image/*,audio/*,.mp3,.wav,.m4a,.ogg,.oga,.opus,.webm,.aac,.flac,.pdf,.docx,.doc,.xlsx,.xls,.pptx,.rtf,.txt,.md,.csv,.json,.js,.jsx,.ts,.tsx,.py,.html,.css,.sql,.xml"
             className="hidden"
             onChange={(e) => {
               Array.from(e.target.files || []).forEach((f) => readFileAsAttachment(f));
@@ -2486,7 +2594,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            title="Adjuntar imagen, audio, PDF o código"
+            title="Adjuntar PDF (hasta 30 MB), Word (.docx), Excel (.xlsx), imágenes, audio o código"
             className={`p-2 rounded-xl border text-xs transition-colors cursor-pointer ${
               isDark ? 'border-[#3b3934] hover:bg-[#35332e]' : 'border-[#dedad0] hover:bg-[#f0eee6]'
             }`}
@@ -4977,6 +5085,17 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                 </div>
               )}
             </div>
+          </div>
+        </div>
+      )}
+      {isDraggingFiles && (
+        <div className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center bg-black/55 backdrop-blur-xs animate-fadeIn">
+          <div className="mx-4 max-w-md w-full rounded-2xl border-2 border-dashed border-[#d97757] bg-[#262522]/95 px-6 py-8 text-center shadow-2xl">
+            <FileText className="w-10 h-10 text-[#d97757] mx-auto mb-3" />
+            <p className="text-base font-bold text-white">Suelta tus archivos aquí para adjuntarlos</p>
+            <p className="text-xs text-gray-300 mt-1.5">
+              PDF (hasta 30 MB), Word (.docx), Excel (.xlsx), imágenes, audio o código
+            </p>
           </div>
         </div>
       )}
