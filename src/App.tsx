@@ -28,7 +28,7 @@ import ClientLoginView from './components/ClientLoginView';
 import { StoreBuilderPage } from './components/StoreBuilderPage';
 import { TenantStorefrontPage } from './components/TenantStorefrontPage';
 import { BotStudioPage } from './components/BotStudioPage';
-import { VideoExamplesHomeStrip, VideoReelsShowcasePage } from './components/VideoReelsShowcasePage';
+import { VideoReelsShowcasePage } from './components/VideoReelsShowcasePage';
 import { ClaudeWorkspacePage } from './components/ClaudeWorkspacePage';
 import { useDarkMode } from './hooks/useDarkMode';
 import { Search, ShoppingCart, Lock, AlertCircle, Globe } from 'lucide-react';
@@ -926,8 +926,6 @@ function AppContent() {
             ))}
           </div>
         )}
-
-        <VideoExamplesHomeStrip onOpenFullPage={() => navigateTo('videos')} />
         
         {/* <div className="mt-20 px-4 md:px-0">
           <InvestmentCard />
