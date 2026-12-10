@@ -49,6 +49,7 @@ interface Ticket {
   lastMessageFromMe?: boolean;
   isProbablyFinished?: boolean;
   waitingHumanMode?: 'bot' | 'advisor';
+  sourceLine?: '311' | '310';
   accounts?: AccountInfo[];
   summary?: string;
   queuePosition?: number | null;
@@ -357,6 +358,10 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
 
   // LIVE CHAT STATE
   const [activeChatTicket, setActiveChatTicket] = useState<Ticket | null>(null);
+  const [selectedSendLine, setSelectedSendLine] = useState<'311' | '310'>('311');
+  useEffect(() => {
+    setSelectedSendLine(activeChatTicket?.sourceLine === '310' ? '310' : '311');
+  }, [activeChatTicket?.userId, activeChatTicket?.sourceLine]);
   const [rpaRecipesMap, setRpaRecipesMap] = useState<Record<string, { recipeId: number; name: string } | null>>({});
   const [rpaRunningMap, setRpaRunningMap] = useState<Record<string, { loading: boolean; progress: string }>>({});
   const [selectedAccountAlert, setSelectedAccountAlert] = useState<{ correo: string; streaming: string; nombrePerfil: string } | null>(null);
@@ -453,6 +458,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
         message: messageText,
         emoji: advisorEmoji,
         agentName: agentName,
+        fromLine: selectedSendLine,
         password: 'admin123'
       })
     });
@@ -1039,6 +1045,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
           message: textToSend,
           emoji: advisorEmoji,
           agentName: agentName,
+          fromLine: selectedSendLine,
           password: 'admin123'
         })
       });
@@ -1235,6 +1242,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
             message: failedMsg.body,
             emoji: advisorEmoji,
             agentName: agentName,
+            fromLine: selectedSendLine,
             password: 'admin123'
           })
         });
@@ -2157,6 +2165,11 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
           {t.queuePosition !== undefined && t.queuePosition !== null && (
             <span className="bg-amber-100 dark:bg-amber-950 text-amber-850 dark:text-amber-300 text-[8px] font-extrabold px-1 py-0.2 rounded border border-amber-200/50">
               #{t.queuePosition}
+            </span>
+          )}
+          {t.sourceLine === '310' && (
+            <span className="bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 text-[8px] font-extrabold px-1.5 py-0.2 rounded border border-purple-300/60">
+              📱 310 Baileys
             </span>
           )}
           {isBotMode ? (
@@ -3152,6 +3165,30 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
                     ))}
                   </div>
                   )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2 px-2.5 py-1.5 rounded-xl bg-gray-50 dark:bg-gray-800/70 border border-gray-200/70 dark:border-gray-700/70 text-[11px]">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-gray-500 dark:text-gray-400">📤 Desde:</span>
+                      <select
+                        value={selectedSendLine}
+                        onChange={(e) => setSelectedSendLine(e.target.value === '310' ? '310' : '311')}
+                        className={`px-2 py-0.5 rounded-lg font-extrabold text-[11px] border outline-none cursor-pointer ${
+                          selectedSendLine === '310'
+                            ? 'bg-purple-100 text-purple-800 border-purple-300 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800'
+                            : 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                        }`}
+                      >
+                        <option value="311">🟢 311 858 7974 (Principal)</option>
+                        <option value="310">🟣 310 794 6794 (Baileys)</option>
+                      </select>
+                    </div>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="font-bold text-gray-500 dark:text-gray-400">→ 📱 Para:</span>
+                      <span className="font-mono font-bold text-gray-800 dark:text-gray-200 truncate">
+                        {formatPhoneDisplay(activeChatTicket.phone || activeChatTicket.userId)}
+                      </span>
+                    </div>
+                  </div>
 
                   {isRecording ? (
                     <div className="flex gap-2 items-center bg-red-50/50 dark:bg-red-950/20 border border-red-200/50 dark:border-red-900/30 p-2 rounded-xl w-full animate-fadeIn">
