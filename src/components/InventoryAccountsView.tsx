@@ -175,6 +175,7 @@ export const InventoryAccountsView: React.FC = () => {
   // Adjust slots modal
   const [slotsTarget, setSlotsTarget] = useState<MasterAccount | null>(null);
   const [slotsDelta, setSlotsDelta] = useState<number>(1);
+  const [slotsReason, setSlotsReason] = useState<string>('');
   const [savingSlots, setSavingSlots] = useState(false);
 
   // Renew modal
@@ -405,8 +406,14 @@ export const InventoryAccountsView: React.FC = () => {
   const handleAdjustSlotsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!slotsTarget || !slotsDelta) return;
+    if (slotsDelta > 0 && slotsReason.trim().length < 5) {
+      showToastMsg('error', 'Debes explicar para qué se agrega este cupo adicional (mínimo 5 caracteres).');
+      return;
+    }
     setSavingSlots(true);
     try {
+      const agentName = (typeof window !== 'undefined' && (localStorage.getItem('ticket_agent_name') || localStorage.getItem('ticket_agent_email'))) || 'Admin';
+      const agentEmail = (typeof window !== 'undefined' && localStorage.getItem('ticket_agent_email')) || '';
       const res = await fetch(`${apiUrl}/api/admin/master-accounts/adjust-slots`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -414,12 +421,16 @@ export const InventoryAccountsView: React.FC = () => {
           platform: slotsTarget.rawPlatform || slotsTarget.platform,
           email: slotsTarget.email,
           delta: slotsDelta,
+          reason: slotsReason.trim(),
+          agentName,
+          agentEmail,
           password: 'admin123'
         })
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.message || data.error || 'Error ajustando cupos');
       setSlotsTarget(null);
+      setSlotsReason('');
       showToastMsg('success', data.message || 'Cupos actualizados.');
       loadMasterAccounts(true);
     } catch (err: any) {
@@ -782,11 +793,12 @@ export const InventoryAccountsView: React.FC = () => {
                           </button>
                           <button
                             type="button"
-                            onClick={() => { setSlotsTarget(acc); setSlotsDelta(1); }}
-                            className="p-1.5 rounded-lg bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-300 hover:bg-purple-100"
+                            onClick={() => { setSlotsTarget(acc); setSlotsDelta(1); setSlotsReason(''); }}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-300 hover:bg-purple-100 text-[11px] font-bold"
                             title="Agregar o quitar cupos libres"
                           >
                             <SlidersHorizontal className="w-3.5 h-3.5" />
+                            <span>+ Cupo</span>
                           </button>
                           <button
                             type="button"
@@ -1245,13 +1257,31 @@ export const InventoryAccountsView: React.FC = () => {
                   Nunca se eliminan filas con clientes activos; solo se limpian cupos libres.
                 </p>
               </div>
+              {slotsDelta > 0 && (
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-purple-700 dark:text-purple-300 mb-1">
+                    ¿Para qué se agrega este cupo adicional? (Obligatorio)
+                  </label>
+                  <textarea
+                    rows={2}
+                    required
+                    value={slotsReason}
+                    onChange={(e) => setSlotsReason(e.target.value)}
+                    placeholder="Ej: Para registrar a Andres Arenas por venta especial y habilitar entrega de códigos 2FA"
+                    className="w-full px-3 py-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs"
+                  />
+                  <p className="text-[10px] text-amber-600 dark:text-amber-400 mt-1">
+                    Los cupos adicionales son solo para casos específicos y quedan registrados en auditoría.
+                  </p>
+                </div>
+              )}
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setSlotsTarget(null)} className="px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-700 font-bold">
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  disabled={savingSlots || slotsDelta === 0}
+                  disabled={savingSlots || slotsDelta === 0 || (slotsDelta > 0 && slotsReason.trim().length < 5)}
                   className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-extrabold"
                 >
                   {savingSlots ? 'Aplicando...' : 'Aplicar Ajuste'}

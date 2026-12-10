@@ -844,6 +844,55 @@ export const ClientsView: React.FC = () => {
     const [initialGuestPhone, setInitialGuestPhone] = useState<string>('');
     const [loadingGuestPhone, setLoadingGuestPhone] = useState<boolean>(false);
 
+    // Modal de Cupo Adicional desde Base de Datos
+    const [extraSlotModal, setExtraSlotModal] = useState<{ platform: string; email: string } | null>(null);
+    const [extraSlotDelta, setExtraSlotDelta] = useState<number>(1);
+    const [extraSlotReason, setExtraSlotReason] = useState<string>('');
+    const [savingExtraSlot, setSavingExtraSlot] = useState<boolean>(false);
+
+    const handleAddExtraSlot = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!extraSlotModal) return;
+        const cleanReason = extraSlotReason.trim();
+        if (cleanReason.length < 5) {
+            alert('Debes indicar para qué se agrega este cupo adicional (mínimo 5 caracteres).');
+            return;
+        }
+        setSavingExtraSlot(true);
+        try {
+            const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
+            const agentName = localStorage.getItem('ticket_agent_name') || localStorage.getItem('ticket_agent_email') || 'Admin';
+            const agentEmail = localStorage.getItem('ticket_agent_email') || '';
+            const res = await fetch(`${apiUrl}/api/admin/master-accounts/adjust-slots`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    platform: extraSlotModal.platform,
+                    email: extraSlotModal.email,
+                    delta: extraSlotDelta,
+                    reason: cleanReason,
+                    agentName,
+                    agentEmail,
+                    password: 'admin123'
+                })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                throw new Error(data.message || data.error || 'No se pudo agregar el cupo adicional');
+            }
+            setExtraSlotModal(null);
+            setExtraSlotReason('');
+            setExtraSlotDelta(1);
+            setRenewalSuccessToast(`✅ ${data.message || 'Cupo adicional creado correctamente.'}`);
+            setTimeout(() => setRenewalSuccessToast(null), 6000);
+            fetchClientsData();
+        } catch (err: any) {
+            alert(`❌ ${err.message}`);
+        } finally {
+            setSavingExtraSlot(false);
+        }
+    };
+
     const openEditClientModal = (c: any) => {
         setEditClientModal(c);
         setEditClientForm({
@@ -4275,6 +4324,7 @@ export const ClientsView: React.FC = () => {
                         </div>
 
                         <div className="flex flex-wrap items-center justify-between gap-2.5 px-5 py-3.5 border-t border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-850">
+                            <div className="flex flex-wrap items-center gap-2">
                             <button
                                 type="button"
                                 disabled={isSavingClientEdit}
@@ -4297,6 +4347,25 @@ export const ClientsView: React.FC = () => {
                             >
                                 <RefreshCw className="w-3.5 h-3.5" /> Reiniciar Contador Tokens
                             </button>
+                            {(editClientModal?.Streaming || editClientForm.Streaming) && (editClientForm.correo || editClientModal?.correo || editClientModal?.Correo) && (
+                                <button
+                                    type="button"
+                                    disabled={isSavingClientEdit}
+                                    onClick={() => {
+                                        setExtraSlotDelta(1);
+                                        setExtraSlotReason('');
+                                        setExtraSlotModal({
+                                            platform: String(editClientForm.Streaming || editClientModal.Streaming || '').trim(),
+                                            email: String(editClientForm.correo || editClientModal.correo || editClientModal.Correo || '').trim()
+                                        });
+                                    }}
+                                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/50 text-purple-800 dark:text-purple-300 text-xs font-bold transition-all"
+                                    title="Agregar un cupo adicional libre a esta cuenta matriz (caso específico con motivo obligatorio)"
+                                >
+                                    <Plus className="w-3.5 h-3.5" /> Cupo Extra
+                                </button>
+                            )}
+                            </div>
                             <div className="flex items-center gap-2.5 ml-auto">
                             <button
                                 type="button"
@@ -4763,6 +4832,102 @@ export const ClientsView: React.FC = () => {
                     </div>
                 );
             })()}
+
+            {/* Modal para agregar cupo adicional a cuenta matriz (motivo obligatorio) */}
+            {extraSlotModal && (
+                <div
+                    className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fadeIn"
+                    onClick={() => !savingExtraSlot && setExtraSlotModal(null)}
+                >
+                    <div
+                        className="w-full max-w-md bg-white dark:bg-gray-900 rounded-2xl border border-purple-200 dark:border-purple-800 shadow-2xl overflow-hidden"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-800">
+                            <div>
+                                <h3 className="text-sm font-extrabold text-gray-900 dark:text-white flex items-center gap-2">
+                                    <Plus className="w-4 h-4 text-purple-600" /> Agregar Cupo Extra a Cuenta Matriz
+                                </h3>
+                                <p className="text-[11px] text-gray-500 font-mono mt-0.5">
+                                    {extraSlotModal.platform} · {extraSlotModal.email}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                disabled={savingExtraSlot}
+                                onClick={() => setExtraSlotModal(null)}
+                                className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+                        <form onSubmit={handleAddExtraSlot} className="p-5 space-y-4 text-xs">
+                            <div>
+                                <label className="block text-[10px] font-bold uppercase text-gray-500 mb-1">
+                                    Cantidad de cupos libres a crear
+                                </label>
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setExtraSlotDelta(d => Math.max(1, d - 1))}
+                                        className="px-3 py-1.5 rounded-xl border border-gray-300 dark:border-gray-700 font-black"
+                                    >
+                                        -
+                                    </button>
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        max={10}
+                                        value={extraSlotDelta}
+                                        onChange={(e) => setExtraSlotDelta(Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 1)))}
+                                        className="w-24 text-center px-3 py-1.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white font-mono font-bold"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setExtraSlotDelta(d => Math.min(10, d + 1))}
+                                        className="px-3 py-1.5 rounded-xl border border-gray-300 dark:border-gray-700 font-black"
+                                    >
+                                        +
+                                    </button>
+                                </div>
+                            </div>
+                            <div>
+                                <label className="block text-[10px] font-bold uppercase text-purple-700 dark:text-purple-300 mb-1">
+                                    ¿Para qué se agrega este cupo adicional? (Obligatorio)
+                                </label>
+                                <textarea
+                                    rows={3}
+                                    required
+                                    value={extraSlotReason}
+                                    onChange={(e) => setExtraSlotReason(e.target.value)}
+                                    placeholder="Ej: Colocar a Andres Arenas en su cuenta para que el bot le entregue códigos 2FA"
+                                    className="w-full px-3 py-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs"
+                                />
+                                <p className="text-[10px] text-amber-600 dark:text-amber-400 mt-1">
+                                    Solo para casos específicos. Este motivo queda guardado en Excel y auditoría.
+                                </p>
+                            </div>
+                            <div className="flex justify-end gap-2 pt-1">
+                                <button
+                                    type="button"
+                                    disabled={savingExtraSlot}
+                                    onClick={() => setExtraSlotModal(null)}
+                                    className="px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-700 font-bold"
+                                >
+                                    Cancelar
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={savingExtraSlot || extraSlotReason.trim().length < 5}
+                                    className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-extrabold"
+                                >
+                                    {savingExtraSlot ? 'Creando...' : `Crear +${extraSlotDelta} Cupo(s)`}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };
