@@ -57,55 +57,123 @@ export const VIDEO_EXAMPLES: VideoExampleItem[] = [
     whatsappPrompt: 'Hola Sheerit! Quiero pedir un *Reel de Pareja 9:16* ($10.000 COP pago único) como el ejemplo de pareja.'
   },
   {
-    id: 'diorama_2d',
-    title: 'Historia Animada Diorama 2D',
-    shortTitle: 'Historia Diorama 2D',
-    subtitle: 'Escenas ilustradas con profundidad y dedicatoria emotiva',
-    badge: 'Animado 2D • Regalo Único',
-    videoSrc: '/videos_demos/diorama-2d.mp4',
-    posterSrc: '/videos_demos/diorama-2d.jpg',
-    aspect: '16:9',
+    id: 'niebla_lenta_9x16',
+    title: 'Lyric Reel 9:16 — Niebla Lenta',
+    shortTitle: 'Lyric Reel 9:16',
+    subtitle: 'Letra sincronizada con estética nocturna vertical para TikTok e IG',
+    badge: 'Vertical 9:16 • Lyric Reel',
+    videoSrc: '/videos_demos/niebla-lenta-9x16.mp4',
+    posterSrc: '/videos_demos/niebla-lenta-9x16.jpg',
+    aspect: '9:16',
     planId: 2501,
     planName: 'Reel de Pareja / Regalo (Pago Único)',
     price: 10000,
     priceLabel: '$10.000 COP',
     category: 'pareja_10k',
-    angle: 'Estilo cuento animado por capas perfecto para sorprender en aniversario o cumpleaños.',
-    whatsappPrompt: 'Hola Sheerit! Quiero pedir un *Video estilo Historia Diorama 2D* ($10.000 COP pago único).'
+    angle: 'Clip vertical con letra animada ideal para dedicar canciones o promocionar temas en Reels.',
+    whatsappPrompt: 'Hola Sheerit! Quiero pedir un *Lyric Reel 9:16* como el ejemplo de Niebla Lenta ($10.000 COP pago único).'
   },
   {
-    id: 'toon_2d_gorillaz',
-    title: 'Estilo Toon 2D / Canción Dedicada',
-    shortTitle: 'Toon 2D / Canción',
-    subtitle: 'Personaje animado sincronizado al ritmo de tu propia canción',
-    badge: 'Toon 2D • Canción + Video',
-    videoSrc: '/videos_demos/toon-2d.mp4',
-    posterSrc: '/videos_demos/toon-2d.jpg',
+    id: 'madrugada_romantica',
+    title: 'Te Voy a Querer Igual (Romántico / Madrugada)',
+    shortTitle: 'Romántico Madrugada',
+    subtitle: 'Canción original íntima con historia visual cinematográfica',
+    badge: 'Canción + Video • Romántico',
+    videoSrc: '/videos_demos/madrugada-romantica.mp4',
+    posterSrc: '/videos_demos/madrugada-romantica.jpg',
     aspect: '16:9',
     planId: 2502,
     planName: 'Canción + Video Personalizado (Pago Único)',
     price: 35000,
     priceLabel: '$35.000 COP',
     category: 'cancion_35k',
-    angle: 'Canción original con la historia de los dos + animación Toon 2D sincronizada al beat.',
-    whatsappPrompt: 'Hola Sheerit! Quiero pedir el paquete *Canción + Video estilo Toon 2D* ($35.000 COP pago único).'
+    angle: 'Canción original escrita con tu historia de pareja y video emotivo para fechas especiales.',
+    whatsappPrompt: 'Hola Sheerit! Quiero pedir el paquete *Canción + Video* ($35.000 COP) estilo Te Voy a Querer Igual.'
   },
   {
-    id: 'cinema_3d_eevee',
-    title: 'Cinemático 3D / Estilo Película',
-    shortTitle: 'Cinemático 3D',
-    subtitle: 'Iluminación dramática y movimiento 3D de alto impacto visual',
-    badge: '3D Cinema • Impacto Visual',
-    videoSrc: '/videos_demos/cinema-3d.mp4',
-    posterSrc: '/videos_demos/cinema-3d.jpg',
+    id: 'vamonos_pal_rio',
+    title: 'Vámonos pal Río (Tropical / Regalo Alegre)',
+    shortTitle: 'Tropical / Regalo Alegre',
+    subtitle: 'Ritmo sabroso, vibra positiva y escenas coloridas para celebrar',
+    badge: 'Canción + Video • Tropical',
+    videoSrc: '/videos_demos/vamonos-pal-rio.mp4',
+    posterSrc: '/videos_demos/vamonos-pal-rio.jpg',
     aspect: '16:9',
-    planId: 2501,
-    planName: 'Reel de Pareja / Regalo (Pago Único)',
-    price: 10000,
-    priceLabel: '$10.000 COP',
-    category: 'pareja_10k',
-    angle: 'Acabado estilo tráiler cinematográfico 3D ideal para regalos llamativos o reels virales.',
-    whatsappPrompt: 'Hola Sheerit! Quiero pedir un *Reel Cinemático 3D* ($10.000 COP pago único).'
+    planId: 2502,
+    planName: 'Canción + Video Personalizado (Pago Único)',
+    price: 35000,
+    priceLabel: '$35.000 COP',
+    category: 'cancion_35k',
+    angle: 'Canción alegre y bailable hecha a medida para cumpleaños, paseos o regalos con humor.',
+    whatsappPrompt: 'Hola Sheerit! Quiero pedir el paquete *Canción + Video* ($35.000 COP) estilo Vámonos pal Río.'
+  },
+  {
+    id: 'la_mantenida_lyric',
+    title: 'La Mantenida (Lyric Video Popular / Despecho)',
+    shortTitle: 'Lyric Video Popular',
+    subtitle: 'Estilo musical popular/regional con subtítulos al ritmo del tema',
+    badge: 'Lyric Video • Popular',
+    videoSrc: '/videos_demos/la-mantenida-lyric.mp4',
+    posterSrc: '/videos_demos/la-mantenida-lyric.jpg',
+    aspect: '16:9',
+    planId: 2502,
+    planName: 'Canción + Video Personalizado (Pago Único)',
+    price: 35000,
+    priceLabel: '$35.000 COP',
+    category: 'cancion_35k',
+    angle: 'Letra personalizada sobre tu propia anécdota o tema popular lista para compartir y cantar.',
+    whatsappPrompt: 'Hola Sheerit! Quiero pedir el paquete *Canción + Video* ($35.000 COP) estilo Lyric Video Popular.'
+  },
+  {
+    id: 'pelaita_arrepentida',
+    title: 'Pelaita Arrepentida (Videoclip Urbano HD)',
+    shortTitle: 'Videoclip Urbano HD',
+    subtitle: 'Producción visual urbana sincronizada al beat con estética de videoclip',
+    badge: 'Artistas • Urbano 1080p',
+    videoSrc: '/videos_demos/pelaita-arrepentida.mp4',
+    posterSrc: '/videos_demos/pelaita-arrepentida.jpg',
+    aspect: '16:9',
+    planId: 2503,
+    planName: 'Videoclip Toon 2D / Artistas (Pago Único)',
+    price: 95000,
+    priceLabel: '$95.000 COP',
+    category: 'artista_95k',
+    angle: 'Videoclip completo con narrativa urbana y cortes rítmicos pensado para lanzamientos en YouTube.',
+    whatsappPrompt: 'Hola Sheerit! Soy artista y quiero el paquete *Videoclip de $95.000 COP* estilo Pelaita Arrepentida.'
+  },
+  {
+    id: 'la_luna_es_blanca',
+    title: 'La Luna es Blanca (Videoclip Balada Cine)',
+    shortTitle: 'Videoclip Balada Cine',
+    subtitle: 'Iluminación nocturna cinematográfica para baladas y temas acústicos',
+    badge: 'Artistas • Balada Cine',
+    videoSrc: '/videos_demos/la-luna-es-blanca.mp4',
+    posterSrc: '/videos_demos/la-luna-es-blanca.jpg',
+    aspect: '16:9',
+    planId: 2503,
+    planName: 'Videoclip Toon 2D / Artistas (Pago Único)',
+    price: 95000,
+    priceLabel: '$95.000 COP',
+    category: 'artista_95k',
+    angle: 'Estética visual de película con dirección de escena emotiva para sencillos románticos o baladas.',
+    whatsappPrompt: 'Hola Sheerit! Quiero el paquete *Videoclip de $95.000 COP* con estética cinematográfica como La Luna es Blanca.'
+  },
+  {
+    id: 'surreal_animado',
+    title: 'Estilo Surreal Animado (Arte Visual)',
+    shortTitle: 'Surreal Animado',
+    subtitle: 'Animación artística de autor con transiciones surrealistas al beat',
+    badge: 'Animación • Arte Surreal',
+    videoSrc: '/videos_demos/surreal-animado.mp4',
+    posterSrc: '/videos_demos/surreal-animado.jpg',
+    aspect: '16:9',
+    planId: 2503,
+    planName: 'Videoclip Toon 2D / Artistas (Pago Único)',
+    price: 95000,
+    priceLabel: '$95.000 COP',
+    category: 'artista_95k',
+    angle: 'Visual ilustrado único ideal para diferenciarse con arte animado original en lanzamientos o regalos.',
+    whatsappPrompt: 'Hola Sheerit! Quiero pedir un video con el *Estilo Surreal Animado* como el ejemplo de estudio.'
   }
 ];
 
@@ -150,7 +218,8 @@ const VIDEO_PACKAGES: VideoPackage[] = [
       'Entrega en archivo de video MP4 HD + audio MP3 aparte',
       'Pago único • Ideal para aniversarios y pedidas'
     ],
-    exampleId: 'toon_2d_gorillaz',
+    highlighted: false,
+    exampleId: 'madrugada_romantica',
     whatsappText: 'Hola Sheerit! Quiero el paquete *Canción + Video Personalizado de $35.000 COP*.'
   },
   {
@@ -165,7 +234,7 @@ const VIDEO_PACKAGES: VideoPackage[] = [
       'Master 1080p horizontal + 1 clip vertical 9:16 para Reels/TikTok',
       'Pago único • Envías tu MP3 y recibes el video terminado'
     ],
-    exampleId: 'diorama_2d',
+    exampleId: 'pelaita_arrepentida',
     whatsappText: 'Hola Sheerit! Soy artista y quiero el paquete *Videoclip Toon 2D de $95.000 COP*.'
   }
 ];
@@ -665,9 +734,10 @@ export function VideoReelsShowcasePage({ onNavigateHome }: { onNavigateHome: () 
 
           <div className="flex flex-wrap gap-2">
             {[
-              { id: 'all', label: 'Todos (4)' },
+              { id: 'all', label: `Todos (${VIDEO_EXAMPLES.length})` },
               { id: 'pareja_10k', label: '❤️ Pareja / Regalo $10k' },
-              { id: 'cancion_35k', label: '🎵 Canción + Video $35k' }
+              { id: 'cancion_35k', label: '🎵 Canción + Video $35k' },
+              { id: 'artista_95k', label: '🎬 Videoclips Artistas $95k' }
             ].map((tab) => (
               <button
                 key={tab.id}
