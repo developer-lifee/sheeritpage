@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Shield, Phone, Key, Tv, Lock, Eye, EyeOff, RefreshCw, CheckCircle, AlertCircle, Copy, LogOut, ExternalLink, Check, Smartphone, Globe } from 'lucide-react';
+import { Shield, Phone, Key, Tv, Lock, Eye, EyeOff, RefreshCw, CheckCircle, AlertCircle, Copy, LogOut, ExternalLink, Check, Smartphone, Globe, CreditCard, X } from 'lucide-react';
 import { useWhatsAppContact } from '../hooks/useWhatsAppContact';
+import { calculatePSEFee } from '../utils/fees';
 
 interface ClientAccount {
   id: number;
+  rowIndex?: number | null;
   platform: string;
   email: string;
   password?: string;
@@ -11,6 +13,9 @@ interface ClientAccount {
   profile: string;
   rawProfile?: string;
   vencimiento: string;
+  renewalPrice?: number;
+  canRenew?: boolean;
+  isPendingDelivery?: boolean;
   isAutomated?: boolean;
   automationType?: string;
   automationLabel?: string;
@@ -21,6 +26,21 @@ interface ClientAccount {
   devicesRemaining?: number | null;
   maxDevices?: number | null;
   registeredDevices?: string[];
+}
+
+function getExpirationStatus(vencimiento?: string): { status: 'expired' | 'expiring_soon' | 'active' | 'unknown'; daysLeft: number | null } {
+  if (!vencimiento) return { status: 'unknown', daysLeft: null };
+  const clean = String(vencimiento).trim();
+  if (!clean || clean.toLowerCase().includes('curso') || clean.toLowerCase().includes('n/a')) {
+    return { status: 'unknown', daysLeft: null };
+  }
+  const isoMatch = clean.match(/^(\d{4}-\d{2}-\d{2})/);
+  const parsed = isoMatch ? new Date(`${isoMatch[1]}T23:59:59`) : new Date(clean);
+  if (isNaN(parsed.getTime())) return { status: 'unknown', daysLeft: null };
+  const daysLeft = Math.ceil((parsed.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+  if (daysLeft <= 0) return { status: 'expired', daysLeft };
+  if (daysLeft <= 7) return { status: 'expiring_soon', daysLeft };
+  return { status: 'active', daysLeft };
 }
 
 interface Account2faResult {
@@ -61,6 +81,47 @@ export default function ClientLoginView() {
   const [guestInput, setGuestInput] = useState('');
   const [savingGuest, setSavingGuest] = useState(false);
   const [guestMsg, setGuestMsg] = useState<{ id: number; type: 'error' | 'success'; text: string } | null>(null);
+  const [renewAccount, setRenewAccount] = useState<ClientAccount | null>(null);
+  const [renewMonths, setRenewMonths] = useState<1 | 3 | 6>(1);
+  const [renewingLoading, setRenewingLoading] = useState(false);
+  const [renewError, setRenewError] = useState<string | null>(null);
+
+  const handleOpenRenewModal = (acc: ClientAccount) => {
+    setRenewAccount(acc);
+    setRenewMonths(1);
+    setRenewError(null);
+    setRenewingLoading(false);
+  };
+
+  const handleStartRenewalPayment = async () => {
+    if (!renewAccount) return;
+    setRenewingLoading(true);
+    setRenewError(null);
+    try {
+      const res = await fetch(`${API_BASE}/api/client/renew-bold`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {})
+        },
+        body: JSON.stringify({
+          accountId: renewAccount.id,
+          platform: renewAccount.platform,
+          email: renewAccount.email,
+          months: renewMonths,
+          sessionToken
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.paymentUrl) {
+        throw new Error(data.message || 'No se pudo generar el enlace de pago en Bold.');
+      }
+      window.location.href = data.paymentUrl;
+    } catch (err: any) {
+      setRenewError(err.message || 'Error al iniciar la pasarela de pago.');
+      setRenewingLoading(false);
+    }
+  };
 
   const handleSaveGuestPhone = async (acc: ClientAccount) => {
     const cleanGuest = guestInput.replace(/\D/g, '');
@@ -808,9 +869,20 @@ export default function ClientLoginView() {
                           {acc.email}
                         </h3>
                       </div>
-                      <span className="text-[10px] font-semibold px-2 py-0.5 bg-gray-50 dark:bg-slate-950 border border-gray-200 dark:border-slate-800 text-gray-500 dark:text-slate-400 rounded-full">
-                        Vence: {acc.vencimiento}
-                      </span>
+                      {(() => {
+                        const exp = getExpirationStatus(acc.vencimiento);
+                        const pillClass = exp.status === 'expired'
+                          ? 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400'
+                          : exp.status === 'expiring_soon'
+                          ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/30 text-amber-700 dark:text-amber-300'
+                          : 'bg-gray-50 dark:bg-slate-950 border-gray-200 dark:border-slate-800 text-gray-500 dark:text-slate-400';
+                        const label = exp.status === 'expired' ? 'Vencida' : exp.status === 'expiring_soon' ? 'Por vencer' : 'Vence';
+                        return (
+                          <span className={`text-[10px] font-semibold px-2 py-0.5 border rounded-full shrink-0 ${pillClass}`}>
+                            {label}: {acc.vencimiento}
+                          </span>
+                        );
+                      })()}
                     </div>
 
                     {/* Details */}
@@ -1063,7 +1135,7 @@ export default function ClientLoginView() {
                   </div>
 
                   {/* Actions */}
-                  <div className="p-4 bg-gray-50/50 dark:bg-slate-900/60 border-t border-gray-100 dark:border-slate-800/80">
+                  <div className="p-4 bg-gray-50/50 dark:bg-slate-900/60 border-t border-gray-100 dark:border-slate-800/80 space-y-2.5">
                     {((acc.isLimitedPlatform || (acc.platform && (acc.platform.toLowerCase().includes('gpt') || acc.platform.toLowerCase().includes('claude')))) && acc.devicesRemaining === 0) ? (
                       <div className="space-y-2">
                         <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-center text-xs text-rose-600 dark:text-rose-400 font-semibold flex items-center justify-center gap-1.5">
@@ -1125,11 +1197,180 @@ export default function ClientLoginView() {
                         )}
                       </button>
                     )}
+
+                    {acc.canRenew && acc.renewalPrice && acc.renewalPrice > 0 && (() => {
+                      const exp = getExpirationStatus(acc.vencimiento);
+                      const isUrgent = exp.status === 'expired' || exp.status === 'expiring_soon';
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenRenewModal(acc)}
+                          className={`w-full py-2 px-3 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-2 ${
+                            isUrgent
+                              ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-md shadow-emerald-600/20'
+                              : 'bg-white dark:bg-slate-800/80 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30'
+                          }`}
+                        >
+                          <CreditCard size={13} />
+                          <span>
+                            {isUrgent ? '¡Renovar ahora! (Tarjeta / PSE)' : 'Renovar cuenta (Tarjeta / PSE)'}
+                          </span>
+                          <span className={`text-[11px] font-extrabold ${isUrgent ? 'text-emerald-100' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                            · ${acc.renewalPrice.toLocaleString('es-CO')}
+                          </span>
+                        </button>
+                      );
+                    })()}
                   </div>
                 </div>
               ))}
             </div>
           )}
+
+          {renewAccount && (() => {
+            const unitPrice = renewAccount.renewalPrice || 0;
+            const baseTotal = unitPrice * renewMonths;
+            const boldFee = calculatePSEFee(baseTotal);
+            const totalAmount = baseTotal + boldFee;
+
+            return (
+              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+                <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+                  <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-slate-800">
+                    <div className="flex items-center gap-2">
+                      <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                        <CreditCard size={18} />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-gray-800 dark:text-white">
+                          Renovar {renewAccount.platform}
+                        </h3>
+                        <p className="text-[11px] text-gray-500 dark:text-slate-400">
+                          Pago con Tarjeta o PSE (Bold)
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => !renewingLoading && setRenewAccount(null)}
+                      className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+
+                  <div className="p-5 space-y-4 text-xs">
+                    <div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-950/70 border border-gray-150 dark:border-slate-800 space-y-1.5">
+                      <div className="flex justify-between gap-2">
+                        <span className="text-gray-500 dark:text-slate-400">Cuenta:</span>
+                        <span className="font-mono font-semibold text-gray-800 dark:text-slate-200 truncate max-w-[230px]">
+                          {renewAccount.email}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-gray-500 dark:text-slate-400">Perfil:</span>
+                        <span className="font-semibold text-gray-800 dark:text-slate-200 truncate max-w-[230px]">
+                          {renewAccount.profile}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-gray-500 dark:text-slate-400">Vencimiento actual:</span>
+                        <span className="font-semibold text-gray-800 dark:text-slate-200">
+                          {renewAccount.vencimiento}
+                        </span>
+                      </div>
+                      <div className="pt-1.5 mt-1.5 border-t border-gray-200 dark:border-slate-800 flex items-start gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
+                        <CheckCircle size={13} className="shrink-0 mt-0.5" />
+                        <span>Se renovará exactamente esta misma cuenta y perfil (no se creará una cuenta nueva).</span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-slate-400">
+                        Duración a renovar
+                      </label>
+                      <div className="grid grid-cols-3 gap-2">
+                        {([1, 3, 6] as const).map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            disabled={renewingLoading}
+                            onClick={() => setRenewMonths(m)}
+                            className={`py-2.5 px-2 rounded-xl font-bold border transition-all ${
+                              renewMonths === m
+                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                                : 'bg-gray-50 dark:bg-slate-950/60 text-gray-700 dark:text-slate-300 border-gray-200 dark:border-slate-800 hover:border-emerald-400'
+                            }`}
+                          >
+                            {m} {m === 1 ? 'mes' : 'meses'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-gray-150 dark:border-slate-800 space-y-2">
+                      <div className="flex justify-between text-gray-600 dark:text-slate-400">
+                        <span>Valor del plan ({renewMonths} {renewMonths === 1 ? 'mes' : 'meses'}):</span>
+                        <span className="font-semibold text-gray-800 dark:text-slate-200">
+                          ${baseTotal.toLocaleString('es-CO')} COP
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-gray-600 dark:text-slate-400">
+                        <span>Comisión pasarela Bold (Tarjeta / PSE):</span>
+                        <span className="font-semibold text-gray-800 dark:text-slate-200">
+                          ${boldFee.toLocaleString('es-CO')} COP
+                        </span>
+                      </div>
+                      <div className="pt-2 border-t border-gray-200 dark:border-slate-800 flex justify-between items-center">
+                        <span className="font-bold text-gray-800 dark:text-white text-sm">Total a pagar:</span>
+                        <span className="font-extrabold text-emerald-600 dark:text-emerald-400 text-base">
+                          ${totalAmount.toLocaleString('es-CO')} COP
+                        </span>
+                      </div>
+                    </div>
+
+                    {renewError && (
+                      <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2">
+                        <AlertCircle size={14} className="shrink-0" />
+                        <span>{renewError}</span>
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={handleStartRenewalPayment}
+                      disabled={renewingLoading}
+                      className="w-full py-3 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20"
+                    >
+                      {renewingLoading ? (
+                        <>
+                          <RefreshCw size={15} className="animate-spin" /> Generando enlace seguro Bold...
+                        </>
+                      ) : (
+                        <>
+                          <CreditCard size={15} /> Pagar con Tarjeta / PSE (${totalAmount.toLocaleString('es-CO')})
+                        </>
+                      )}
+                    </button>
+
+                    <div className="text-center text-[11px] text-gray-500 dark:text-slate-400 leading-relaxed">
+                      ¿Prefieres transferir sin recargo de pasarela? Paga{' '}
+                      <strong className="text-gray-700 dark:text-slate-200">${baseTotal.toLocaleString('es-CO')}</strong>{' '}
+                      a nuestra Llave Bre-V <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">0087387259</span> y envíanos el comprobante por{' '}
+                      <a
+                        href={getWaLink(`Hola, quiero renovar ${renewMonths} ${renewMonths === 1 ? 'mes' : 'meses'} de mi cuenta ${renewAccount.platform} (${renewAccount.email}) por Bre-V ($${baseTotal.toLocaleString('es-CO')}).`)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline"
+                      >
+                        WhatsApp
+                      </a>.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 
