@@ -30,6 +30,18 @@ interface WhatsAppBotSimulatorModalProps {
   mode?: 'personal' | 'business';
 }
 
+const COUNTRY_CODES = [
+  { code: '57', label: '🇨🇴 +57' },
+  { code: '52', label: '🇲🇽 +52' },
+  { code: '1', label: '🇺🇸 +1' },
+  { code: '34', label: '🇪🇸 +34' },
+  { code: '51', label: '🇵🇪 +51' },
+  { code: '54', label: '🇦🇷 +54' },
+  { code: '56', label: '🇨🇱 +56' },
+  { code: '58', label: '🇻🇪 +58' },
+  { code: '', label: '🌍 Otro' }
+];
+
 export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps> = ({
   isOpen,
   onClose,
@@ -49,6 +61,7 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
   const [showCustomerFormModal, setShowCustomerFormModal] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [selectedTags, setSelectedTags] = useState<string[]>(['Tratar de tú y con amabilidad']);
+  const [countryCode, setCountryCode] = useState<string>('57');
   
   // Preguntas Typeform: 1 -> 2 -> 3 -> 4
   const [currentQuestion, setCurrentQuestion] = useState<number>(1);
@@ -99,6 +112,18 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
   }, [isRecording]);
 
   if (!isOpen) return null;
+
+  const cleanPhoneDigits = (persona.phone || '').replace(/\D/g, '');
+  const getFullPhone = () => {
+    if (!cleanPhoneDigits) return '';
+    if (
+      persona.phone?.trim().startsWith('+') ||
+      (countryCode && cleanPhoneDigits.startsWith(countryCode) && cleanPhoneDigits.length > 10)
+    ) {
+      return cleanPhoneDigits;
+    }
+    return `${countryCode}${cleanPhoneDigits}`;
+  };
 
   // Grabación de audio
   const startRecording = async () => {
@@ -166,6 +191,8 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
     const finalName = persona.name.trim();
     if (!finalName) return;
 
+    const fullPhone = getFullPhone();
+
     // Guardar lead y enviar mensaje de WhatsApp en vivo a su número
     try {
       const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
@@ -173,7 +200,8 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          phone: persona.phone || '',
+          phone: fullPhone,
+          countryCode,
           name: finalName,
           type: persona.type,
           instructions: persona.instructions || 'Sin instrucciones adicionales',
@@ -259,7 +287,7 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
           },
           history: historyPayload,
           remaining: remainingMessages,
-          userPhone: persona.phone || ''
+          userPhone: getFullPhone()
         })
       });
       clearTimeout(timeoutId);
@@ -321,12 +349,12 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
   };
 
   const handleCheckoutWhatsAppAdvisor = () => {
-    const msg = `¡Hola Sheerit! Probé el demo de mi bot "${persona.name || 'Mi Bot'}" (tel: ${persona.phone || ''}). Quiero activar el ${planDisplayName} de ${planPriceStr}/mes y vincular mi sesión de WhatsApp.`;
+    const msg = `¡Hola Sheerit! Probé el demo de mi bot "${persona.name || 'Mi Bot'}" (tel: ${getFullPhone()}). Quiero activar el ${planDisplayName} de ${planPriceStr}/mes y vincular mi sesión de WhatsApp.`;
     window.open(getWaLink(msg), '_blank');
   };
 
   const handleGoToClientLogin = () => {
-    const cleanPhone = (persona.phone || '').replace(/\D/g, '');
+    const cleanPhone = getFullPhone();
     window.location.href = `/servicios?phone=${cleanPhone}&vincular=whatsapp`;
   };
 
@@ -680,20 +708,35 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                 </div>
 
                 <div className="pt-2 space-y-3">
-                  <div className="relative flex items-center">
-                    <span className="absolute left-3.5 flex items-center gap-1 text-xs font-black text-gray-500 dark:text-gray-400 border-r border-gray-300 dark:border-gray-700 pr-2.5">
-                      🇨🇴 +57
-                    </span>
+                  <div className="flex items-center rounded-2xl border-2 border-emerald-500/50 bg-white dark:bg-gray-800 focus-within:ring-4 focus-within:ring-emerald-500/20 transition-all shadow-inner overflow-hidden">
+                    <select
+                      aria-label="Código de país"
+                      value={countryCode}
+                      onChange={(e) => setCountryCode(e.target.value)}
+                      className="pl-3 pr-2 py-3.5 bg-transparent text-xs sm:text-sm font-black text-gray-700 dark:text-gray-200 border-r border-gray-300 dark:border-gray-700 outline-none cursor-pointer shrink-0"
+                    >
+                      {COUNTRY_CODES.map((c) => (
+                        <option key={c.label} value={c.code} className="bg-white dark:bg-gray-800 text-gray-900 dark:text-white">
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
                     <input
                       type="tel"
                       autoFocus
                       required
                       value={persona.phone || ''}
                       onChange={(e) => setPersona({ ...persona, phone: e.target.value.replace(/[^0-9+]/g, '') })}
-                      placeholder="310 123 4567"
-                      className="w-full pl-24 pr-4 py-3.5 rounded-2xl border-2 border-emerald-500/50 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-base sm:text-lg focus:ring-4 focus:ring-emerald-500/20 outline-none transition-all shadow-inner font-mono font-bold"
+                      placeholder={countryCode === '57' ? '310 123 4567' : 'Número de WhatsApp'}
+                      className="w-full px-3.5 py-3.5 bg-transparent text-gray-900 dark:text-white text-base sm:text-lg outline-none font-mono font-bold"
                     />
                   </div>
+
+                  {cleanPhoneDigits.length < 7 && (
+                    <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
+                      * Ingresa tu número real de WhatsApp (mínimo 7 dígitos) para habilitar "Iniciar Prueba (20 Mensajes Gratis)".
+                    </p>
+                  )}
                   
                   <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 rounded-2xl border border-emerald-200 dark:border-emerald-800/60 flex items-start gap-2.5">
                     <Smartphone className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
@@ -714,9 +757,9 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
 
                   <button
                     type="button"
-                    disabled={!persona.phone || persona.phone.length < 7}
+                    disabled={cleanPhoneDigits.length < 7}
                     onClick={startChatSimulation}
-                    className="px-6 py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 text-white font-black rounded-2xl text-xs sm:text-sm transition-all shadow-lg flex items-center gap-2 cursor-pointer transform hover:-translate-y-0.5 active:scale-95"
+                    className="px-6 py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black rounded-2xl text-xs sm:text-sm transition-all shadow-lg flex items-center gap-2 cursor-pointer transform hover:-translate-y-0.5 active:scale-95"
                   >
                     <Sparkles className="w-4 h-4" /> Iniciar Prueba (20 Mensajes Gratis) →
                   </button>
@@ -737,7 +780,7 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
             {/* Aviso Superior de Prueba con Botón de Vincular */}
             <div className="bg-amber-100 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-900/40 px-4 py-2 flex items-center justify-between text-[11px] text-amber-800 dark:text-amber-300 z-10">
               <span className="flex items-center gap-1 truncate mr-2">
-                🔒 <strong>Simulación en vivo:</strong> Responde en web y a tu WhatsApp (+57 {persona.phone || ''}).
+                🔒 <strong>Simulación en vivo:</strong> Responde en web y a tu WhatsApp ({countryCode ? `+${countryCode} ` : '+'}{persona.phone || ''}).
               </span>
               <button
                 onClick={handleOpenLinking}
