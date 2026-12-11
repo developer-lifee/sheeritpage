@@ -454,10 +454,11 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
               else if (/\b(4x|6x|x2|plus\s*4|plus\s*6)\b/.test(norm)) matchedPlan = findPlan(/4x|6x/);
               else matchedPlan = findPlan(/1\.5x|2\.5x/) || plans[0];
             } else if (norm.includes('claude')) {
-              if (/\b(scale|100x|50x|230)\b/.test(norm)) matchedPlan = findPlan(/scale|100x/);
-              else if (/\b(5x|x5|20x|25x|max|ultra)\b/.test(norm)) matchedPlan = findPlan(/5x|20x|25x/);
-              else if (/\b(4x|6x|x2|2x|35)\b/.test(norm)) matchedPlan = findPlan(/4x|6x/);
-              else matchedPlan = findPlan(/1\.5x|2\.5x/) || plans[0];
+              if (/\b(ultra|scale|100x|50x|200|230)\b/.test(norm)) matchedPlan = findPlan(/ultra|scale|100x|50x/);
+              else if (/\b(max|5x|x5|20x|25x)\b/.test(norm)) matchedPlan = findPlan(/max|5x|20x|25x/);
+              else if (/\b(personal|privado|60)\b/.test(norm)) matchedPlan = findPlan(/personal|privado|60/);
+              else if (/\b(x2|2x|4x|6x|35)\b/.test(norm)) matchedPlan = findPlan(/x2|2x|4x|6x/);
+              else matchedPlan = findPlan(/^claude pro$/) || plans[0];
             } else if (norm.includes('gemini')) {
               if (norm.includes('ultra') && (norm.includes('propio') || norm.includes('personal'))) matchedPlan = findPlan(/ultra.*propio/);
               else if (norm.includes('ultra')) matchedPlan = findPlan(/ultra/);
