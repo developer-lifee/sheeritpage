@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.6.4
+SheerIT Autonomous Terminal Firmware - Production Engine v2.6.5
 Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80)
 Network: Hibrido Wi-Fi 2.4 GHz (ESP8684) + 4G LTE con Long-Poll Push (/wait)
-Power: pm.autosleep(1), gestion de rieles POWER_PINS, Pin 22 LOW (anti-interferencia Wi-Fi), Pin 21 activo en modo Wi-Fi
+Power: pm.autosleep(1), gestion de rieles POWER_PINS, Pin 22 LOW, Pin 21/24 re-afirmados tras KeyPad.init()
 """
 import sys
 import gc
@@ -13,7 +13,7 @@ import ujson
 import ubinascii
 from misc import Power
 
-FW_VERSION = "2.6.4"
+FW_VERSION = "2.6.5"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -85,6 +85,7 @@ aud = None
 wifi_pin = None
 led_pin = None
 wifi_blk_pin = None
+esp_pwr_pin = None
 usb_mod = None
 wifi_u = None
 wifi_wl = None
@@ -410,6 +411,9 @@ def turn_off_screen():
 def power_rails_off():
     try: Power.camVDD2V8Enable(0)
     except: pass
+    if esp_pwr_pin is not None:
+        try: esp_pwr_pin.write(0)
+        except: pass
     if led_pin is not None:
         try: led_pin.write(0)
         except: pass
@@ -425,6 +429,9 @@ def power_rails_on():
         except: pass
     if led_pin is not None:
         try: led_pin.write(1)
+        except: pass
+    if esp_pwr_pin is not None:
+        try: esp_pwr_pin.write(1)
         except: pass
     for p_obj in POWER_PINS.values():
         try: p_obj.write(1)
@@ -557,25 +564,47 @@ def at_cmd(cmd, ms=800):
             utime.sleep_ms(15)
     return bytes(buf).decode("utf-8", "ignore")
 
+def _ensure_esp_rails():
+    global wifi_blk_pin, led_pin, esp_pwr_pin
+    try: Power.camVDD2V8Enable(1)
+    except: pass
+    if Pin_CLS is not None:
+        try: wifi_blk_pin = Pin_CLS(22, Pin_CLS.OUT, Pin_CLS.PULL_DISABLE, 0)
+        except: pass
+        try: led_pin = Pin_CLS(21, Pin_CLS.OUT, Pin_CLS.PULL_DISABLE, 1)
+        except: pass
+        try: esp_pwr_pin = Pin_CLS(24, Pin_CLS.OUT, Pin_CLS.PULL_DISABLE, 1)
+        except: pass
+
 def wifi_wake():
-    global wifi_ready
+    global wifi_ready, wifi_u
+    _ensure_esp_rails()
     u = wifi_uart()
     if wifi_ready and "OK" in at_cmd(b"AT", 350):
         return True
-    wifi_pin.write(1)
-    utime.sleep_ms(80)
-    while u.any() > 0:
-        u.read(u.any())
-    wifi_pin.write(0)
-    buf = bytearray()
-    st = utime.ticks_ms()
-    while utime.ticks_diff(utime.ticks_ms(), st) < 1500:
-        n = u.any()
-        if n > 0:
-            buf.extend(u.read(n))
-            if b"ready" in buf:
-                break
-        utime.sleep_ms(20)
+    for attempt in range(2):
+        if attempt == 1:
+            try: u.close()
+            except: pass
+            wifi_u = UART_CLS(UART_CLS.UART2, 115200, 8, 0, 1, 0)
+            u = wifi_u
+            _ensure_esp_rails()
+        wifi_pin.write(1)
+        utime.sleep_ms(100)
+        while u.any() > 0:
+            u.read(u.any())
+        wifi_pin.write(0)
+        buf = bytearray()
+        st = utime.ticks_ms()
+        while utime.ticks_diff(utime.ticks_ms(), st) < 1500:
+            n = u.any()
+            if n > 0:
+                buf.extend(u.read(n))
+                if b"ready" in buf:
+                    break
+            utime.sleep_ms(20)
+        if b"ready" in buf or "OK" in at_cmd(b"AT", 400):
+            break
     at_cmd(b"ATE0", 400)
     at_cmd(b"AT+SLEEP=0", 400)
     at_cmd(b"AT+SYSMSG=3", 300)
@@ -1417,7 +1446,7 @@ def on_key(event):
         pass
 
 def run_main():
-    global POWER_PINS, lcd, aud, wifi_pin, led_pin, wifi_blk_pin, usb_mod, wifi_wl, pm_mod, UART_CLS, Pin_CLS
+    global POWER_PINS, lcd, aud, wifi_pin, led_pin, wifi_blk_pin, esp_pwr_pin, usb_mod, wifi_wl, pm_mod, UART_CLS, Pin_CLS
     global imei, vol, last_activity_ms, boot_reason_str, BOOT_MS, is_dimmed, in_low_batt
     global portal_requested, screen_off_requested, wake_requested, history_requested, header_dirty
 
@@ -1430,6 +1459,7 @@ def run_main():
     # GPIO 22 en 1 bloquea la asociacion Wi-Fi del ESP8684 (+CWJAP:4); mantener siempre en 0
     wifi_blk_pin = Pin(22, Pin.OUT, Pin.PULL_DISABLE, 0)
     led_pin = Pin(21, Pin.OUT, Pin.PULL_DISABLE, 1)
+    esp_pwr_pin = Pin(24, Pin.OUT, Pin.PULL_DISABLE, 1)
     try:
         from misc import USB
         usb_mod = USB()
@@ -1467,7 +1497,7 @@ def run_main():
     update_charge_led()
 
     for p in range(1, 46):
-        if p in (Pin.GPIO9, 21, 22, 36, 37):
+        if p in (Pin.GPIO9, 21, 22, 24, 36, 37):
             continue
         try:
             POWER_PINS[p] = Pin(p, Pin.OUT, Pin.PULL_DISABLE, 1)
@@ -1532,6 +1562,10 @@ def run_main():
         kp.set_callback(on_key)
     except:
         pass
+    # KeyPad.init() reclama Pin 24 en su matriz y apaga ESP8684; recuperar pines antes de cloud_worker
+    wifi_blk_pin = Pin(22, Pin.OUT, Pin.PULL_DISABLE, 0)
+    led_pin = Pin(21, Pin.OUT, Pin.PULL_DISABLE, 1)
+    esp_pwr_pin = Pin(24, Pin.OUT, Pin.PULL_DISABLE, 1)
 
     has_bg = False
     if HAS_THREAD:
