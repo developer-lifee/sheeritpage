@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.6.5
-Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80)
-Network: Hibrido Wi-Fi 2.4 GHz (ESP8684) + 4G LTE con Long-Poll Push (/wait)
-Power: pm.autosleep(1), gestion de rieles POWER_PINS, Pin 22 LOW, Pin 21/24 re-afirmados tras KeyPad.init()
+SheerIT Autonomous Terminal Firmware - Production Engine v2.7.0
+Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80), pintado SPI por bloques y cache de cabecera
+Network: Hibrido Wi-Fi 2.4 GHz (ESP8684 AT+SLEEP=1) + 4G LTE (setModemFun(4) con Wi-Fi)
+Power: pm.autosleep(1), osTimer + lock sin polling 500ms, Pin 22 LOW, Pin 21/24 tras KeyPad.init()
 """
 import sys
 import gc
@@ -13,7 +13,7 @@ import ujson
 import ubinascii
 from misc import Power
 
-FW_VERSION = "2.6.5"
+FW_VERSION = "2.7.0"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -101,9 +101,12 @@ class _DummyLock:
 try:
     import _thread
     ui_lock = _thread.allocate_lock()
+    ui_wake_lock = _thread.allocate_lock()
+    ui_wake_lock.acquire()
     HAS_THREAD = True
 except:
     ui_lock = _DummyLock()
+    ui_wake_lock = None
     HAS_THREAD = False
 
 imei = "869947082415144"
@@ -134,6 +137,10 @@ screen_off_requested = False
 wake_requested = False
 history_requested = False
 header_dirty = False
+maint_due = False
+last_hdr_state = None
+hold_timer = None
+maint_timer = None
 
 CURRENT_CONFIG = {
     "business_name": "SIN VINCULAR",
@@ -153,13 +160,37 @@ CURRENT_CONFIG = {
     "wifi_pass": ""
 }
 
+def signal_ui():
+    if ui_wake_lock is not None:
+        try:
+            ui_wake_lock.release()
+        except:
+            pass
+
 def fill_rect(x1, y1, x2, y2, color):
+    global last_hdr_state
+    if y1 < 35:
+        last_hdr_state = None
+    if x1 == 0 and y1 == 0 and x2 == 319 and y2 == 479:
+        try:
+            lcd.lcd_clear(color)
+            return
+        except:
+            pass
     w = x2 - x1 + 1
+    h = y2 - y1 + 1
     hi, lo = (color >> 8) & 0xFF, color & 0xFF
-    line = bytearray([hi, lo] * w)
-    for y in range(y1, y2 + 1):
-        try: lcd.lcd_write(line, x1, y, x2, y)
-        except: pass
+    row_bytes = bytearray([hi, lo] * w)
+    blk_h = min(16, h)
+    blk = row_bytes * blk_h
+    y = y1
+    while y <= y2:
+        cur_h = min(blk_h, y2 - y + 1)
+        try:
+            lcd.lcd_write(blk if cur_h == blk_h else row_bytes * cur_h, x1, y, x2, y + cur_h - 1)
+        except:
+            pass
+        y += cur_h
 
 def draw_str(x, y, text, fg, bg, scale=1):
     cx = x
@@ -167,18 +198,22 @@ def draw_str(x, y, text, fg, bg, scale=1):
     hi_b, lo_b = (bg >> 8) & 0xFF, bg & 0xFF
     on_mod = bytearray([hi_f, lo_f] * scale)
     off_mod = bytearray([hi_b, lo_b] * scale)
+    cw = 8 * scale
+    ch_h = 12 * scale
     for ch in text.upper():
         bitmap = FONT.get(ch, [0] * 12)
-        cy = y
+        char_buf = bytearray()
         for row in bitmap:
             line = bytearray()
             for b in range(7, -1, -1):
                 line.extend(on_mod if (row >> b) & 1 else off_mod)
             for _ in range(scale):
-                try: lcd.lcd_write(line, cx, cy, cx + (8 * scale) - 1, cy)
-                except: pass
-                cy += 1
-        cx += 8 * scale
+                char_buf.extend(line)
+        try:
+            lcd.lcd_write(char_buf, cx, y, cx + cw - 1, y + ch_h - 1)
+        except:
+            pass
+        cx += cw
 
 def draw_centered_str(y, text, fg, bg, scale=1):
     w = len(text) * 8 * scale
@@ -249,19 +284,31 @@ def get_signal_csq():
     return -1
 
 def _update_header_locked(vol_val):
+    global last_hdr_state
     if is_screen_off or in_low_batt:
         return
-    fill_rect(0, 0, 319, 34, C_BAR)
     csq = get_signal_csq()
     if last_net_mode == "WIFI" and wifi_connected:
-        draw_str(10, 10, "WIFI", C_CYAN, C_BAR, scale=1)
+        net_lbl = "WIFI"
     elif 1 <= csq <= 31:
-        draw_str(10, 10, "4G " + str(csq), C_BG, C_BAR, scale=1)
+        net_lbl = "4G " + str(csq)
     else:
-        draw_str(10, 10, "SIN RED", C_RED, C_BAR, scale=1)
+        net_lbl = "SIN RED"
+    pct_text = str(get_batt_pct()) + "%"
+    hdr_state = (net_lbl, vol_val, pct_text)
+    if hdr_state == last_hdr_state:
+        return
+    last_hdr_state = hdr_state
+    fill_rect(0, 0, 319, 34, C_BAR)
+    last_hdr_state = hdr_state
+    if net_lbl == "WIFI":
+        draw_str(10, 10, net_lbl, C_CYAN, C_BAR, scale=1)
+    elif net_lbl.startswith("4G "):
+        draw_str(10, 10, net_lbl, C_BG, C_BAR, scale=1)
+    else:
+        draw_str(10, 10, net_lbl, C_RED, C_BAR, scale=1)
     draw_str(85, 10, "VOL " + str(vol_val), C_BG, C_BAR, scale=1)
     draw_str(160, 10, "SHEERIT", C_CYAN, C_BAR, scale=1)
-    pct_text = str(get_batt_pct()) + "%"
     draw_str(260, 10, pct_text, C_BG, C_BAR, scale=1)
 
 def update_header(vol_val):
@@ -278,15 +325,16 @@ def draw_qr(start_x, start_y, scale=6, fg=C_INK, bg=C_BG):
     off_mod = bytearray([hi_bg, lo_bg] * scale)
     qr_len = len(QR_ROWS)
     cur_y = start_y
+    end_x = start_x + (qr_len * scale) - 1
     for r_val in QR_ROWS:
         line = bytearray()
         for c in range(qr_len - 1, -1, -1):
             is_black = (r_val >> c) & 1
             line.extend(on_mod if is_black else off_mod)
-        for _ in range(scale):
-            try: lcd.lcd_write(line, start_x, cur_y, start_x + (qr_len * scale) - 1, cur_y)
-            except: pass
-            cur_y += 1
+        blk = line if scale == 1 else (line * scale)
+        try: lcd.lcd_write(blk, start_x, cur_y, end_x, cur_y + scale - 1)
+        except: pass
+        cur_y += scale
 
 def draw_qr_hex(rows_hex, qr_size, center_y=80):
     if not rows_hex or not qr_size:
@@ -300,6 +348,7 @@ def draw_qr_hex(rows_hex, qr_size, center_y=80):
     on_mod = bytearray([hi_fg, lo_fg] * scale)
     off_mod = bytearray([hi_bg, lo_bg] * scale)
     cur_y = center_y
+    end_x = start_x + total_w - 1
     for h_row in rows_hex:
         line = bytearray()
         col = 0
@@ -311,10 +360,10 @@ def draw_qr_hex(rows_hex, qr_size, center_y=80):
                 is_black = (nib >> b) & 1
                 line.extend(on_mod if is_black else off_mod)
                 col += 1
-        for _ in range(scale):
-            try: lcd.lcd_write(line, start_x, cur_y, start_x + total_w - 1, cur_y)
-            except: pass
-            cur_y += 1
+        blk = line if scale == 1 else (line * scale)
+        try: lcd.lcd_write(blk, start_x, cur_y, end_x, cur_y + scale - 1)
+        except: pass
+        cur_y += scale
     return cur_y
 
 def _render_screen_locked(cfg):
@@ -369,13 +418,14 @@ def render_screen(cfg):
         ui_lock.release()
 
 def _wake_display_locked():
-    global last_activity_ms, is_dimmed, is_screen_off
+    global last_activity_ms, is_dimmed, is_screen_off, last_hdr_state
     last_activity_ms = utime.ticks_ms()
     if in_low_batt:
         return
     if is_screen_off:
         is_screen_off = False
         is_dimmed = False
+        last_hdr_state = None
         try:
             lcd.lcd_display_on()
             lcd.lcd_brightness(2)
@@ -640,7 +690,7 @@ def enter_low_batt_charge_mode(resume_mv=3250):
     power_rails_on()
     try:
         import sim, net
-        if not (CURRENT_CONFIG.get("wifi_ssid", "") and sim.getStatus() != 1):
+        if (not CURRENT_CONFIG.get("wifi_ssid", "")) and sim.getStatus() == 1:
             net.setModemFun(1)
             modem_4g_off = False
     except:
@@ -660,12 +710,38 @@ def maybe_power_save_4g():
     if modem_4g_off or not wifi_connected:
         return
     try:
-        import sim, net
-        if sim.getStatus() != 1:
-            net.setModemFun(0)
-            modem_4g_off = True
+        import net
+        net.setModemFun(4)
+        modem_4g_off = True
     except:
         pass
+
+def ensure_4g_awake():
+    global modem_4g_off
+    try:
+        import sim
+        if sim.getStatus() != 1:
+            if not modem_4g_off:
+                try:
+                    import net
+                    net.setModemFun(4)
+                    modem_4g_off = True
+                except:
+                    pass
+            return False
+        if modem_4g_off:
+            import net, dataCall
+            net.setModemFun(1)
+            modem_4g_off = False
+            wt = utime.ticks_ms()
+            while utime.ticks_diff(utime.ticks_ms(), wt) < 2500:
+                info = dataCall.getInfo(1, 0)
+                if isinstance(info, tuple) and len(info) >= 3 and isinstance(info[2], list) and info[2][2] != "0.0.0.0":
+                    break
+                utime.sleep_ms(200)
+        return True
+    except:
+        return not modem_4g_off
 
 def wifi_connect(ssid, pwd, timeout_ms=15500):
     global wifi_connected
@@ -694,6 +770,7 @@ def wifi_connect(ssid, pwd, timeout_ms=15500):
                 if "+CWSTATE:4" in st_r:
                     break
 
+    at_cmd(b"AT+SLEEP=0", 300)
     at_cmd(b"AT+CWRECONNCFG=0,0", 400)
     rm = at_cmd(b"AT+CWMODE=1,0", 600)
     if "ERROR" in rm:
@@ -702,6 +779,7 @@ def wifi_connect(ssid, pwd, timeout_ms=15500):
     cmd = 'AT+CWJAP="' + at_esc(ssid) + '","' + at_esc(pwd) + '"'
     res = at_cmd(cmd, timeout_ms)
     if "OK" in res or "+CWSTATE:2" in at_cmd(b"AT+CWSTATE?", 400):
+        at_cmd(b"AT+SLEEP=1", 300)
         wifi_connected = True
         maybe_power_save_4g()
         return True
@@ -911,7 +989,7 @@ def wifi_http_get(url, save_path=None, timeout_ms=12000, wait_mode=False):
                 if wait_mode and (not hdr_done):
                     wifi_unlock()
                     try:
-                        utime.sleep_ms(1000)
+                        utime.sleep_ms(1500)
                     finally:
                         wifi_lock()
                 else:
@@ -959,7 +1037,7 @@ def cloud_http_get(url, save_path=None, timeout_s=8, wait_mode=False):
         if st_code > 0:
             last_net_mode = "WIFI"
             return st_code, body, "WIFI"
-    if not modem_4g_off:
+    if ensure_4g_awake():
         res = None
         try:
             import request
@@ -1165,6 +1243,7 @@ def run_wifi_portal():
     portal_abort_sta = False
     try:
         if wifi_wake():
+            at_cmd(b"AT+SLEEP=0", 300)
             at_cmd(b"AT+CIPRECVMODE=0", 400)
             at_cmd(b"AT+CWQAP", 400)
             at_cmd(b"AT+CWMODE=2", 600)
@@ -1385,6 +1464,33 @@ def cloud_worker():
         except:
             utime.sleep(5)
 
+def on_hold_timeout(arg):
+    global screen_off_requested, portal_requested
+    try:
+        now_k = utime.ticks_ms()
+        changed = False
+        if (4, 1) in key_down_ms and utime.ticks_diff(now_k, key_down_ms[(4, 1)]) >= 1400:
+            key_down_ms.pop((4, 1), None)
+            woke_skip[(4, 1)] = True
+            screen_off_requested = True
+            changed = True
+        for k_rc in list(key_down_ms.keys()):
+            if k_rc != (1, 1) and k_rc != (4, 1):
+                if utime.ticks_diff(now_k, key_down_ms[k_rc]) >= 1400:
+                    key_down_ms.pop(k_rc, None)
+                    woke_skip[k_rc] = True
+                    portal_requested = True
+                    changed = True
+        if changed:
+            signal_ui()
+    except:
+        pass
+
+def on_maint_tick(arg):
+    global maint_due
+    maint_due = True
+    signal_ui()
+
 def on_key(event):
     global vol, last_play, last_activity_ms, is_screen_off, is_dimmed
     global portal_requested, screen_off_requested, wake_requested, history_requested, header_dirty, portal_cancel
@@ -1407,17 +1513,28 @@ def on_key(event):
                 except:
                     pass
                 wake_requested = True
+                signal_ui()
                 return
             if is_dimmed:
                 is_dimmed = False
                 try: lcd.lcd_brightness(2)
                 except: pass
             key_down_ms[(r, c)] = now
+            if hold_timer is not None and not (r == 1 and c == 1):
+                try:
+                    hold_timer.stop()
+                    hold_timer.start(1500, 0, on_hold_timeout)
+                except:
+                    pass
         elif st == 0:
+            if hold_timer is not None:
+                try: hold_timer.stop()
+                except: pass
             if woke_skip.pop((r, c), False):
                 return
             if in_portal:
                 portal_cancel = True
+                signal_ui()
                 return
             t_down = key_down_ms.pop((r, c), None)
             if t_down is None:
@@ -1428,6 +1545,7 @@ def on_key(event):
                 CURRENT_CONFIG["volume"] = vol
                 aud.setVolume(vol)
                 header_dirty = True
+                signal_ui()
             elif r == 4 and c == 1:
                 if dur >= 1500:
                     screen_off_requested = True
@@ -1436,19 +1554,22 @@ def on_key(event):
                     CURRENT_CONFIG["volume"] = vol
                     aud.setVolume(vol)
                     header_dirty = True
+                signal_ui()
             else:
                 if dur >= 1500:
                     portal_requested = True
                 elif utime.ticks_diff(now, last_play) > 2000:
                     last_play = now
                     history_requested = True
+                signal_ui()
     except:
         pass
 
 def run_main():
     global POWER_PINS, lcd, aud, wifi_pin, led_pin, wifi_blk_pin, esp_pwr_pin, usb_mod, wifi_wl, pm_mod, UART_CLS, Pin_CLS
     global imei, vol, last_activity_ms, boot_reason_str, BOOT_MS, is_dimmed, in_low_batt
-    global portal_requested, screen_off_requested, wake_requested, history_requested, header_dirty
+    global portal_requested, screen_off_requested, wake_requested, history_requested, header_dirty, maint_due
+    global hold_timer, maint_timer
 
     from machine import Pin, LCD, KeyPad, UART
     from audio import Audio
@@ -1585,21 +1706,31 @@ def run_main():
 
     print('SHEERIT_OS_RUNNING')
 
+    use_timers = False
+    if ui_wake_lock is not None:
+        try:
+            import osTimer
+            hold_timer = osTimer()
+            maint_timer = osTimer()
+            maint_timer.start(30000, 1, on_maint_tick)
+            use_timers = True
+        except:
+            hold_timer = None
+            maint_timer = None
+            use_timers = False
+
     loop_count = 0
     while True:
-        for _ in range(20):
-            utime.sleep_ms(500)
-            now_k = utime.ticks_ms()
-            if (4, 1) in key_down_ms and utime.ticks_diff(now_k, key_down_ms[(4, 1)]) >= 1500:
-                key_down_ms.pop((4, 1), None)
-                woke_skip[(4, 1)] = True
-                screen_off_requested = True
-            for k_rc in list(key_down_ms.keys()):
-                if k_rc != (1, 1) and k_rc != (4, 1):
-                    if utime.ticks_diff(now_k, key_down_ms[k_rc]) >= 1500:
-                        key_down_ms.pop(k_rc, None)
-                        woke_skip[k_rc] = True
-                        portal_requested = True
+        if not use_timers:
+            for _ in range(20):
+                utime.sleep_ms(500)
+                on_hold_timeout(0)
+                if wake_requested or portal_requested or screen_off_requested or history_requested or header_dirty:
+                    break
+            else:
+                maint_due = True
+
+        while wake_requested or portal_requested or screen_off_requested or history_requested or header_dirty or maint_due:
             if wake_requested:
                 wake_requested = False
                 try: render_screen(CURRENT_CONFIG)
@@ -1619,28 +1750,29 @@ def run_main():
                 header_dirty = False
                 try: update_header(vol)
                 except: pass
+            if maint_due:
+                maint_due = False
+                loop_count += 1
+                update_charge_led()
+                try:
+                    if Power.getVbatt() < 3000:
+                        log_power_event("LOW_BATT_PAUSE")
+                        enter_low_batt_charge_mode(3250)
+                except:
+                    pass
+                if not has_bg:
+                    try: check_cloud_sync(use_wait=False)
+                    except: pass
+                if loop_count % 2 == 0:
+                    try: update_header(vol)
+                    except: pass
+                if (not is_screen_off) and (not is_dimmed) and (not in_low_batt) and utime.ticks_diff(utime.ticks_ms(), last_activity_ms) > 180000:
+                    try: lcd.lcd_brightness(1)
+                    except: pass
+                    is_dimmed = True
 
-        loop_count += 1
-        update_charge_led()
-        try:
-            if Power.getVbatt() < 3000:
-                log_power_event("LOW_BATT_PAUSE")
-                enter_low_batt_charge_mode(3250)
-        except:
-            pass
-
-        if not has_bg:
-            try: check_cloud_sync(use_wait=False)
-            except: pass
-
-        if loop_count % 6 == 0:
-            try: update_header(vol)
-            except: pass
-
-        if (not is_screen_off) and (not is_dimmed) and (not in_low_batt) and utime.ticks_diff(utime.ticks_ms(), last_activity_ms) > 180000:
-            try: lcd.lcd_brightness(1)
-            except: pass
-            is_dimmed = True
+        if use_timers and ui_wake_lock is not None:
+            ui_wake_lock.acquire()
 
 try:
     run_main()
