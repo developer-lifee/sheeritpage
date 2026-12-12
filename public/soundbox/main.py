@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.6.0
+SheerIT Autonomous Terminal Firmware - Production Engine v2.6.1
 Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80)
 Network: Hibrido Wi-Fi 2.4 GHz (ESP8684) + 4G LTE con Long-Poll Push (/wait)
 Power: pm.autosleep(1), gestion de rieles POWER_PINS, modo carga rapida < 3000mV
@@ -13,7 +13,7 @@ import ujson
 import ubinascii
 from misc import Power
 
-FW_VERSION = "2.6.0"
+FW_VERSION = "2.6.1"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -117,10 +117,11 @@ boot_reason_str = "0"
 in_portal = False
 in_low_batt = False
 portal_cancel = False
+portal_abort_sta = False
 use_wait_fallback = False
 
 BOOT_MS = 0
-GRACE_MS = 4000
+GRACE_MS = 1500
 last_play = 0
 key_down_ms = {}
 woke_skip = {}
@@ -509,6 +510,8 @@ def at_cmd(cmd, ms=800):
     buf = bytearray()
     st = utime.ticks_ms()
     while utime.ticks_diff(utime.ticks_ms(), st) < ms:
+        if portal_abort_sta or in_low_batt:
+            break
         n = u.any()
         if n > 0:
             buf.extend(u.read(n))
@@ -1073,9 +1076,10 @@ def url_decode(s):
     return bytes(out).decode("utf-8", "ignore")
 
 def run_wifi_portal():
-    global in_portal, portal_cancel, wifi_connected
+    global in_portal, portal_cancel, portal_abort_sta, wifi_connected
     in_portal = True
     portal_cancel = False
+    portal_abort_sta = True
     ui_lock.acquire()
     try:
         _wake_display_locked()
@@ -1093,6 +1097,7 @@ def run_wifi_portal():
 
     saved_new = False
     wifi_lock()
+    portal_abort_sta = False
     try:
         if wifi_wake():
             at_cmd(b"AT+CIPRECVMODE=0", 400)
@@ -1292,6 +1297,16 @@ def check_cloud_sync(use_wait=False):
     return False
 
 def cloud_worker():
+    try:
+        if (not in_portal) and (not in_low_batt) and CURRENT_CONFIG.get("wifi_ssid", ""):
+            wc_ok = wifi_ensure_connected()
+            log_power_event("WIFI_BOOT_" + ("OK" if wc_ok else "FAIL"))
+        if (not in_portal) and (not in_low_batt):
+            sync_ok = check_cloud_sync(use_wait=False)
+            log_power_event("SYNC1_" + ("OK" if sync_ok else "IDLE") + "_" + (last_net_mode or "NONE"))
+            update_header(vol)
+    except:
+        pass
     while True:
         try:
             if in_portal or in_low_batt:
@@ -1461,13 +1476,6 @@ def run_main():
     log_power_event("BOOT_R" + boot_reason_str)
 
     render_screen(CURRENT_CONFIG)
-    if CURRENT_CONFIG.get("wifi_ssid", ""):
-        wc_ok = wifi_ensure_connected()
-        log_power_event("WIFI_BOOT_" + ("OK" if wc_ok else "FAIL"))
-
-    sync_ok = check_cloud_sync(use_wait=False)
-    log_power_event("SYNC1_" + ("OK" if sync_ok else "IDLE") + "_" + (last_net_mode or "NONE"))
-    update_header(vol)
 
     BOOT_MS = utime.ticks_ms()
     try:
@@ -1485,12 +1493,29 @@ def run_main():
         except:
             has_bg = False
 
+    if not has_bg:
+        if CURRENT_CONFIG.get("wifi_ssid", ""):
+            wc_ok = wifi_ensure_connected()
+            log_power_event("WIFI_BOOT_" + ("OK" if wc_ok else "FAIL"))
+        sync_ok = check_cloud_sync(use_wait=False)
+        log_power_event("SYNC1_" + ("OK" if sync_ok else "IDLE") + "_" + (last_net_mode or "NONE"))
+        update_header(vol)
+
     print('SHEERIT_OS_RUNNING')
 
     loop_count = 0
     while True:
-        for _ in range(10):
-            utime.sleep(1)
+        for _ in range(20):
+            utime.sleep_ms(500)
+            now_k = utime.ticks_ms()
+            if (1, 1) in key_down_ms and utime.ticks_diff(now_k, key_down_ms[(1, 1)]) >= 1500:
+                key_down_ms.pop((1, 1), None)
+                woke_skip[(1, 1)] = True
+                portal_requested = True
+            if (4, 1) in key_down_ms and utime.ticks_diff(now_k, key_down_ms[(4, 1)]) >= 1500:
+                key_down_ms.pop((4, 1), None)
+                woke_skip[(4, 1)] = True
+                screen_off_requested = True
             if wake_requested:
                 wake_requested = False
                 try: render_screen(CURRENT_CONFIG)
