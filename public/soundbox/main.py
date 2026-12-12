@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.6.1
+SheerIT Autonomous Terminal Firmware - Production Engine v2.6.2
 Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80)
 Network: Hibrido Wi-Fi 2.4 GHz (ESP8684) + 4G LTE con Long-Poll Push (/wait)
-Power: pm.autosleep(1), gestion de rieles POWER_PINS, modo carga rapida < 3000mV
+Power: pm.autosleep(1), gestion de rieles POWER_PINS, LED carga Pin 21, modo carga < 3000mV
 """
 import sys
 import gc
@@ -13,7 +13,7 @@ import ujson
 import ubinascii
 from misc import Power
 
-FW_VERSION = "2.6.1"
+FW_VERSION = "2.6.2"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -83,6 +83,8 @@ POWER_PINS = {}
 lcd = None
 aud = None
 wifi_pin = None
+led_pin = None
+usb_mod = None
 wifi_u = None
 wifi_wl = None
 pm_mod = None
@@ -418,6 +420,20 @@ def power_rails_on():
         try: p_obj.write(1)
         except: pass
 
+def update_charge_led():
+    if led_pin is None:
+        return
+    charging = False
+    try:
+        if usb_mod and usb_mod.getStatus() == 1:
+            charging = True
+    except:
+        pass
+    try:
+        led_pin.write(1 if charging else 0)
+    except:
+        pass
+
 def log_power_event(tag):
     try:
         vb = Power.getVbatt()
@@ -571,6 +587,7 @@ def enter_low_batt_charge_mode(resume_mv=3250):
         try: pm_mod.autosleep(1)
         except: pass
     while Power.getVbatt() < resume_mv:
+        update_charge_led()
         utime.sleep(10)
     power_rails_on()
     try:
@@ -1381,7 +1398,7 @@ def on_key(event):
         pass
 
 def run_main():
-    global POWER_PINS, lcd, aud, wifi_pin, wifi_wl, pm_mod, UART_CLS, Pin_CLS
+    global POWER_PINS, lcd, aud, wifi_pin, led_pin, usb_mod, wifi_wl, pm_mod, UART_CLS, Pin_CLS
     global imei, vol, last_activity_ms, boot_reason_str, BOOT_MS, is_dimmed
     global portal_requested, screen_off_requested, wake_requested, history_requested, header_dirty
 
@@ -1391,6 +1408,13 @@ def run_main():
     UART_CLS = UART
 
     wifi_pin = Pin(Pin.GPIO9, Pin.OUT, Pin.PULL_DISABLE, 1)
+    led_pin = Pin(21, Pin.OUT, Pin.PULL_DISABLE, 0)
+    try:
+        from misc import USB
+        usb_mod = USB()
+    except:
+        usb_mod = None
+    update_charge_led()
 
     try:
         import pm
@@ -1411,6 +1435,7 @@ def run_main():
         except:
             pass
         while Power.getVbatt() < 3250:
+            update_charge_led()
             utime.sleep(10)
         try:
             import net
@@ -1419,7 +1444,7 @@ def run_main():
             pass
 
     for p in range(1, 46):
-        if p in (Pin.GPIO9, 36, 37):
+        if p in (Pin.GPIO9, 21, 36, 37):
             continue
         try:
             POWER_PINS[p] = Pin(p, Pin.OUT, Pin.PULL_DISABLE, 1)
@@ -1537,6 +1562,7 @@ def run_main():
                 except: pass
 
         loop_count += 1
+        update_charge_led()
         try:
             if Power.getVbatt() < 3000:
                 log_power_event("LOW_BATT_PAUSE")
