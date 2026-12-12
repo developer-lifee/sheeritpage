@@ -241,6 +241,9 @@ export const AIPanelAssistant: React.FC<AIPanelAssistantProps> = ({
       });
 
       const data = await res.json();
+      if (data && typeof data.refreshedToken === 'string' && data.refreshedToken.length > 20) {
+        localStorage.setItem('ticket_agent_token', data.refreshedToken);
+      }
       let aiResponseText = '';
       let buttons: Array<{ label: string; action: () => void }> = [];
 

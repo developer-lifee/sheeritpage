@@ -517,32 +517,64 @@ function AppContent() {
   });
 
   useEffect(() => {
-    // Validar en segundo plano si la cuenta almacenada localmente fue desactivada/terminada
+    const clearAdminSession = () => {
+      localStorage.removeItem('ticket_agent_email');
+      localStorage.removeItem('ticket_agent_name');
+      localStorage.removeItem('ticket_agent_password');
+      localStorage.removeItem('ticket_agent_token');
+      setIsAdminAuth(false);
+    };
+
+    // Validar y refrescar silenciosamente el token (30 días deslizantes) mientras el panel siga abierto
     const checkActiveSession = async () => {
       const email = localStorage.getItem('ticket_agent_email');
       if (!email) return;
+      const cleanEmail = email.trim().toLowerCase();
+      if (isDemoMode() || cleanEmail === 'demo@sheerit.com.co') return;
+
+      const apiUrl = (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
+        ? 'http://localhost:3000'
+        : window.location.origin;
+      const token = (localStorage.getItem('ticket_agent_token') || '').trim();
+
+      if (token.length > 20) {
+        try {
+          const verifyRes = await fetch(`${apiUrl}/api/admin/verify-session`, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          if (verifyRes.status === 401 || verifyRes.status === 403) {
+            clearAdminSession();
+            return;
+          }
+          if (verifyRes.ok) {
+            const verifyData = await verifyRes.json();
+            if (verifyData && verifyData.success && verifyData.token) {
+              localStorage.setItem('ticket_agent_token', verifyData.token);
+              if (verifyData.agent?.fullname) {
+                localStorage.setItem('ticket_agent_name', verifyData.agent.fullname);
+              }
+            }
+            return;
+          }
+        } catch (e) {}
+      }
+
       try {
-        const apiUrl = (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
-          ? 'http://localhost:3000'
-          : window.location.origin;
         const res = await fetch(`${apiUrl}/api/admin/agents`);
         const data = await res.json();
         if (data.success && Array.isArray(data.agents)) {
-          const found = data.agents.find((a: any) => a.email && a.email.trim().toLowerCase() === email.trim().toLowerCase());
+          const found = data.agents.find((a: any) => a.email && a.email.trim().toLowerCase() === cleanEmail);
           if (found && found.status === 'inactive') {
-            // Contrato terminado: forzar cierre de sesión inmediato
-            localStorage.removeItem('ticket_agent_email');
-            localStorage.removeItem('ticket_agent_name');
-            localStorage.removeItem('ticket_agent_password');
-          localStorage.removeItem('ticket_agent_token');
-            localStorage.removeItem('ticket_agent_token');
-            setIsAdminAuth(false);
+            clearAdminSession();
           }
         }
       } catch (e) {}
     };
+
     checkActiveSession();
-  }, []);
+    const intervalId = window.setInterval(checkActiveSession, 30 * 60 * 1000);
+    return () => window.clearInterval(intervalId);
+  }, [isAdminAuth]);
 
   useEffect(() => {
     // Handle initial route
