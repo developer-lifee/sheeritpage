@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.6.3
+SheerIT Autonomous Terminal Firmware - Production Engine v2.6.4
 Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80)
 Network: Hibrido Wi-Fi 2.4 GHz (ESP8684) + 4G LTE con Long-Poll Push (/wait)
-Power: pm.autosleep(1), gestion de rieles POWER_PINS, LED carga Pin 21, modo carga < 3000mV
+Power: pm.autosleep(1), gestion de rieles POWER_PINS, Pin 22 LOW (anti-interferencia Wi-Fi), Pin 21 activo en modo Wi-Fi
 """
 import sys
 import gc
@@ -13,7 +13,7 @@ import ujson
 import ubinascii
 from misc import Power
 
-FW_VERSION = "2.6.3"
+FW_VERSION = "2.6.4"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -84,6 +84,7 @@ lcd = None
 aud = None
 wifi_pin = None
 led_pin = None
+wifi_blk_pin = None
 usb_mod = None
 wifi_u = None
 wifi_wl = None
@@ -409,6 +410,9 @@ def turn_off_screen():
 def power_rails_off():
     try: Power.camVDD2V8Enable(0)
     except: pass
+    if led_pin is not None:
+        try: led_pin.write(0)
+        except: pass
     for p_obj in POWER_PINS.values():
         try: p_obj.write(0)
         except: pass
@@ -416,6 +420,12 @@ def power_rails_off():
 def power_rails_on():
     try: Power.camVDD2V8Enable(1)
     except: pass
+    if wifi_blk_pin is not None:
+        try: wifi_blk_pin.write(0)
+        except: pass
+    if led_pin is not None:
+        try: led_pin.write(1)
+        except: pass
     for p_obj in POWER_PINS.values():
         try: p_obj.write(1)
         except: pass
@@ -423,14 +433,21 @@ def power_rails_on():
 def update_charge_led():
     if led_pin is None:
         return
-    charging = False
+    if in_low_batt:
+        charging = False
+        try:
+            if usb_mod and usb_mod.getStatus() == 1:
+                charging = True
+        except:
+            pass
+        try:
+            led_pin.write(1 if charging else 0)
+        except:
+            pass
+        return
+    # Pin 21 alimenta el riel de ESP8684/LED: mantenerlo en 1 mientras el equipo esta activo
     try:
-        if usb_mod and usb_mod.getStatus() == 1:
-            charging = True
-    except:
-        pass
-    try:
-        led_pin.write(1 if charging else 0)
+        led_pin.write(1)
     except:
         pass
 
@@ -561,7 +578,9 @@ def wifi_wake():
         utime.sleep_ms(20)
     at_cmd(b"ATE0", 400)
     at_cmd(b"AT+SLEEP=0", 400)
+    at_cmd(b"AT+SYSMSG=3", 300)
     at_cmd(b"AT+CWRECONNCFG=0,0", 400)
+    at_cmd(b"AT+CWSTAPROTO=7", 350)
     at_cmd(b"AT+CIPRECVMODE=1", 400)
     at_cmd(b"AT+CIPMUX=0", 400)
     wifi_ready = "OK" in at_cmd(b"AT", 400)
@@ -619,7 +638,7 @@ def maybe_power_save_4g():
     except:
         pass
 
-def wifi_connect(ssid, pwd, timeout_ms=14000):
+def wifi_connect(ssid, pwd, timeout_ms=15500):
     global wifi_connected
     if not ssid:
         wifi_connected = False
@@ -1398,8 +1417,8 @@ def on_key(event):
         pass
 
 def run_main():
-    global POWER_PINS, lcd, aud, wifi_pin, led_pin, usb_mod, wifi_wl, pm_mod, UART_CLS, Pin_CLS
-    global imei, vol, last_activity_ms, boot_reason_str, BOOT_MS, is_dimmed
+    global POWER_PINS, lcd, aud, wifi_pin, led_pin, wifi_blk_pin, usb_mod, wifi_wl, pm_mod, UART_CLS, Pin_CLS
+    global imei, vol, last_activity_ms, boot_reason_str, BOOT_MS, is_dimmed, in_low_batt
     global portal_requested, screen_off_requested, wake_requested, history_requested, header_dirty
 
     from machine import Pin, LCD, KeyPad, UART
@@ -1408,13 +1427,14 @@ def run_main():
     UART_CLS = UART
 
     wifi_pin = Pin(Pin.GPIO9, Pin.OUT, Pin.PULL_DISABLE, 1)
-    led_pin = Pin(21, Pin.OUT, Pin.PULL_DISABLE, 0)
+    # GPIO 22 en 1 bloquea la asociacion Wi-Fi del ESP8684 (+CWJAP:4); mantener siempre en 0
+    wifi_blk_pin = Pin(22, Pin.OUT, Pin.PULL_DISABLE, 0)
+    led_pin = Pin(21, Pin.OUT, Pin.PULL_DISABLE, 1)
     try:
         from misc import USB
         usb_mod = USB()
     except:
         usb_mod = None
-    update_charge_led()
 
     try:
         import pm
@@ -1428,6 +1448,7 @@ def run_main():
         pass
 
     if Power.getVbatt() < 3050:
+        in_low_batt = True
         print("LOW_BATT_CHARGING:", Power.getVbatt())
         try:
             import net
@@ -1437,14 +1458,16 @@ def run_main():
         while Power.getVbatt() < 3250:
             update_charge_led()
             utime.sleep(10)
+        in_low_batt = False
         try:
             import net
             net.setModemFun(1)
         except:
             pass
+    update_charge_led()
 
     for p in range(1, 46):
-        if p in (Pin.GPIO9, 21, 36, 37):
+        if p in (Pin.GPIO9, 21, 22, 36, 37):
             continue
         try:
             POWER_PINS[p] = Pin(p, Pin.OUT, Pin.PULL_DISABLE, 1)
