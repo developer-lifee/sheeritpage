@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.5.0
+SheerIT Autonomous Terminal Firmware - Production Engine v2.6.0
 Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80)
-Network: Hibrido Wi-Fi 2.4 GHz (ESP8684 / UART2 + GPIO9) + 4G LTE fallback
-Power: pm.autosleep(1), radio 4G en reposo si usa Wi-Fi sin SIM, apagado manual LCD
+Network: Hibrido Wi-Fi 2.4 GHz (ESP8684) + 4G LTE con Long-Poll Push (/wait)
+Power: pm.autosleep(1), gestion de rieles POWER_PINS, modo carga rapida < 3000mV
 """
 import sys
 import gc
@@ -13,7 +13,7 @@ import ujson
 import ubinascii
 from misc import Power
 
-FW_VERSION = "2.5.0"
+FW_VERSION = "2.6.0"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -79,7 +79,7 @@ QR_ROWS = [
     391948790, 391864205, 391181566, 274280810, 534416092
 ]
 
-POWER_PINS = []
+POWER_PINS = {}
 lcd = None
 aud = None
 wifi_pin = None
@@ -89,6 +89,18 @@ pm_mod = None
 wifi_lock_depth = 0
 UART_CLS = None
 Pin_CLS = None
+
+class _DummyLock:
+    def acquire(self): pass
+    def release(self): pass
+
+try:
+    import _thread
+    ui_lock = _thread.allocate_lock()
+    HAS_THREAD = True
+except:
+    ui_lock = _DummyLock()
+    HAS_THREAD = False
 
 imei = "869947082415144"
 vol = 11
@@ -103,7 +115,9 @@ wifi_connected = False
 last_wifi_try_ms = 0
 boot_reason_str = "0"
 in_portal = False
+in_low_batt = False
 portal_cancel = False
+use_wait_fallback = False
 
 BOOT_MS = 0
 GRACE_MS = 4000
@@ -112,6 +126,7 @@ key_down_ms = {}
 woke_skip = {}
 portal_requested = False
 screen_off_requested = False
+wake_requested = False
 history_requested = False
 header_dirty = False
 
@@ -228,8 +243,8 @@ def get_signal_csq():
         pass
     return -1
 
-def update_header(vol_val):
-    if is_screen_off:
+def _update_header_locked(vol_val):
+    if is_screen_off or in_low_batt:
         return
     fill_rect(0, 0, 319, 34, C_BAR)
     csq = get_signal_csq()
@@ -243,6 +258,13 @@ def update_header(vol_val):
     draw_str(160, 10, "SHEERIT", C_CYAN, C_BAR, scale=1)
     pct_text = str(get_batt_pct()) + "%"
     draw_str(260, 10, pct_text, C_BG, C_BAR, scale=1)
+
+def update_header(vol_val):
+    ui_lock.acquire()
+    try:
+        _update_header_locked(vol_val)
+    finally:
+        ui_lock.release()
 
 def draw_qr(start_x, start_y, scale=6, fg=C_INK, bg=C_BG):
     hi_fg, lo_fg = (fg >> 8) & 0xFF, fg & 0xFF
@@ -290,11 +312,11 @@ def draw_qr_hex(rows_hex, qr_size, center_y=80):
             cur_y += 1
     return cur_y
 
-def render_screen(cfg):
-    if is_screen_off:
+def _render_screen_locked(cfg):
+    if is_screen_off or in_low_batt:
         return
     fill_rect(0, 0, 319, 479, C_BG)
-    update_header(vol)
+    _update_header_locked(vol)
     fill_rect(0, 440, 319, 479, C_BAR)
     fill_rect(10, 435, 309, 437, C_RED)
     draw_centered_str(452, "SHEERIT.CO", C_BG, C_BAR, scale=1)
@@ -334,9 +356,18 @@ def render_screen(cfg):
         draw_centered_str(345, "ID: " + imei, C_INK, C_BG, scale=1)
         draw_centered_str(375, "LISTO PARA ACTIVAR", C_RED, C_BG, scale=1)
 
-def wake_display():
+def render_screen(cfg):
+    ui_lock.acquire()
+    try:
+        _render_screen_locked(cfg)
+    finally:
+        ui_lock.release()
+
+def _wake_display_locked():
     global last_activity_ms, is_dimmed, is_screen_off
     last_activity_ms = utime.ticks_ms()
+    if in_low_batt:
+        return
     if is_screen_off:
         is_screen_off = False
         is_dimmed = False
@@ -345,21 +376,46 @@ def wake_display():
             lcd.lcd_brightness(2)
         except:
             pass
-        render_screen(CURRENT_CONFIG)
+        _render_screen_locked(CURRENT_CONFIG)
     elif is_dimmed:
         try: lcd.lcd_brightness(2)
         except: pass
         is_dimmed = False
 
+def wake_display():
+    ui_lock.acquire()
+    try:
+        _wake_display_locked()
+    finally:
+        ui_lock.release()
+
 def turn_off_screen():
     global is_screen_off, is_dimmed
-    is_screen_off = True
-    is_dimmed = False
+    ui_lock.acquire()
     try:
-        lcd.lcd_brightness(0)
-        lcd.lcd_display_off()
-    except:
-        pass
+        is_screen_off = True
+        is_dimmed = False
+        try:
+            lcd.lcd_brightness(0)
+            lcd.lcd_display_off()
+        except:
+            pass
+    finally:
+        ui_lock.release()
+
+def power_rails_off():
+    try: Power.camVDD2V8Enable(0)
+    except: pass
+    for p_obj in POWER_PINS.values():
+        try: p_obj.write(0)
+        except: pass
+
+def power_rails_on():
+    try: Power.camVDD2V8Enable(1)
+    except: pass
+    for p_obj in POWER_PINS.values():
+        try: p_obj.write(1)
+        except: pass
 
 def log_power_event(tag):
     try:
@@ -491,6 +547,45 @@ def wifi_wake():
     at_cmd(b"AT+CIPMUX=0", 400)
     wifi_ready = "OK" in at_cmd(b"AT", 400)
     return wifi_ready
+
+def enter_low_batt_charge_mode(resume_mv=3250):
+    global in_low_batt, wifi_ready, wifi_connected, modem_4g_off, is_screen_off, is_dimmed
+    in_low_batt = True
+    turn_off_screen()
+    if wifi_pin is not None:
+        try: wifi_pin.write(1)
+        except: pass
+    wifi_ready = False
+    wifi_connected = False
+    try:
+        import net
+        net.setModemFun(0)
+        modem_4g_off = True
+    except:
+        pass
+    power_rails_off()
+    if pm_mod:
+        try: pm_mod.autosleep(1)
+        except: pass
+    while Power.getVbatt() < resume_mv:
+        utime.sleep(10)
+    power_rails_on()
+    try:
+        import sim, net
+        if not (CURRENT_CONFIG.get("wifi_ssid", "") and sim.getStatus() != 1):
+            net.setModemFun(1)
+            modem_4g_off = False
+    except:
+        pass
+    in_low_batt = False
+    is_screen_off = False
+    is_dimmed = False
+    try:
+        lcd.lcd_display_on()
+        lcd.lcd_brightness(2)
+    except:
+        pass
+    render_screen(CURRENT_CONFIG)
 
 def maybe_power_save_4g():
     global modem_4g_off
@@ -625,10 +720,12 @@ def wifi_recv_chunk(req_len=2048):
         return raw[sep_pos + 1:sep_pos + 1 + data_len]
     return b""
 
-def wifi_http_get(url, save_path=None, timeout_ms=12000):
+def wifi_http_get(url, save_path=None, timeout_ms=12000, wait_mode=False):
     global wifi_connected
     wifi_lock()
     try:
+        if in_portal or in_low_batt:
+            return 0, b""
         if not wifi_ensure_connected():
             return 0, b""
         scheme, host, port, path = parse_url(url)
@@ -690,6 +787,8 @@ def wifi_http_get(url, save_path=None, timeout_ms=12000):
             dl_start = utime.ticks_ms()
 
             while utime.ticks_diff(utime.ticks_ms(), dl_start) < timeout_ms:
+                if in_portal or in_low_batt:
+                    return 0, b""
                 rlen = at_cmd(b"AT+CIPRECVLEN?", 300)
                 avail = 0
                 for ln in rlen.split("\n"):
@@ -733,12 +832,22 @@ def wifi_http_get(url, save_path=None, timeout_ms=12000):
                 if hdr_done and content_len >= 0 and total_body >= content_len:
                     break
                 cst = at_cmd(b"AT+CIPSTATE?", 250)
-                if "+CIPSTATE:" not in cst and (hdr_done or total_body > 0):
-                    break
+                if "+CIPSTATE:" not in cst:
+                    if hdr_done or total_body > 0:
+                        break
+                    if wait_mode:
+                        break
                 idle_loops += 1
                 if idle_loops > 15 and hdr_done:
                     break
-                utime.sleep_ms(30)
+                if wait_mode and (not hdr_done):
+                    wifi_unlock()
+                    try:
+                        utime.sleep_ms(1000)
+                    finally:
+                        wifi_lock()
+                else:
+                    utime.sleep_ms(30)
 
             return status_code, (b"" if save_path else bytes(body_buf))
         except:
@@ -774,10 +883,11 @@ def read_response_bytes(res):
         return bytes(buf)
     return b""
 
-def cloud_http_get(url, save_path=None, timeout_s=8):
+def cloud_http_get(url, save_path=None, timeout_s=8, wait_mode=False):
     global last_net_mode
     if CURRENT_CONFIG.get("wifi_ssid", ""):
-        st_code, body = wifi_http_get(url, save_path=save_path, timeout_ms=max(8000, timeout_s * 1500))
+        wifi_tmo = max(52000, timeout_s * 1100) if wait_mode else max(8000, timeout_s * 1500)
+        st_code, body = wifi_http_get(url, save_path=save_path, timeout_ms=wifi_tmo, wait_mode=wait_mode)
         if st_code > 0:
             last_net_mode = "WIFI"
             return st_code, body, "WIFI"
@@ -833,36 +943,44 @@ def play_voice_api(amount=0, fallback_text=""):
     return False
 
 def announce_payment(amount):
-    wake_display()
+    ui_lock.acquire()
     try:
-        fill_rect(10, 80, 309, 320, 0x07E0)
-        draw_centered_str(140, "PAGO RECIBIDO", C_INK, 0x07E0, scale=2)
-        draw_centered_str(190, fmt_cop(amount), C_INK, 0x07E0, scale=3)
-        draw_centered_str(255, "NEQUI / BRE-B", C_INK, 0x07E0, scale=1)
-    except:
-        pass
+        _wake_display_locked()
+        try:
+            fill_rect(10, 80, 309, 320, 0x07E0)
+            draw_centered_str(140, "PAGO RECIBIDO", C_INK, 0x07E0, scale=2)
+            draw_centered_str(190, fmt_cop(amount), C_INK, 0x07E0, scale=3)
+            draw_centered_str(255, "NEQUI / BRE-B", C_INK, 0x07E0, scale=1)
+        except:
+            pass
+    finally:
+        ui_lock.release()
     play_voice_api(amount, "Recibiste un pago de " + str(amount) + " pesos")
     utime.sleep(5)
     render_screen(CURRENT_CONFIG)
 
 def show_payment_history():
-    wake_display()
+    ui_lock.acquire()
     try:
-        fill_rect(10, 60, 309, 360, C_BAR)
-        fill_rect(14, 64, 305, 356, C_BG)
-        draw_centered_str(80, "ULTIMOS PAGOS", C_BAR, C_BG, scale=2)
-        hist = CURRENT_CONFIG.get("payment_history", [])
-        if not hist:
-            draw_centered_str(185, "SIN PAGOS AUN", C_GRY, C_BG, scale=2)
-        else:
-            y_pos = 140
-            idx = 1
-            for amt in hist[:3]:
-                draw_centered_str(y_pos, str(idx) + ". " + fmt_cop(amt), C_INK, C_BG, scale=2)
-                y_pos += 52
-                idx += 1
-    except:
-        pass
+        _wake_display_locked()
+        try:
+            fill_rect(10, 60, 309, 360, C_BAR)
+            fill_rect(14, 64, 305, 356, C_BG)
+            draw_centered_str(80, "ULTIMOS PAGOS", C_BAR, C_BG, scale=2)
+            hist = CURRENT_CONFIG.get("payment_history", [])
+            if not hist:
+                draw_centered_str(185, "SIN PAGOS AUN", C_GRY, C_BG, scale=2)
+            else:
+                y_pos = 140
+                idx = 1
+                for amt in hist[:3]:
+                    draw_centered_str(y_pos, str(idx) + ". " + fmt_cop(amt), C_INK, C_BG, scale=2)
+                    y_pos += 52
+                    idx += 1
+        except:
+            pass
+    finally:
+        ui_lock.release()
     last_amt = int(CURRENT_CONFIG.get("last_payment_amount", 0) or 0)
     if 'last_pay.wav' in uos.listdir('/usr') and uos.stat('/usr/last_pay.wav')[6] > 1000:
         try:
@@ -877,10 +995,14 @@ def show_payment_history():
 
 def perform_ota_update(fw_url, expected_size, new_ver):
     try:
-        wake_display()
-        fill_rect(10, 120, 309, 280, C_BAR)
-        draw_centered_str(165, "ACTUALIZANDO OTA", C_CYAN, C_BAR, scale=2)
-        draw_centered_str(215, "VERSION " + str(new_ver), C_BG, C_BAR, scale=1)
+        ui_lock.acquire()
+        try:
+            _wake_display_locked()
+            fill_rect(10, 120, 309, 280, C_BAR)
+            draw_centered_str(165, "ACTUALIZANDO OTA", C_CYAN, C_BAR, scale=2)
+            draw_centered_str(215, "VERSION " + str(new_ver), C_BG, C_BAR, scale=1)
+        finally:
+            ui_lock.release()
 
         sc, _, _ = cloud_http_get(fw_url, save_path='/usr/main.py.new', timeout_s=18)
         if sc != 200 or ('main.py.new' not in uos.listdir('/usr')):
@@ -954,16 +1076,20 @@ def run_wifi_portal():
     global in_portal, portal_cancel, wifi_connected
     in_portal = True
     portal_cancel = False
-    wake_display()
-    fill_rect(0, 0, 319, 479, C_BG)
-    fill_rect(0, 0, 319, 46, C_BAR)
-    draw_centered_str(16, "CONFIGURAR WI-FI", C_CYAN, C_BAR, scale=2)
-    draw_centered_str(90, "1. CONECTA TU CELULAR A:", C_INK, C_BG, scale=1)
-    draw_centered_str(125, "RED: SHEERIT-WIFI", C_BAR, C_BG, scale=2)
-    draw_centered_str(165, "CLAVE: 12345678", C_GRY, C_BG, scale=1)
-    draw_centered_str(225, "2. ABRE EN NAVEGADOR:", C_INK, C_BG, scale=1)
-    draw_centered_str(260, "192.168.4.1", C_RED, C_BG, scale=2)
-    draw_centered_str(350, "BOTON = CANCELAR", C_GRY, C_BG, scale=1)
+    ui_lock.acquire()
+    try:
+        _wake_display_locked()
+        fill_rect(0, 0, 319, 479, C_BG)
+        fill_rect(0, 0, 319, 46, C_BAR)
+        draw_centered_str(16, "CONFIGURAR WI-FI", C_CYAN, C_BAR, scale=2)
+        draw_centered_str(90, "1. CONECTA TU CELULAR A:", C_INK, C_BG, scale=1)
+        draw_centered_str(125, "RED: SHEERIT-WIFI", C_BAR, C_BG, scale=2)
+        draw_centered_str(165, "CLAVE: 12345678", C_GRY, C_BG, scale=1)
+        draw_centered_str(225, "2. ABRE EN NAVEGADOR:", C_INK, C_BG, scale=1)
+        draw_centered_str(260, "192.168.4.1", C_RED, C_BG, scale=2)
+        draw_centered_str(350, "BOTON = CANCELAR", C_GRY, C_BG, scale=1)
+    finally:
+        ui_lock.release()
 
     saved_new = False
     wifi_lock()
@@ -1044,7 +1170,11 @@ def run_wifi_portal():
         portal_cancel = False
         if CURRENT_CONFIG.get("wifi_ssid", ""):
             wifi_connected = False
-            draw_centered_str(310, "CONECTANDO WI-FI...", C_BAR, C_BG, scale=1)
+            ui_lock.acquire()
+            try:
+                draw_centered_str(310, "CONECTANDO WI-FI...", C_BAR, C_BG, scale=1)
+            finally:
+                ui_lock.release()
             wifi_connect(CURRENT_CONFIG.get("wifi_ssid", ""), CURRENT_CONFIG.get("wifi_pass", ""))
         else:
             wifi_connected = False
@@ -1053,15 +1183,17 @@ def run_wifi_portal():
         wifi_unlock()
     render_screen(CURRENT_CONFIG)
     if saved_new:
-        check_cloud_sync()
+        check_cloud_sync(use_wait=False)
 
-def check_cloud_sync():
-    global is_first_sync
+def check_cloud_sync(use_wait=False):
+    global is_first_sync, use_wait_fallback
     try:
         vb_now = Power.getVbatt()
         csq_now = 31 if (wifi_connected and CURRENT_CONFIG.get("wifi_ssid", "")) else get_signal_csq()
+        want_wait = use_wait and (not use_wait_fallback)
+        endpoint = "wait" if want_wait else "status"
         url = (
-            "https://sheerit.co/api/soundbox/" + imei + "/status"
+            "https://sheerit.co/api/soundbox/" + imei + "/" + endpoint
             + "?fw=" + FW_VERSION
             + "&batt=" + str(get_batt_pct())
             + "&vbatt=" + str(vb_now)
@@ -1070,19 +1202,31 @@ def check_cloud_sync():
             + "&reason=" + boot_reason_str
             + ("&boot=1" if is_first_sync else "")
             + "&hash=" + sanitize_hash(CURRENT_CONFIG.get("config_hash", ""))
+            + (("&since=" + str(CURRENT_CONFIG.get("last_payment_id", "") or "") + "&wait=45") if want_wait else "")
         )
-        sc, raw_body, _ = cloud_http_get(url, timeout_s=6)
+        sc, raw_body, _ = cloud_http_get(
+            url,
+            timeout_s=55 if want_wait else 6,
+            wait_mode=want_wait
+        )
         if sc == 200 and raw_body:
             is_first_sync = False
+            use_wait_fallback = False
             data = ujson.loads(raw_body.decode("utf-8"))
             if isinstance(data, dict):
+                cloud_fw_ver = str(data.get("fw_version", "") or "").strip()
+                cloud_fw_url = str(data.get("fw_url", "") or "").strip()
+                cloud_fw_size = int(data.get("fw_size", 0) or 0)
+
+                if data.get("idle"):
+                    if cloud_fw_url and is_newer_version(cloud_fw_ver, FW_VERSION):
+                        perform_ota_update(cloud_fw_url, cloud_fw_size, cloud_fw_ver)
+                    return False
+
                 if data.get("force_reboot"):
                     Power.powerRestart()
                     return True
 
-                cloud_fw_ver = str(data.get("fw_version", "") or "").strip()
-                cloud_fw_url = str(data.get("fw_url", "") or "").strip()
-                cloud_fw_size = int(data.get("fw_size", 0) or 0)
                 if cloud_fw_url and (data.get("force_ota") or is_newer_version(cloud_fw_ver, FW_VERSION)):
                     perform_ota_update(cloud_fw_url, cloud_fw_size, cloud_fw_ver or FW_VERSION)
 
@@ -1140,23 +1284,54 @@ def check_cloud_sync():
                     announce_payment(cloud_pay_amt)
                     return True
                 return changed
+        elif want_wait:
+            use_wait_fallback = True
     except:
-        pass
+        if want_wait:
+            use_wait_fallback = True
     return False
 
+def cloud_worker():
+    while True:
+        try:
+            if in_portal or in_low_batt:
+                utime.sleep(1)
+                continue
+            had_event = check_cloud_sync(use_wait=True)
+            if use_wait_fallback:
+                utime.sleep(5)
+            elif not had_event:
+                utime.sleep(1)
+        except:
+            utime.sleep(5)
+
 def on_key(event):
-    global vol, last_play, portal_requested, screen_off_requested, history_requested, header_dirty, portal_cancel
+    global vol, last_play, last_activity_ms, is_screen_off, is_dimmed
+    global portal_requested, screen_off_requested, wake_requested, history_requested, header_dirty, portal_cancel
     try:
         st, r, c = event[0], event[1], event[2]
         now = utime.ticks_ms()
         if utime.ticks_diff(now, BOOT_MS) < GRACE_MS:
             return
         if st == 1:
+            last_activity_ms = now
+            if in_low_batt:
+                return
             if is_screen_off:
                 woke_skip[(r, c)] = True
-                wake_display()
+                is_screen_off = False
+                is_dimmed = False
+                try:
+                    lcd.lcd_display_on()
+                    lcd.lcd_brightness(2)
+                except:
+                    pass
+                wake_requested = True
                 return
-            wake_display()
+            if is_dimmed:
+                is_dimmed = False
+                try: lcd.lcd_brightness(2)
+                except: pass
             key_down_ms[(r, c)] = now
         elif st == 0:
             if woke_skip.pop((r, c), False):
@@ -1193,26 +1368,12 @@ def on_key(event):
 def run_main():
     global POWER_PINS, lcd, aud, wifi_pin, wifi_wl, pm_mod, UART_CLS, Pin_CLS
     global imei, vol, last_activity_ms, boot_reason_str, BOOT_MS, is_dimmed
-    global portal_requested, screen_off_requested, history_requested, header_dirty
+    global portal_requested, screen_off_requested, wake_requested, history_requested, header_dirty
 
-    if Power.getVbatt() < 3050:
-        print("LOW_BATT_CHARGING:", Power.getVbatt())
-        while Power.getVbatt() < 3150:
-            utime.sleep(5)
-
-    Power.camVDD2V8Enable(1)
     from machine import Pin, LCD, KeyPad, UART
     from audio import Audio
     Pin_CLS = Pin
     UART_CLS = UART
-
-    for p in range(1, 46):
-        if p in (Pin.GPIO9, 36, 37):
-            continue
-        try:
-            POWER_PINS.append(Pin(p, Pin.OUT, Pin.PULL_DISABLE, 1))
-        except:
-            pass
 
     wifi_pin = Pin(Pin.GPIO9, Pin.OUT, Pin.PULL_DISABLE, 1)
 
@@ -1226,6 +1387,30 @@ def run_main():
             wifi_wl = None
     except:
         pass
+
+    if Power.getVbatt() < 3050:
+        print("LOW_BATT_CHARGING:", Power.getVbatt())
+        try:
+            import net
+            net.setModemFun(0)
+        except:
+            pass
+        while Power.getVbatt() < 3250:
+            utime.sleep(10)
+        try:
+            import net
+            net.setModemFun(1)
+        except:
+            pass
+
+    for p in range(1, 46):
+        if p in (Pin.GPIO9, 36, 37):
+            continue
+        try:
+            POWER_PINS[p] = Pin(p, Pin.OUT, Pin.PULL_DISABLE, 1)
+        except:
+            pass
+    power_rails_on()
 
     st7789_init = bytearray([
         2, 0, 120,
@@ -1280,7 +1465,7 @@ def run_main():
         wc_ok = wifi_ensure_connected()
         log_power_event("WIFI_BOOT_" + ("OK" if wc_ok else "FAIL"))
 
-    sync_ok = check_cloud_sync()
+    sync_ok = check_cloud_sync(use_wait=False)
     log_power_event("SYNC1_" + ("OK" if sync_ok else "IDLE") + "_" + (last_net_mode or "NONE"))
     update_header(vol)
 
@@ -1292,12 +1477,24 @@ def run_main():
     except:
         pass
 
+    has_bg = False
+    if HAS_THREAD:
+        try:
+            _thread.start_new_thread(cloud_worker, ())
+            has_bg = True
+        except:
+            has_bg = False
+
     print('SHEERIT_OS_RUNNING')
 
     loop_count = 0
     while True:
         for _ in range(10):
             utime.sleep(1)
+            if wake_requested:
+                wake_requested = False
+                try: render_screen(CURRENT_CONFIG)
+                except: pass
             if portal_requested:
                 portal_requested = False
                 try: run_wifi_portal()
@@ -1316,26 +1513,21 @@ def run_main():
 
         loop_count += 1
         try:
-            if Power.getVbatt() < 2950:
+            if Power.getVbatt() < 3000:
                 log_power_event("LOW_BATT_PAUSE")
-                try: lcd.lcd_brightness(0)
-                except: pass
-                while Power.getVbatt() < 3150:
-                    utime.sleep(5)
-                if not is_screen_off:
-                    try: lcd.lcd_brightness(1 if is_dimmed else 2)
-                    except: pass
+                enter_low_batt_charge_mode(3250)
         except:
             pass
 
-        try: check_cloud_sync()
-        except: pass
+        if not has_bg:
+            try: check_cloud_sync(use_wait=False)
+            except: pass
 
         if loop_count % 6 == 0:
             try: update_header(vol)
             except: pass
 
-        if (not is_screen_off) and (not is_dimmed) and utime.ticks_diff(utime.ticks_ms(), last_activity_ms) > 180000:
+        if (not is_screen_off) and (not is_dimmed) and (not in_low_batt) and utime.ticks_diff(utime.ticks_ms(), last_activity_ms) > 180000:
             try: lcd.lcd_brightness(1)
             except: pass
             is_dimmed = True
