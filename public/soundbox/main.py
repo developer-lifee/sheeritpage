@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.6.2
+SheerIT Autonomous Terminal Firmware - Production Engine v2.6.3
 Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80)
 Network: Hibrido Wi-Fi 2.4 GHz (ESP8684) + 4G LTE con Long-Poll Push (/wait)
 Power: pm.autosleep(1), gestion de rieles POWER_PINS, LED carga Pin 21, modo carga < 3000mV
@@ -13,7 +13,7 @@ import ujson
 import ubinascii
 from misc import Power
 
-FW_VERSION = "2.6.2"
+FW_VERSION = "2.6.3"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -1376,13 +1376,10 @@ def on_key(event):
                 return
             dur = utime.ticks_diff(now, t_down)
             if r == 1 and c == 1:
-                if dur >= 1500:
-                    portal_requested = True
-                else:
-                    vol = min(11, vol + 1)
-                    CURRENT_CONFIG["volume"] = vol
-                    aud.setVolume(vol)
-                    header_dirty = True
+                vol = min(11, vol + 1)
+                CURRENT_CONFIG["volume"] = vol
+                aud.setVolume(vol)
+                header_dirty = True
             elif r == 4 and c == 1:
                 if dur >= 1500:
                     screen_off_requested = True
@@ -1391,9 +1388,12 @@ def on_key(event):
                     CURRENT_CONFIG["volume"] = vol
                     aud.setVolume(vol)
                     header_dirty = True
-            elif utime.ticks_diff(now, last_play) > 2000:
-                last_play = now
-                history_requested = True
+            else:
+                if dur >= 1500:
+                    portal_requested = True
+                elif utime.ticks_diff(now, last_play) > 2000:
+                    last_play = now
+                    history_requested = True
     except:
         pass
 
@@ -1533,14 +1533,16 @@ def run_main():
         for _ in range(20):
             utime.sleep_ms(500)
             now_k = utime.ticks_ms()
-            if (1, 1) in key_down_ms and utime.ticks_diff(now_k, key_down_ms[(1, 1)]) >= 1500:
-                key_down_ms.pop((1, 1), None)
-                woke_skip[(1, 1)] = True
-                portal_requested = True
             if (4, 1) in key_down_ms and utime.ticks_diff(now_k, key_down_ms[(4, 1)]) >= 1500:
                 key_down_ms.pop((4, 1), None)
                 woke_skip[(4, 1)] = True
                 screen_off_requested = True
+            for k_rc in list(key_down_ms.keys()):
+                if k_rc != (1, 1) and k_rc != (4, 1):
+                    if utime.ticks_diff(now_k, key_down_ms[k_rc]) >= 1500:
+                        key_down_ms.pop(k_rc, None)
+                        woke_skip[k_rc] = True
+                        portal_requested = True
             if wake_requested:
                 wake_requested = False
                 try: render_screen(CURRENT_CONFIG)
