@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.7.0
+SheerIT Autonomous Terminal Firmware - Production Engine v2.7.1
 Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80), pintado SPI por bloques y cache de cabecera
 Network: Hibrido Wi-Fi 2.4 GHz (ESP8684 AT+SLEEP=1) + 4G LTE (setModemFun(4) con Wi-Fi)
 Power: pm.autosleep(1), osTimer + lock sin polling 500ms, Pin 22 LOW, Pin 21/24 tras KeyPad.init()
@@ -13,7 +13,7 @@ import ujson
 import ubinascii
 from misc import Power
 
-FW_VERSION = "2.7.0"
+FW_VERSION = "2.7.1"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -182,12 +182,20 @@ def fill_rect(x1, y1, x2, y2, color):
     hi, lo = (color >> 8) & 0xFF, color & 0xFF
     row_bytes = bytearray([hi, lo] * w)
     blk_h = min(16, h)
-    blk = row_bytes * blk_h
+    blk = bytearray()
+    for _ in range(blk_h):
+        blk.extend(row_bytes)
     y = y1
     while y <= y2:
         cur_h = min(blk_h, y2 - y + 1)
+        if cur_h == blk_h:
+            buf = blk
+        else:
+            buf = bytearray()
+            for _ in range(cur_h):
+                buf.extend(row_bytes)
         try:
-            lcd.lcd_write(blk if cur_h == blk_h else row_bytes * cur_h, x1, y, x2, y + cur_h - 1)
+            lcd.lcd_write(buf, x1, y, x2, y + cur_h - 1)
         except:
             pass
         y += cur_h
@@ -331,7 +339,12 @@ def draw_qr(start_x, start_y, scale=6, fg=C_INK, bg=C_BG):
         for c in range(qr_len - 1, -1, -1):
             is_black = (r_val >> c) & 1
             line.extend(on_mod if is_black else off_mod)
-        blk = line if scale == 1 else (line * scale)
+        if scale == 1:
+            blk = line
+        else:
+            blk = bytearray()
+            for _ in range(scale):
+                blk.extend(line)
         try: lcd.lcd_write(blk, start_x, cur_y, end_x, cur_y + scale - 1)
         except: pass
         cur_y += scale
@@ -360,7 +373,12 @@ def draw_qr_hex(rows_hex, qr_size, center_y=80):
                 is_black = (nib >> b) & 1
                 line.extend(on_mod if is_black else off_mod)
                 col += 1
-        blk = line if scale == 1 else (line * scale)
+        if scale == 1:
+            blk = line
+        else:
+            blk = bytearray()
+            for _ in range(scale):
+                blk.extend(line)
         try: lcd.lcd_write(blk, start_x, cur_y, end_x, cur_y + scale - 1)
         except: pass
         cur_y += scale
