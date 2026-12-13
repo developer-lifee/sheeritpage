@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.7.9
+SheerIT Autonomous Terminal Firmware - Production Engine v2.7.10
 Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80), single-row SPI scanline + cache de cabecera
 Network: Hibrido Wi-Fi 2.4 GHz (ESP8684 AT+SLEEP=1) + 4G LTE (setModemFun(4) con Wi-Fi)
-Power: pm.autosleep(1), botones GPIO nativos (18=Vol+, 29=Vol-, 17=M, col=26), wakelock audio + VOL parcial
+Power: pm.autosleep(1), botones GPIO nativos, descarga WAV completa RIFF + autorreparacion en arranque
 """
 import sys
 import gc
@@ -13,7 +13,7 @@ import ujson
 import ubinascii
 from misc import Power
 
-FW_VERSION = "2.7.9"
+FW_VERSION = "2.7.10"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -980,7 +980,7 @@ def wifi_http_get(url, save_path=None, timeout_ms=12000, wait_mode=False):
                     if wait_mode:
                         break
                 idle_loops += 1
-                if idle_loops > 15 and hdr_done:
+                if idle_loops > 60 and hdr_done and (content_len < 0 or total_body >= content_len):
                     break
                 if wait_mode and (not hdr_done):
                     wifi_unlock()
@@ -991,6 +991,8 @@ def wifi_http_get(url, save_path=None, timeout_ms=12000, wait_mode=False):
                 else:
                     utime.sleep_ms(30)
 
+            if save_path and content_len > 0 and total_body < content_len:
+                return 0, b""
             return status_code, (b"" if save_path else bytes(body_buf))
         except:
             return 0, b""
@@ -1064,17 +1066,41 @@ def speak_text(msg):
     except:
         pass
 
-def play_voice_api(amount=0, fallback_text=""):
+def _is_valid_wav(path):
+    try:
+        fsize = uos.stat(path)[6]
+        if fsize < 1000:
+            return False
+        with open(path, "rb") as f:
+            h = f.read(12)
+        if len(h) < 12 or h[:4] != b"RIFF" or h[8:12] != b"WAVE":
+            return False
+        riff_sz = h[4] | (h[5] << 8) | (h[6] << 16) | (h[7] << 24)
+        return fsize >= (riff_sz + 8)
+    except:
+        return False
+
+def play_voice_api(amount=0, fallback_text="", play_now=True):
     downloaded = False
+    tmp_path = "/usr/last_pay.wav.tmp"
     try:
         url = "https://sheerit.co/api/soundbox/tts?amount=" + str(int(amount or 0))
-        sc, _, _ = cloud_http_get(url, save_path="/usr/last_pay.wav", timeout_s=12)
-        if sc == 200 and 'last_pay.wav' in uos.listdir('/usr') and uos.stat('/usr/last_pay.wav')[6] > 1000:
+        sc, _, _ = cloud_http_get(url, save_path=tmp_path, timeout_s=24)
+        if sc == 200 and _is_valid_wav(tmp_path):
+            if 'last_pay.wav' in uos.listdir('/usr'):
+                try: uos.remove('/usr/last_pay.wav')
+                except: pass
+            uos.rename(tmp_path, '/usr/last_pay.wav')
             downloaded = True
+        elif 'last_pay.wav.tmp' in uos.listdir('/usr'):
+            try: uos.remove(tmp_path)
+            except: pass
     except:
         pass
+    if not play_now:
+        return downloaded
     try:
-        if downloaded or ('last_pay.wav' in uos.listdir('/usr') and uos.stat('/usr/last_pay.wav')[6] > 1000):
+        if _is_valid_wav('/usr/last_pay.wav'):
             aud.setVolume(vol)
             aud.play(2, 1, '/usr/last_pay.wav')
             return True
@@ -1145,14 +1171,14 @@ def show_payment_history():
     try:
         try: aud.stopAll()
         except: pass
-        if 'last_pay.wav' in uos.listdir('/usr') and uos.stat('/usr/last_pay.wav')[6] > 1000:
+        if _is_valid_wav('/usr/last_pay.wav'):
             try:
                 aud.setVolume(vol)
                 aud.play(2, 1, '/usr/last_pay.wav')
             except:
-                play_voice_api(last_amt, "Ultimo pago recibido")
+                speak_text("Ultimo pago " + str(last_amt) + " pesos" if last_amt > 0 else "SheerIT listo para recibir pagos")
         else:
-            play_voice_api(last_amt, "SheerIT listo para recibir pagos")
+            speak_text("Ultimo pago " + str(last_amt) + " pesos" if last_amt > 0 else "SheerIT listo para recibir pagos")
         _wait_audio_done(6500)
     finally:
         wifi_unlock()
@@ -1469,6 +1495,9 @@ def cloud_worker():
             sync_ok = check_cloud_sync(use_wait=False)
             log_power_event("SYNC1_" + ("OK" if sync_ok else "IDLE") + "_" + (last_net_mode or "NONE"))
             update_header(vol)
+            last_a = int(CURRENT_CONFIG.get("last_payment_amount", 0) or 0)
+            if last_a > 0 and (not _is_valid_wav('/usr/last_pay.wav')):
+                play_voice_api(last_a, "", play_now=False)
     except:
         pass
     while True:
