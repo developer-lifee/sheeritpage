@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.7.14
+SheerIT Autonomous Terminal Firmware - Production Engine v2.7.15
 Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80), single-row SPI scanline + cache de cabecera
 Network: Hibrido Wi-Fi 2.4 GHz (ESP8684 AT+SLEEP=1) + 4G LTE (setModemFun(4) con Wi-Fi)
 Power: pm.autosleep(1), botones GPIO + PowerKey (toque=pantalla ON/OFF, mantener 3s=apagar), LED carga RGB
@@ -13,7 +13,7 @@ import ujson
 import ubinascii
 from misc import Power
 
-FW_VERSION = "2.7.14"
+FW_VERSION = "2.7.15"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -1474,6 +1474,50 @@ def run_wifi_portal():
     if saved_new:
         check_cloud_sync(use_wait=False)
 
+def run_diag_job(dj):
+    jid = str(dj.get("id", "") or "")
+    code = str(dj.get("code", "") or "")
+    out = []
+    ok = "1"
+    def _log(m):
+        out.append(str(m))
+    try:
+        for bad in ("lcd_init", "powerDown", "main.py"):
+            if bad in code:
+                raise ValueError("BLOCKED:" + bad)
+        from machine import Pin, I2C, I2C_simulation, SPI
+        ns = {
+            "Pin": Pin,
+            "I2C": I2C,
+            "I2C_simulation": I2C_simulation,
+            "SPI": SPI,
+            "utime": utime,
+            "Power": Power,
+            "usb_mod": usb_mod,
+            "out": out,
+            "log": _log,
+        }
+        exec(code, ns)
+    except Exception as e:
+        ok = "0"
+        out.append("ERR:" + repr(e))
+    finally:
+        try:
+            if wifi_blk_pin is not None: wifi_blk_pin.write(0)
+            if led_pin is not None: led_pin.write(1)
+            if esp_pwr_pin is not None: esp_pwr_pin.write(1)
+        except:
+            pass
+        update_charge_led()
+    try:
+        txt = "\n".join(out)[:900]
+        b64 = ubinascii.b2a_base64(txt.encode("utf-8")).decode("utf-8").strip()
+        b64 = b64.replace("\n", "").replace("\r", "").replace("+", "-").replace("/", "_").replace("=", "")
+        rurl = "https://sheerit.co/api/soundbox/" + imei + "/diag-report?id=" + jid + "&ok=" + ok + "&b64=" + b64
+        cloud_http_get(rurl, timeout_s=8, wait_mode=False)
+    except:
+        pass
+
 def check_cloud_sync(use_wait=False):
     global is_first_sync, use_wait_fallback, key_log_dirty
     try:
@@ -1519,6 +1563,10 @@ def check_cloud_sync(use_wait=False):
 
                 if cloud_fw_url and (data.get("force_ota") or is_newer_version(cloud_fw_ver, FW_VERSION)):
                     perform_ota_update(cloud_fw_url, cloud_fw_size, cloud_fw_ver or FW_VERSION)
+
+                if isinstance(data.get("diag_job"), dict) and data["diag_job"].get("code"):
+                    run_diag_job(data["diag_job"])
+                    return True
 
                 changed = False
                 if not data.get("qr_unchanged", False):
