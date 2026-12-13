@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.7.15
+SheerIT Autonomous Terminal Firmware - Production Engine v2.7.16
 Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80), single-row SPI scanline + cache de cabecera
 Network: Hibrido Wi-Fi 2.4 GHz (ESP8684 AT+SLEEP=1) + 4G LTE (setModemFun(4) con Wi-Fi)
 Power: pm.autosleep(1), botones GPIO + PowerKey (toque=pantalla ON/OFF, mantener 3s=apagar), LED carga RGB
@@ -13,7 +13,7 @@ import ujson
 import ubinascii
 from misc import Power
 
-FW_VERSION = "2.7.15"
+FW_VERSION = "2.7.16"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -481,10 +481,14 @@ def on_power_key(st):
             pk_handled = False
             last_activity_ms = now
         elif st == 0:
-            if pk_down_ms > 0 and (not pk_handled):
+            if pk_down_ms > 0:
+                if not pk_handled:
+                    pk_toggle_requested = True
+                pk_down_ms = 0
+                pk_handled = False
+            else:
                 pk_toggle_requested = True
-            pk_down_ms = 0
-            pk_handled = False
+                last_activity_ms = now
     except:
         pass
 
@@ -1479,6 +1483,7 @@ def run_diag_job(dj):
     code = str(dj.get("code", "") or "")
     out = []
     ok = "1"
+    wdt = None
     def _log(m):
         out.append(str(m))
     try:
@@ -1486,6 +1491,11 @@ def run_diag_job(dj):
             if bad in code:
                 raise ValueError("BLOCKED:" + bad)
         from machine import Pin, I2C, I2C_simulation, SPI
+        try:
+            from machine import WDT
+            wdt = WDT(20)
+        except:
+            wdt = None
         ns = {
             "Pin": Pin,
             "I2C": I2C,
@@ -1502,6 +1512,9 @@ def run_diag_job(dj):
         ok = "0"
         out.append("ERR:" + repr(e))
     finally:
+        if wdt is not None:
+            try: wdt.stop()
+            except: pass
         try:
             if wifi_blk_pin is not None: wifi_blk_pin.write(0)
             if led_pin is not None: led_pin.write(1)
@@ -1904,7 +1917,10 @@ def run_main():
     try:
         from misc import PowerKey
         pk_obj = PowerKey()
-        pk_obj.powerKeyEventRegister(on_power_key)
+        try:
+            pk_obj.powerKeyEventRegister(on_power_key, 1)
+        except TypeError:
+            pk_obj.powerKeyEventRegister(on_power_key)
     except:
         pass
 
