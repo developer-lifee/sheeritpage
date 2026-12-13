@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.7.2
+SheerIT Autonomous Terminal Firmware - Production Engine v2.7.3
 Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80), single-row SPI scanline + cache de cabecera
 Network: Hibrido Wi-Fi 2.4 GHz (ESP8684 AT+SLEEP=1) + 4G LTE (setModemFun(4) con Wi-Fi)
-Power: pm.autosleep(1), osTimer + lock sin polling 500ms, Pin 22 LOW, Pin 21/24 tras KeyPad.init()
+Power: pm.autosleep(1), sleep_ms(250) sin deadlock + maint 30s, Pin 22 LOW, Pin 21/24 tras KeyPad.init()
 """
 import sys
 import gc
@@ -13,7 +13,7 @@ import ujson
 import ubinascii
 from misc import Power
 
-FW_VERSION = "2.7.2"
+FW_VERSION = "2.7.3"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -101,12 +101,9 @@ class _DummyLock:
 try:
     import _thread
     ui_lock = _thread.allocate_lock()
-    ui_wake_lock = _thread.allocate_lock()
-    ui_wake_lock.acquire()
     HAS_THREAD = True
 except:
     ui_lock = _DummyLock()
-    ui_wake_lock = None
     HAS_THREAD = False
 
 imei = "869947082415144"
@@ -161,11 +158,7 @@ CURRENT_CONFIG = {
 }
 
 def signal_ui():
-    if ui_wake_lock is not None:
-        try:
-            ui_wake_lock.release()
-        except:
-            pass
+    pass
 
 def fill_rect(x1, y1, x2, y2, color):
     global last_hdr_state
@@ -1137,7 +1130,7 @@ def perform_ota_update(fw_url, expected_size, new_ver):
         finally:
             ui_lock.release()
 
-        sc, _, _ = cloud_http_get(fw_url, save_path='/usr/main.py.new', timeout_s=18)
+        sc, _, _ = cloud_http_get(fw_url, save_path='/usr/main.py.new', timeout_s=30)
         if sc != 200 or ('main.py.new' not in uos.listdir('/usr')):
             render_screen(CURRENT_CONFIG)
             return False
@@ -1693,29 +1686,16 @@ def run_main():
 
     print('SHEERIT_OS_RUNNING')
 
-    use_timers = False
-    if ui_wake_lock is not None:
-        try:
-            import osTimer
-            hold_timer = osTimer()
-            maint_timer = osTimer()
-            maint_timer.start(30000, 1, on_maint_tick)
-            use_timers = True
-        except:
-            hold_timer = None
-            maint_timer = None
-            use_timers = False
-
     loop_count = 0
     while True:
-        if not use_timers:
-            for _ in range(20):
-                utime.sleep_ms(500)
+        for _ in range(120):
+            utime.sleep_ms(250)
+            if key_down_ms:
                 on_hold_timeout(0)
-                if wake_requested or portal_requested or screen_off_requested or history_requested or header_dirty:
-                    break
-            else:
-                maint_due = True
+            if wake_requested or portal_requested or screen_off_requested or history_requested or header_dirty:
+                break
+        else:
+            maint_due = True
 
         while wake_requested or portal_requested or screen_off_requested or history_requested or header_dirty or maint_due:
             if wake_requested:
@@ -1757,9 +1737,6 @@ def run_main():
                     try: lcd.lcd_brightness(1)
                     except: pass
                     is_dimmed = True
-
-        if use_timers and ui_wake_lock is not None:
-            ui_wake_lock.acquire()
 
 try:
     run_main()
