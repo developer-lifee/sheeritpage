@@ -461,17 +461,6 @@ function CodeFenceBlock({
       >
         <code>{code}</code>
       </pre>
-      {isDraggingFiles && (
-        <div className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center bg-black/55 backdrop-blur-xs animate-fadeIn">
-          <div className="mx-4 max-w-md w-full rounded-2xl border-2 border-dashed border-[#d97757] bg-[#262522]/95 px-6 py-8 text-center shadow-2xl">
-            <FileText className="w-10 h-10 text-[#d97757] mx-auto mb-3" />
-            <p className="text-base font-bold text-white">Suelta tus archivos aquí para adjuntarlos</p>
-            <p className="text-xs text-gray-300 mt-1.5">
-              PDF (hasta 30 MB), Word (.docx), Excel (.xlsx), imágenes, audio o código
-            </p>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -605,17 +594,6 @@ function MarkdownTableBlock({
           </tbody>
         </table>
       </div>
-      {isDraggingFiles && (
-        <div className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center bg-black/55 backdrop-blur-xs animate-fadeIn">
-          <div className="mx-4 max-w-md w-full rounded-2xl border-2 border-dashed border-[#d97757] bg-[#262522]/95 px-6 py-8 text-center shadow-2xl">
-            <FileText className="w-10 h-10 text-[#d97757] mx-auto mb-3" />
-            <p className="text-base font-bold text-white">Suelta tus archivos aquí para adjuntarlos</p>
-            <p className="text-xs text-gray-300 mt-1.5">
-              PDF (hasta 30 MB), Word (.docx), Excel (.xlsx), imágenes, audio o código
-            </p>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -738,17 +716,6 @@ function RichMarkdown({
           </div>
         );
       })}
-      {isDraggingFiles && (
-        <div className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center bg-black/55 backdrop-blur-xs animate-fadeIn">
-          <div className="mx-4 max-w-md w-full rounded-2xl border-2 border-dashed border-[#d97757] bg-[#262522]/95 px-6 py-8 text-center shadow-2xl">
-            <FileText className="w-10 h-10 text-[#d97757] mx-auto mb-3" />
-            <p className="text-base font-bold text-white">Suelta tus archivos aquí para adjuntarlos</p>
-            <p className="text-xs text-gray-300 mt-1.5">
-              PDF (hasta 30 MB), Word (.docx), Excel (.xlsx), imágenes, audio o código
-            </p>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
