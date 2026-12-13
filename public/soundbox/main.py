@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.7.12
+SheerIT Autonomous Terminal Firmware - Production Engine v2.7.13
 Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80), single-row SPI scanline + cache de cabecera
 Network: Hibrido Wi-Fi 2.4 GHz (ESP8684 AT+SLEEP=1) + 4G LTE (setModemFun(4) con Wi-Fi)
-Power: pm.autosleep(1), botones GPIO + PowerKey (toque=pantalla ON/OFF, mantener 3s=apagar)
+Power: pm.autosleep(1), botones GPIO + PowerKey (toque=pantalla ON/OFF, mantener 3s=apagar), LED carga RGB
 """
 import sys
 import gc
@@ -13,7 +13,7 @@ import ujson
 import ubinascii
 from misc import Power
 
-FW_VERSION = "2.7.12"
+FW_VERSION = "2.7.13"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -84,6 +84,10 @@ lcd = None
 aud = None
 wifi_pin = None
 led_pin = None
+led_red_pin = None
+led_green_pin = None
+led_blue_pin = None
+top_bl_pin = None
 wifi_blk_pin = None
 esp_pwr_pin = None
 usb_mod = None
@@ -504,6 +508,10 @@ def do_clean_power_off():
     try:
         if led_pin is not None: led_pin.write(0)
     except: pass
+    for p_off in (led_red_pin, led_green_pin, led_blue_pin, top_bl_pin):
+        if p_off is not None:
+            try: p_off.write(0)
+            except: pass
     try: Power.powerDown()
     except: pass
 
@@ -537,25 +545,39 @@ def power_rails_on():
         except: pass
 
 def update_charge_led():
-    if led_pin is None:
-        return
-    if in_low_batt:
-        charging = False
-        try:
-            if usb_mod and usb_mod.getStatus() == 1:
-                charging = True
-        except:
-            pass
-        try:
-            led_pin.write(1 if charging else 0)
-        except:
-            pass
-        return
-    # Pin 21 alimenta el riel de ESP8684/LED: mantenerlo en 1 mientras el equipo esta activo
+    charging = False
     try:
-        led_pin.write(1)
+        if usb_mod and usb_mod.getStatus() == 1:
+            charging = True
     except:
         pass
+    try:
+        vb = Power.getVbatt()
+    except:
+        vb = 3800
+    if led_pin is not None:
+        try:
+            led_pin.write((1 if charging else 0) if in_low_batt else 1)
+        except:
+            pass
+    if led_blue_pin is not None:
+        try: led_blue_pin.write(0)
+        except: pass
+    if top_bl_pin is not None:
+        try: top_bl_pin.write(0)
+        except: pass
+    if charging:
+        r_val = 0 if vb >= 4120 else 1
+        g_val = 1 if vb >= 4120 else 0
+    else:
+        r_val = 1 if (in_low_batt or vb <= 3500) else 0
+        g_val = 0
+    if led_red_pin is not None:
+        try: led_red_pin.write(r_val)
+        except: pass
+    if led_green_pin is not None:
+        try: led_green_pin.write(g_val)
+        except: pass
 
 def log_power_event(tag):
     try:
@@ -1684,7 +1706,7 @@ def on_key(event):
         pass
 
 def run_main():
-    global POWER_PINS, lcd, aud, wifi_pin, led_pin, wifi_blk_pin, esp_pwr_pin, usb_mod, wifi_wl, pm_mod, UART_CLS, Pin_CLS
+    global POWER_PINS, lcd, aud, wifi_pin, led_pin, led_red_pin, led_green_pin, led_blue_pin, top_bl_pin, wifi_blk_pin, esp_pwr_pin, usb_mod, wifi_wl, pm_mod, UART_CLS, Pin_CLS
     global imei, vol, last_activity_ms, boot_reason_str, BOOT_MS, is_dimmed, is_screen_off, in_low_batt
     global portal_requested, screen_off_requested, wake_requested, history_requested, header_dirty, maint_due, portal_cancel
     global hold_timer, maint_timer, vol_changed, key_log_dirty, kp_needs_pin_reassert, last_play
@@ -1700,6 +1722,10 @@ def run_main():
     wifi_blk_pin = Pin(22, Pin.OUT, Pin.PULL_DISABLE, 0)
     led_pin = Pin(21, Pin.OUT, Pin.PULL_DISABLE, 1)
     esp_pwr_pin = Pin(24, Pin.OUT, Pin.PULL_DISABLE, 1)
+    led_red_pin = Pin(11, Pin.OUT, Pin.PULL_DISABLE, 0)
+    led_green_pin = Pin(13, Pin.OUT, Pin.PULL_DISABLE, 0)
+    led_blue_pin = Pin(14, Pin.OUT, Pin.PULL_DISABLE, 0)
+    top_bl_pin = Pin(7, Pin.OUT, Pin.PULL_DISABLE, 0)
     try:
         from misc import USB
         usb_mod = USB()
@@ -1741,7 +1767,7 @@ def run_main():
     BTN_GPIO_M = 17
     BTN_PINS_TUPLE = (BTN_GPIO_VOL_UP, BTN_GPIO_VOL_DN, BTN_GPIO_M)
     for p in range(1, 46):
-        if p in (Pin.GPIO9, 21, 22, 24, 26, 36, 37) or p in BTN_PINS_TUPLE:
+        if p in (Pin.GPIO9, 7, 11, 13, 14, 21, 22, 24, 26, 36, 37) or p in BTN_PINS_TUPLE:
             continue
         try:
             POWER_PINS[p] = Pin(p, Pin.OUT, Pin.PULL_DISABLE, 1)
@@ -1844,10 +1870,19 @@ def run_main():
     print('SHEERIT_OS_RUNNING')
 
     loop_count = 0
+    last_usb_st = -1
     while True:
-        for _ in range(200):
+        for tick_i in range(200):
             utime.sleep_ms(150)
             now_b = utime.ticks_ms()
+            if (tick_i % 10 == 0) and usb_mod:
+                try:
+                    usb_now = usb_mod.getStatus()
+                    if usb_now != last_usb_st:
+                        last_usb_st = usb_now
+                        update_charge_led()
+                except:
+                    pass
             for bp, po in btn_pins.items():
                 try:
                     v = po.read()
