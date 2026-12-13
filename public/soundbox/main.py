@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.7.11
+SheerIT Autonomous Terminal Firmware - Production Engine v2.7.12
 Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80), single-row SPI scanline + cache de cabecera
 Network: Hibrido Wi-Fi 2.4 GHz (ESP8684 AT+SLEEP=1) + 4G LTE (setModemFun(4) con Wi-Fi)
-Power: pm.autosleep(1), botones GPIO nativos, espera completa del WAV en modales de pago y M
+Power: pm.autosleep(1), botones GPIO + PowerKey (toque=pantalla ON/OFF, mantener 3s=apagar)
 """
 import sys
 import gc
@@ -13,7 +13,7 @@ import ujson
 import ubinascii
 from misc import Power
 
-FW_VERSION = "2.7.11"
+FW_VERSION = "2.7.12"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -138,6 +138,10 @@ maint_due = False
 vol_changed = False
 key_log_dirty = False
 kp_needs_pin_reassert = False
+pk_down_ms = 0
+pk_handled = False
+pk_toggle_requested = False
+power_off_requested = False
 last_hdr_state = None
 hold_timer = None
 maint_timer = None
@@ -452,6 +456,56 @@ def turn_off_screen():
             pass
     finally:
         ui_lock.release()
+
+def on_power_key(st):
+    global pk_down_ms, pk_handled, pk_toggle_requested, last_activity_ms
+    try:
+        now = utime.ticks_ms()
+        if utime.ticks_diff(now, BOOT_MS) < GRACE_MS:
+            return
+        if st == 1:
+            pk_down_ms = now
+            pk_handled = False
+            last_activity_ms = now
+        elif st == 0:
+            if pk_down_ms > 0 and (not pk_handled):
+                pk_toggle_requested = True
+            pk_down_ms = 0
+            pk_handled = False
+    except:
+        pass
+
+def do_clean_power_off():
+    ui_lock.acquire()
+    try:
+        try:
+            lcd.lcd_display_on()
+            lcd.lcd_brightness(2)
+            fill_rect(10, 140, 309, 280, C_BAR)
+            draw_centered_str(195, "APAGANDO...", C_CYAN, C_BAR, scale=2)
+        except:
+            pass
+    finally:
+        ui_lock.release()
+    try:
+        aud.setVolume(vol)
+        aud.aud_tone_play(16, 120)
+    except:
+        pass
+    save_config()
+    utime.sleep_ms(600)
+    try: lcd.lcd_brightness(0)
+    except: pass
+    try: lcd.lcd_display_off()
+    except: pass
+    try:
+        if wifi_pin is not None: wifi_pin.write(1)
+    except: pass
+    try:
+        if led_pin is not None: led_pin.write(0)
+    except: pass
+    try: Power.powerDown()
+    except: pass
 
 def power_rails_off():
     try: Power.camVDD2V8Enable(0)
@@ -1634,6 +1688,7 @@ def run_main():
     global imei, vol, last_activity_ms, boot_reason_str, BOOT_MS, is_dimmed, is_screen_off, in_low_batt
     global portal_requested, screen_off_requested, wake_requested, history_requested, header_dirty, maint_due, portal_cancel
     global hold_timer, maint_timer, vol_changed, key_log_dirty, kp_needs_pin_reassert, last_play
+    global pk_down_ms, pk_handled, pk_toggle_requested, power_off_requested
 
     from machine import Pin, LCD, KeyPad, UART
     from audio import Audio
@@ -1762,6 +1817,13 @@ def run_main():
         except:
             pass
     boot_reason_str = get_boot_reason()
+    pk_obj = None
+    try:
+        from misc import PowerKey
+        pk_obj = PowerKey()
+        pk_obj.powerKeyEventRegister(on_power_key)
+    except:
+        pass
 
     has_bg = False
     if HAS_THREAD:
@@ -1837,14 +1899,36 @@ def run_main():
                         if utime.ticks_diff(now_b, last_play) > 2000:
                             last_play = now_b
                             history_requested = True
+            if pk_down_ms > 0 and (not pk_handled) and utime.ticks_diff(now_b, pk_down_ms) >= 2800:
+                pk_handled = True
+                power_off_requested = True
             if key_down_ms:
                 on_hold_timeout(0)
-            if wake_requested or portal_requested or screen_off_requested or history_requested or header_dirty or vol_changed:
+            if wake_requested or portal_requested or screen_off_requested or history_requested or header_dirty or vol_changed or pk_toggle_requested or power_off_requested:
                 break
         else:
             maint_due = True
 
-        while wake_requested or portal_requested or screen_off_requested or history_requested or header_dirty or vol_changed or maint_due:
+        while wake_requested or portal_requested or screen_off_requested or history_requested or header_dirty or vol_changed or pk_toggle_requested or power_off_requested or maint_due:
+            if power_off_requested:
+                power_off_requested = False
+                do_clean_power_off()
+            if pk_toggle_requested:
+                pk_toggle_requested = False
+                if in_portal:
+                    portal_cancel = True
+                elif is_screen_off:
+                    is_screen_off = False
+                    is_dimmed = False
+                    try:
+                        lcd.lcd_display_on()
+                        lcd.lcd_brightness(2)
+                    except:
+                        pass
+                    try: render_screen(CURRENT_CONFIG)
+                    except: pass
+                else:
+                    turn_off_screen()
             if wake_requested:
                 wake_requested = False
                 try: render_screen(CURRENT_CONFIG)
