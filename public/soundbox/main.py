@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.7.6
+SheerIT Autonomous Terminal Firmware - Production Engine v2.7.7
 Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80), single-row SPI scanline + cache de cabecera
 Network: Hibrido Wi-Fi 2.4 GHz (ESP8684 AT+SLEEP=1) + 4G LTE (setModemFun(4) con Wi-Fi)
-Power: pm.autosleep(1), escaneo directo GPIO botones sin KeyPad(), Pin 22 LOW, telemetria de teclas
+Power: pm.autosleep(1), Vol- en GPIO29 activo + escaneo GPIO11..45 para Vol+/M, telemetria de teclas
 """
 import sys
 import gc
@@ -13,7 +13,7 @@ import ujson
 import ubinascii
 from misc import Power
 
-FW_VERSION = "2.7.6"
+FW_VERSION = "2.7.7"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -1557,7 +1557,7 @@ def on_key(event):
 
 def run_main():
     global POWER_PINS, lcd, aud, wifi_pin, led_pin, wifi_blk_pin, esp_pwr_pin, usb_mod, wifi_wl, pm_mod, UART_CLS, Pin_CLS
-    global imei, vol, last_activity_ms, boot_reason_str, BOOT_MS, is_dimmed, in_low_batt
+    global imei, vol, last_activity_ms, boot_reason_str, BOOT_MS, is_dimmed, is_screen_off, in_low_batt
     global portal_requested, screen_off_requested, wake_requested, history_requested, header_dirty, maint_due
     global hold_timer, maint_timer, vol_changed, key_log_dirty, kp_needs_pin_reassert
 
@@ -1607,8 +1607,9 @@ def run_main():
             pass
     update_charge_led()
 
+    SCAN_BTN_PINS = (11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 29, 30, 31, 32, 33, 34, 35, 38, 39, 40, 41, 42, 43, 44, 45)
     for p in range(1, 46):
-        if p in (Pin.GPIO9, 10, 21, 22, 23, 24, 25, 26, 27, 28, 29, 36, 37):
+        if p in (Pin.GPIO9, 21, 22, 24, 26, 36, 37) or p in SCAN_BTN_PINS:
             continue
         try:
             POWER_PINS[p] = Pin(p, Pin.OUT, Pin.PULL_DISABLE, 1)
@@ -1671,21 +1672,20 @@ def run_main():
     btn_pins = {}
     btn_base = {}
     btn_down = {}
+    btn_skip = {}
+    seen_btn_tags = []
     try:
         btn_col = Pin(26, Pin.OUT, Pin.PULL_DISABLE, 0)
     except:
         pass
-    for bp in (10, 23, 25, 27, 28, 29):
+    for bp in SCAN_BTN_PINS:
         try:
             po = Pin(bp, Pin.IN, Pin.PULL_PU)
             btn_pins[bp] = po
             btn_base[bp] = po.read()
         except:
             pass
-    b_bits = ""
-    for bp in (10, 23, 25, 27, 28, 29):
-        b_bits += str(btn_base.get(bp, "x"))
-    boot_reason_str = ("R" + get_boot_reason() + "_GP_" + b_bits)[:32]
+    boot_reason_str = ("R" + get_boot_reason() + "_S" + str(len(btn_pins)))[:32]
 
     has_bg = False
     if HAS_THREAD:
@@ -1709,6 +1709,7 @@ def run_main():
     while True:
         for _ in range(200):
             utime.sleep_ms(150)
+            now_b = utime.ticks_ms()
             for bp, po in btn_pins.items():
                 try:
                     v = po.read()
@@ -1717,21 +1718,49 @@ def run_main():
                 was_down = bp in btn_down
                 is_down = (v != btn_base.get(bp, 1))
                 if is_down and (not was_down):
-                    btn_down[bp] = utime.ticks_ms()
-                    last_activity_ms = btn_down[bp]
+                    btn_down[bp] = now_b
+                    last_activity_ms = now_b
+                    if is_screen_off:
+                        btn_skip[bp] = True
+                        is_screen_off = False
+                        is_dimmed = False
+                        try:
+                            lcd.lcd_display_on()
+                            lcd.lcd_brightness(2)
+                        except:
+                            pass
+                        wake_requested = True
+                        continue
                     if is_dimmed:
                         is_dimmed = False
                         try: lcd.lcd_brightness(2)
                         except: pass
-                    try:
-                        aud.setVolume(vol)
-                        aud.aud_tone_play(16, 60)
-                    except:
-                        pass
-                    boot_reason_str = ("GP" + str(bp) + "_D" + str(v) + "_V" + str(vol))[:32]
-                    key_log_dirty = True
+                    if bp != 29:
+                        try:
+                            aud.setVolume(vol)
+                            aud.aud_tone_play(16, 60)
+                        except:
+                            pass
+                        tag = "P" + str(bp)
+                        if (not seen_btn_tags) or (seen_btn_tags[-1] != tag):
+                            seen_btn_tags.append(tag)
+                            if len(seen_btn_tags) > 6:
+                                seen_btn_tags.pop(0)
+                        boot_reason_str = ("B_" + "_".join(seen_btn_tags))[:32]
+                        key_log_dirty = True
+                elif is_down and was_down:
+                    if bp == 29 and (not btn_skip.get(29, False)) and utime.ticks_diff(now_b, btn_down[29]) >= 1500:
+                        btn_skip[29] = True
+                        screen_off_requested = True
                 elif (not is_down) and was_down:
                     btn_down.pop(bp, None)
+                    if btn_skip.pop(bp, False):
+                        continue
+                    if bp == 29:
+                        vol = max(1, vol - 1)
+                        CURRENT_CONFIG["volume"] = vol
+                        vol_changed = True
+                        header_dirty = True
             if key_down_ms:
                 on_hold_timeout(0)
             if wake_requested or portal_requested or screen_off_requested or history_requested or header_dirty or vol_changed:
