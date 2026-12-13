@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.7.10
+SheerIT Autonomous Terminal Firmware - Production Engine v2.7.11
 Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80), single-row SPI scanline + cache de cabecera
 Network: Hibrido Wi-Fi 2.4 GHz (ESP8684 AT+SLEEP=1) + 4G LTE (setModemFun(4) con Wi-Fi)
-Power: pm.autosleep(1), botones GPIO nativos, descarga WAV completa RIFF + autorreparacion en arranque
+Power: pm.autosleep(1), botones GPIO nativos, espera completa del WAV en modales de pago y M
 """
 import sys
 import gc
@@ -13,7 +13,7 @@ import ujson
 import ubinascii
 from misc import Power
 
-FW_VERSION = "2.7.10"
+FW_VERSION = "2.7.11"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -1110,16 +1110,26 @@ def play_voice_api(amount=0, fallback_text="", play_now=True):
         speak_text(fallback_text)
     return False
 
-def _wait_audio_done(max_ms=6500):
-    st_a = utime.ticks_ms()
-    utime.sleep_ms(300)
-    while utime.ticks_diff(utime.ticks_ms(), st_a) < max_ms:
-        try:
-            if hasattr(aud, "getState") and aud.getState() == 0:
-                break
-        except:
-            pass
-        utime.sleep_ms(200)
+def _wav_duration_ms(path):
+    try:
+        fsize = uos.stat(path)[6]
+        with open(path, "rb") as f:
+            h = f.read(32)
+        if len(h) >= 32 and h[:4] == b"RIFF" and h[8:12] == b"WAVE":
+            byte_rate = h[28] | (h[29] << 8) | (h[30] << 16) | (h[31] << 24)
+            if byte_rate > 1000:
+                return int(((fsize - 44) * 1000) // byte_rate)
+    except:
+        pass
+    return 0
+
+def _wait_audio_done(min_ms=5500, wav_path=None):
+    wait_ms = min_ms
+    if wav_path:
+        d_ms = _wav_duration_ms(wav_path)
+        if d_ms > 0:
+            wait_ms = min(8500, max(min_ms, d_ms + 1200))
+    utime.sleep_ms(wait_ms)
 
 def announce_payment(amount):
     ui_lock.acquire()
@@ -1139,7 +1149,7 @@ def announce_payment(amount):
         try: aud.stopAll()
         except: pass
         play_voice_api(amount, "Recibiste un pago de " + str(amount) + " pesos")
-        _wait_audio_done(6500)
+        _wait_audio_done(5500, '/usr/last_pay.wav')
     finally:
         wifi_unlock()
     render_screen(CURRENT_CONFIG)
@@ -1179,7 +1189,7 @@ def show_payment_history():
                 speak_text("Ultimo pago " + str(last_amt) + " pesos" if last_amt > 0 else "SheerIT listo para recibir pagos")
         else:
             speak_text("Ultimo pago " + str(last_amt) + " pesos" if last_amt > 0 else "SheerIT listo para recibir pagos")
-        _wait_audio_done(6500)
+        _wait_audio_done(5500, '/usr/last_pay.wav')
     finally:
         wifi_unlock()
     render_screen(CURRENT_CONFIG)
