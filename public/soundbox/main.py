@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.7.3
+SheerIT Autonomous Terminal Firmware - Production Engine v2.7.4
 Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80), single-row SPI scanline + cache de cabecera
 Network: Hibrido Wi-Fi 2.4 GHz (ESP8684 AT+SLEEP=1) + 4G LTE (setModemFun(4) con Wi-Fi)
-Power: pm.autosleep(1), sleep_ms(250) sin deadlock + maint 30s, Pin 22 LOW, Pin 21/24 tras KeyPad.init()
+Power: pm.autosleep(1), sleep_ms(250) sin deadlock, KeyPad(5,2) coex, Pin 22 LOW, telemetria de teclas
 """
 import sys
 import gc
@@ -13,7 +13,7 @@ import ujson
 import ubinascii
 from misc import Power
 
-FW_VERSION = "2.7.3"
+FW_VERSION = "2.7.4"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -135,6 +135,9 @@ wake_requested = False
 history_requested = False
 header_dirty = False
 maint_due = False
+vol_changed = False
+key_log_dirty = False
+kp_needs_pin_reassert = False
 last_hdr_state = None
 hold_timer = None
 maint_timer = None
@@ -594,11 +597,11 @@ def at_cmd(cmd, ms=800):
             utime.sleep_ms(15)
     return bytes(buf).decode("utf-8", "ignore")
 
-def _ensure_esp_rails():
+def _ensure_esp_rails(force=False):
     global wifi_blk_pin, led_pin, esp_pwr_pin
     try: Power.camVDD2V8Enable(1)
     except: pass
-    if Pin_CLS is not None:
+    if Pin_CLS is not None and (force or kp_needs_pin_reassert or wifi_blk_pin is None or led_pin is None or esp_pwr_pin is None):
         try: wifi_blk_pin = Pin_CLS(22, Pin_CLS.OUT, Pin_CLS.PULL_DISABLE, 0)
         except: pass
         try: led_pin = Pin_CLS(21, Pin_CLS.OUT, Pin_CLS.PULL_DISABLE, 1)
@@ -607,18 +610,19 @@ def _ensure_esp_rails():
         except: pass
 
 def wifi_wake():
-    global wifi_ready, wifi_u
+    global wifi_ready, wifi_u, kp_needs_pin_reassert
     _ensure_esp_rails()
     u = wifi_uart()
     if wifi_ready and "OK" in at_cmd(b"AT", 350):
         return True
     for attempt in range(2):
         if attempt == 1:
+            kp_needs_pin_reassert = True
             try: u.close()
             except: pass
             wifi_u = UART_CLS(UART_CLS.UART2, 115200, 8, 0, 1, 0)
             u = wifi_u
-            _ensure_esp_rails()
+            _ensure_esp_rails(force=True)
         wifi_pin.write(1)
         utime.sleep_ms(100)
         while u.any() > 0:
@@ -1315,7 +1319,7 @@ def run_wifi_portal():
         check_cloud_sync(use_wait=False)
 
 def check_cloud_sync(use_wait=False):
-    global is_first_sync, use_wait_fallback
+    global is_first_sync, use_wait_fallback, key_log_dirty
     try:
         vb_now = Power.getVbatt()
         csq_now = 31 if (wifi_connected and CURRENT_CONFIG.get("wifi_ssid", "")) else get_signal_csq()
@@ -1329,7 +1333,7 @@ def check_cloud_sync(use_wait=False):
             + "&csq=" + str(csq_now)
             + "&mem=" + str(get_mem_free())
             + "&reason=" + boot_reason_str
-            + ("&boot=1" if is_first_sync else "")
+            + ("&boot=1" if (is_first_sync or key_log_dirty) else "")
             + "&hash=" + sanitize_hash(CURRENT_CONFIG.get("config_hash", ""))
             + (("&since=" + str(CURRENT_CONFIG.get("last_payment_id", "") or "") + "&wait=45") if want_wait else "")
         )
@@ -1340,6 +1344,7 @@ def check_cloud_sync(use_wait=False):
         )
         if sc == 200 and raw_body:
             is_first_sync = False
+            key_log_dirty = False
             use_wait_fallback = False
             data = ujson.loads(raw_body.decode("utf-8"))
             if isinstance(data, dict):
@@ -1474,11 +1479,14 @@ def on_maint_tick(arg):
 def on_key(event):
     global vol, last_play, last_activity_ms, is_screen_off, is_dimmed
     global portal_requested, screen_off_requested, wake_requested, history_requested, header_dirty, portal_cancel
+    global vol_changed, key_log_dirty, boot_reason_str
     try:
         st, r, c = event[0], event[1], event[2]
         now = utime.ticks_ms()
         if utime.ticks_diff(now, BOOT_MS) < GRACE_MS:
             return
+        boot_reason_str = ("K" + str(st) + "_" + str(r) + "_" + str(c) + "_V" + str(vol))[:32]
+        key_log_dirty = True
         if st == 1:
             last_activity_ms = now
             if in_low_batt:
@@ -1523,8 +1531,9 @@ def on_key(event):
             if r == 1 and c == 1:
                 vol = min(11, vol + 1)
                 CURRENT_CONFIG["volume"] = vol
-                aud.setVolume(vol)
+                vol_changed = True
                 header_dirty = True
+                boot_reason_str = ("K" + str(st) + "_" + str(r) + "_" + str(c) + "_V" + str(vol))[:32]
                 signal_ui()
             elif r == 4 and c == 1:
                 if dur >= 1500:
@@ -1532,8 +1541,9 @@ def on_key(event):
                 else:
                     vol = max(1, vol - 1)
                     CURRENT_CONFIG["volume"] = vol
-                    aud.setVolume(vol)
+                    vol_changed = True
                     header_dirty = True
+                    boot_reason_str = ("K" + str(st) + "_" + str(r) + "_" + str(c) + "_V" + str(vol))[:32]
                 signal_ui()
             else:
                 if dur >= 1500:
@@ -1549,7 +1559,7 @@ def run_main():
     global POWER_PINS, lcd, aud, wifi_pin, led_pin, wifi_blk_pin, esp_pwr_pin, usb_mod, wifi_wl, pm_mod, UART_CLS, Pin_CLS
     global imei, vol, last_activity_ms, boot_reason_str, BOOT_MS, is_dimmed, in_low_batt
     global portal_requested, screen_off_requested, wake_requested, history_requested, header_dirty, maint_due
-    global hold_timer, maint_timer
+    global hold_timer, maint_timer, vol_changed, kp_needs_pin_reassert
 
     from machine import Pin, LCD, KeyPad, UART
     from audio import Audio
@@ -1657,16 +1667,46 @@ def run_main():
     render_screen(CURRENT_CONFIG)
 
     BOOT_MS = utime.ticks_ms()
+    kp_mode = "KP52"
+    kp_ok = False
     try:
-        kp = KeyPad()
+        kp = KeyPad(5, 2)
         kp.init()
         kp.set_callback(on_key)
+        kp_ok = True
     except:
-        pass
-    # KeyPad.init() reclama Pin 24 en su matriz y apaga ESP8684; recuperar pines antes de cloud_worker
-    wifi_blk_pin = Pin(22, Pin.OUT, Pin.PULL_DISABLE, 0)
-    led_pin = Pin(21, Pin.OUT, Pin.PULL_DISABLE, 1)
-    esp_pwr_pin = Pin(24, Pin.OUT, Pin.PULL_DISABLE, 1)
+        kp_mode = "KPDEF"
+        try:
+            kp = KeyPad()
+            kp.init()
+            kp.set_callback(on_key)
+            kp_ok = True
+        except:
+            kp_mode = "KPERR"
+
+    kp_diag = kp_mode + "_OK"
+    try:
+        if wifi_pin is not None:
+            wifi_pin.write(0)
+        utime.sleep_ms(80)
+        if "OK" not in at_cmd(b"AT", 350):
+            kp_needs_pin_reassert = True
+            esp_pwr_pin = Pin(24, Pin.OUT, Pin.PULL_DISABLE, 1)
+            utime.sleep_ms(80)
+            if "OK" in at_cmd(b"AT", 350):
+                kp_diag = kp_mode + "_R24"
+            else:
+                wifi_blk_pin = Pin(22, Pin.OUT, Pin.PULL_DISABLE, 0)
+                led_pin = Pin(21, Pin.OUT, Pin.PULL_DISABLE, 1)
+                esp_pwr_pin = Pin(24, Pin.OUT, Pin.PULL_DISABLE, 1)
+                kp_diag = kp_mode + "_RALL"
+    except:
+        kp_needs_pin_reassert = True
+        wifi_blk_pin = Pin(22, Pin.OUT, Pin.PULL_DISABLE, 0)
+        led_pin = Pin(21, Pin.OUT, Pin.PULL_DISABLE, 1)
+        esp_pwr_pin = Pin(24, Pin.OUT, Pin.PULL_DISABLE, 1)
+        kp_diag = kp_mode + "_EXC"
+    boot_reason_str = ("R" + get_boot_reason() + "_" + kp_diag)[:32]
 
     has_bg = False
     if HAS_THREAD:
@@ -1692,12 +1732,12 @@ def run_main():
             utime.sleep_ms(250)
             if key_down_ms:
                 on_hold_timeout(0)
-            if wake_requested or portal_requested or screen_off_requested or history_requested or header_dirty:
+            if wake_requested or portal_requested or screen_off_requested or history_requested or header_dirty or vol_changed:
                 break
         else:
             maint_due = True
 
-        while wake_requested or portal_requested or screen_off_requested or history_requested or header_dirty or maint_due:
+        while wake_requested or portal_requested or screen_off_requested or history_requested or header_dirty or vol_changed or maint_due:
             if wake_requested:
                 wake_requested = False
                 try: render_screen(CURRENT_CONFIG)
@@ -1713,6 +1753,14 @@ def run_main():
                 history_requested = False
                 try: show_payment_history()
                 except: pass
+            if vol_changed:
+                vol_changed = False
+                try:
+                    aud.setVolume(vol)
+                    aud.aud_tone_play(16, 60)
+                except:
+                    pass
+                header_dirty = True
             if header_dirty:
                 header_dirty = False
                 try: update_header(vol)
