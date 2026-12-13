@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.7.4
+SheerIT Autonomous Terminal Firmware - Production Engine v2.7.5
 Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80), single-row SPI scanline + cache de cabecera
 Network: Hibrido Wi-Fi 2.4 GHz (ESP8684 AT+SLEEP=1) + 4G LTE (setModemFun(4) con Wi-Fi)
 Power: pm.autosleep(1), sleep_ms(250) sin deadlock, KeyPad(5,2) coex, Pin 22 LOW, telemetria de teclas
@@ -13,7 +13,7 @@ import ujson
 import ubinascii
 from misc import Power
 
-FW_VERSION = "2.7.4"
+FW_VERSION = "2.7.5"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -1666,6 +1666,24 @@ def run_main():
 
     render_screen(CURRENT_CONFIG)
 
+    # 1. Despertar ESP8684 ANTES de KeyPad.init() para medir si KeyPad(5,2) realmente lo afecta
+    esp_pre_ok = False
+    try:
+        u_pre = wifi_uart()
+        if wifi_pin is not None:
+            wifi_pin.write(0)
+        st_w = utime.ticks_ms()
+        rb_w = bytearray()
+        while utime.ticks_diff(utime.ticks_ms(), st_w) < 1200:
+            if u_pre.any() > 0:
+                rb_w.extend(u_pre.read(u_pre.any()))
+                if b"ready" in rb_w:
+                    break
+            utime.sleep_ms(20)
+        esp_pre_ok = ("OK" in at_cmd(b"AT", 400))
+    except:
+        esp_pre_ok = False
+
     BOOT_MS = utime.ticks_ms()
     kp_mode = "KP52"
     kp_ok = False
@@ -1684,20 +1702,21 @@ def run_main():
         except:
             kp_mode = "KPERR"
 
-    kp_diag = kp_mode + "_OK"
+    # 2. Comprobar si ESP8684 sigue respondiendo AT sin tocar Pin 21/22/24
+    kp_diag = kp_mode + ("_OK" if esp_pre_ok else "_PRE0")
     try:
-        if wifi_pin is not None:
-            wifi_pin.write(0)
-        utime.sleep_ms(80)
-        if "OK" not in at_cmd(b"AT", 350):
+        utime.sleep_ms(60)
+        if "OK" in at_cmd(b"AT", 450):
+            kp_diag = kp_mode + "_OK"
+        else:
             kp_needs_pin_reassert = True
             esp_pwr_pin = Pin(24, Pin.OUT, Pin.PULL_DISABLE, 1)
-            utime.sleep_ms(80)
-            if "OK" in at_cmd(b"AT", 350):
+            utime.sleep_ms(600)
+            if "OK" in at_cmd(b"AT", 450):
                 kp_diag = kp_mode + "_R24"
             else:
-                wifi_blk_pin = Pin(22, Pin.OUT, Pin.PULL_DISABLE, 0)
                 led_pin = Pin(21, Pin.OUT, Pin.PULL_DISABLE, 1)
+                wifi_blk_pin = Pin(22, Pin.OUT, Pin.PULL_DISABLE, 0)
                 esp_pwr_pin = Pin(24, Pin.OUT, Pin.PULL_DISABLE, 1)
                 kp_diag = kp_mode + "_RALL"
     except:
