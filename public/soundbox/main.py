@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.7.13
+SheerIT Autonomous Terminal Firmware - Production Engine v2.7.14
 Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80), single-row SPI scanline + cache de cabecera
 Network: Hibrido Wi-Fi 2.4 GHz (ESP8684 AT+SLEEP=1) + 4G LTE (setModemFun(4) con Wi-Fi)
 Power: pm.autosleep(1), botones GPIO + PowerKey (toque=pantalla ON/OFF, mantener 3s=apagar), LED carga RGB
@@ -13,7 +13,7 @@ import ujson
 import ubinascii
 from misc import Power
 
-FW_VERSION = "2.7.13"
+FW_VERSION = "2.7.14"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -21,6 +21,7 @@ C_BAR  = 0x0928
 C_CYAN = 0x06DB
 C_RED  = 0xF800
 C_GRY  = 0x8410
+C_YEL  = 0xFFE0
 
 FONT = {
     'H': [0,0,66,66,66,66,126,66,66,66,0,0],
@@ -68,6 +69,7 @@ FONT = {
     '-': [0,0,0,0,0,126,0,0,0,0,0,0],
     '.': [0,0,0,0,0,0,0,0,0,48,48,0],
     '=': [0,0,0,0,126,0,126,0,0,0,0,0],
+    '~': [12,24,48,112,254,28,24,48,96,64,0,0],
 }
 
 LOGO_RLE = "dgAFAUcAAgEKAgMBPgACARACAgE6AAIBFQIBATcAAQEYAgEBNQABAQ0CAwEKAgEBMwABAQwCBgEKAgEBMQABAQwCCAEKAjAAAQEMAgoBAwIEAQICAQEvAAEBDAIEAQEABQEBAgIBAwICAQICLgABAQwCAwEFAAUBAQIDAAECAgEBAi4AAQEMAgIBBwADAQECBQABAgIBLQACAQwCAgEHAAMBAQIGAAIBLQABAQ0CAgEHAAMBAQIGAAIBLAACAQ0CAgEHAAMBAQIFAAECAgEsAAIBDQICAQcABAEBAgQAAQICASwAAgEOAgEBBwAFAQMCAwEtAAIBDgIBAQcACwEsAAMBDgIBAQgACQEtAAMBDwIBAQgACAEtAAMBDwICAQgABQEvAAMBEAIBATwABAEQAgEBPAADARECAQE7AAMBEQIBATsABAEMAgYBOwADAQoCCQE6AAQBBwIFAQMCBAE6AAQBBQIEAQECBQABAgMBOQAEAQYCAgEBAgcAAQIDATkABAEEAgIBAQIJAAQBOAAFAQMCAgEBAgkAAQICAQECAQE4AAUBAgICAQoAAQICAQICAQE4AAgBCgABAgIBAwIBATcACAEBAgkAAQICAQQCAQE3AAcBAQIJAAIBBgIBATcABwEBAgcAAQICAQYCAgE3AAcBAgIDAAICAgEIAgEBOAAJAQECBAEKAgEBOAANAQsCAQE4AAoBDgIBATgABQESAgEBOQAFARICAQE5AAUBEQIBAToABAESAgEBOQAFARECAQE6AAUBEQIBAToABAERAgEBOwAEARECOwAFARACAQE7AAQBEAIBATsABQEPAgEBPAAEAQ8CAQEqAAMBDwAEAQ8CAQEoAAcBDQAFAQ4CAQEnAAQBAQIEAQwABQEOAgEBJwACAQECAwABAgIBDQAEAQ4CAQEmAAIBAQIFAAECAgEMAAQBDgInAAEBAQIHAAECAQEMAAQBDgInAAEBAQIHAAECAQEMAAQBDQIBASYAAgEBAgcAAQICAQsABAENAgEBJgACAQECBwABAgIBCgAEAQ0CAQEnAAMBAQIFAAECAQEBAgIBCQAEAQ0CAQEnAAQBAgIBAAICAQECAgIBCAAFAQwCAQEoAAMBAQIGAQMCAgEGAAUBDQIBASkAAgEKAg0BDAICASkAAwEKAgsBDAICASoABAEKAggBDQICASwABAEdAgMBLQAEARoCBAEuAAUBFwIFATAABwESAgUBMwAJAQsCCAE2ABgBOQAVAT0AEAFEAAkBxwA="
@@ -285,7 +287,7 @@ def _update_header_locked(vol_val, vol_only=False):
         if len(vol_txt) < 6:
             vol_txt += " "
         draw_str(85, 10, vol_txt, C_BG, C_BAR, scale=1)
-        last_hdr_state = (last_hdr_state[0], vol_val, last_hdr_state[2])
+        last_hdr_state = (last_hdr_state[0], vol_val, last_hdr_state[2], last_hdr_state[3])
         return
     csq = get_signal_csq()
     if last_net_mode == "WIFI" and wifi_connected:
@@ -295,12 +297,17 @@ def _update_header_locked(vol_val, vol_only=False):
     else:
         net_lbl = "SIN RED"
     pct_text = str(get_batt_pct()) + "%"
-    hdr_state = (net_lbl, vol_val, pct_text)
+    charging = False
+    try:
+        if usb_mod and usb_mod.getStatus() == 1:
+            charging = True
+    except:
+        pass
+    hdr_state = (net_lbl, vol_val, pct_text, charging)
     if hdr_state == last_hdr_state:
         return
     last_hdr_state = hdr_state
     fill_rect(0, 0, 319, 34, C_BAR)
-    last_hdr_state = hdr_state
     if net_lbl == "WIFI":
         draw_str(10, 10, net_lbl, C_CYAN, C_BAR, scale=1)
     elif net_lbl.startswith("4G "):
@@ -312,6 +319,8 @@ def _update_header_locked(vol_val, vol_only=False):
         vol_txt += " "
     draw_str(85, 10, vol_txt, C_BG, C_BAR, scale=1)
     draw_str(160, 10, "SHEERIT", C_CYAN, C_BAR, scale=1)
+    if charging:
+        draw_str(248, 10, "~", C_YEL, C_BAR, scale=1)
     draw_str(260, 10, pct_text, C_BG, C_BAR, scale=1)
 
 def update_header(vol_val, vol_only=False):
@@ -1881,6 +1890,7 @@ def run_main():
                     if usb_now != last_usb_st:
                         last_usb_st = usb_now
                         update_charge_led()
+                        header_dirty = True
                 except:
                     pass
             for bp, po in btn_pins.items():
