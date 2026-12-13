@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.7.5
+SheerIT Autonomous Terminal Firmware - Production Engine v2.7.6
 Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80), single-row SPI scanline + cache de cabecera
 Network: Hibrido Wi-Fi 2.4 GHz (ESP8684 AT+SLEEP=1) + 4G LTE (setModemFun(4) con Wi-Fi)
-Power: pm.autosleep(1), sleep_ms(250) sin deadlock, KeyPad(5,2) coex, Pin 22 LOW, telemetria de teclas
+Power: pm.autosleep(1), escaneo directo GPIO botones sin KeyPad(), Pin 22 LOW, telemetria de teclas
 """
 import sys
 import gc
@@ -13,7 +13,7 @@ import ujson
 import ubinascii
 from misc import Power
 
-FW_VERSION = "2.7.5"
+FW_VERSION = "2.7.6"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -1559,7 +1559,7 @@ def run_main():
     global POWER_PINS, lcd, aud, wifi_pin, led_pin, wifi_blk_pin, esp_pwr_pin, usb_mod, wifi_wl, pm_mod, UART_CLS, Pin_CLS
     global imei, vol, last_activity_ms, boot_reason_str, BOOT_MS, is_dimmed, in_low_batt
     global portal_requested, screen_off_requested, wake_requested, history_requested, header_dirty, maint_due
-    global hold_timer, maint_timer, vol_changed, kp_needs_pin_reassert
+    global hold_timer, maint_timer, vol_changed, key_log_dirty, kp_needs_pin_reassert
 
     from machine import Pin, LCD, KeyPad, UART
     from audio import Audio
@@ -1608,7 +1608,7 @@ def run_main():
     update_charge_led()
 
     for p in range(1, 46):
-        if p in (Pin.GPIO9, 21, 22, 24, 36, 37):
+        if p in (Pin.GPIO9, 10, 21, 22, 23, 24, 25, 26, 27, 28, 29, 36, 37):
             continue
         try:
             POWER_PINS[p] = Pin(p, Pin.OUT, Pin.PULL_DISABLE, 1)
@@ -1666,66 +1666,26 @@ def run_main():
 
     render_screen(CURRENT_CONFIG)
 
-    # 1. Despertar ESP8684 ANTES de KeyPad.init() para medir si KeyPad(5,2) realmente lo afecta
-    esp_pre_ok = False
-    try:
-        u_pre = wifi_uart()
-        if wifi_pin is not None:
-            wifi_pin.write(0)
-        st_w = utime.ticks_ms()
-        rb_w = bytearray()
-        while utime.ticks_diff(utime.ticks_ms(), st_w) < 1200:
-            if u_pre.any() > 0:
-                rb_w.extend(u_pre.read(u_pre.any()))
-                if b"ready" in rb_w:
-                    break
-            utime.sleep_ms(20)
-        esp_pre_ok = ("OK" in at_cmd(b"AT", 400))
-    except:
-        esp_pre_ok = False
-
     BOOT_MS = utime.ticks_ms()
-    kp_mode = "KP52"
-    kp_ok = False
+    btn_col = None
+    btn_pins = {}
+    btn_base = {}
+    btn_down = {}
     try:
-        kp = KeyPad(5, 2)
-        kp.init()
-        kp.set_callback(on_key)
-        kp_ok = True
+        btn_col = Pin(26, Pin.OUT, Pin.PULL_DISABLE, 0)
     except:
-        kp_mode = "KPDEF"
+        pass
+    for bp in (10, 23, 25, 27, 28, 29):
         try:
-            kp = KeyPad()
-            kp.init()
-            kp.set_callback(on_key)
-            kp_ok = True
+            po = Pin(bp, Pin.IN, Pin.PULL_PU)
+            btn_pins[bp] = po
+            btn_base[bp] = po.read()
         except:
-            kp_mode = "KPERR"
-
-    # 2. Comprobar si ESP8684 sigue respondiendo AT sin tocar Pin 21/22/24
-    kp_diag = kp_mode + ("_OK" if esp_pre_ok else "_PRE0")
-    try:
-        utime.sleep_ms(60)
-        if "OK" in at_cmd(b"AT", 450):
-            kp_diag = kp_mode + "_OK"
-        else:
-            kp_needs_pin_reassert = True
-            esp_pwr_pin = Pin(24, Pin.OUT, Pin.PULL_DISABLE, 1)
-            utime.sleep_ms(600)
-            if "OK" in at_cmd(b"AT", 450):
-                kp_diag = kp_mode + "_R24"
-            else:
-                led_pin = Pin(21, Pin.OUT, Pin.PULL_DISABLE, 1)
-                wifi_blk_pin = Pin(22, Pin.OUT, Pin.PULL_DISABLE, 0)
-                esp_pwr_pin = Pin(24, Pin.OUT, Pin.PULL_DISABLE, 1)
-                kp_diag = kp_mode + "_RALL"
-    except:
-        kp_needs_pin_reassert = True
-        wifi_blk_pin = Pin(22, Pin.OUT, Pin.PULL_DISABLE, 0)
-        led_pin = Pin(21, Pin.OUT, Pin.PULL_DISABLE, 1)
-        esp_pwr_pin = Pin(24, Pin.OUT, Pin.PULL_DISABLE, 1)
-        kp_diag = kp_mode + "_EXC"
-    boot_reason_str = ("R" + get_boot_reason() + "_" + kp_diag)[:32]
+            pass
+    b_bits = ""
+    for bp in (10, 23, 25, 27, 28, 29):
+        b_bits += str(btn_base.get(bp, "x"))
+    boot_reason_str = ("R" + get_boot_reason() + "_GP_" + b_bits)[:32]
 
     has_bg = False
     if HAS_THREAD:
@@ -1747,8 +1707,31 @@ def run_main():
 
     loop_count = 0
     while True:
-        for _ in range(120):
-            utime.sleep_ms(250)
+        for _ in range(200):
+            utime.sleep_ms(150)
+            for bp, po in btn_pins.items():
+                try:
+                    v = po.read()
+                except:
+                    continue
+                was_down = bp in btn_down
+                is_down = (v != btn_base.get(bp, 1))
+                if is_down and (not was_down):
+                    btn_down[bp] = utime.ticks_ms()
+                    last_activity_ms = btn_down[bp]
+                    if is_dimmed:
+                        is_dimmed = False
+                        try: lcd.lcd_brightness(2)
+                        except: pass
+                    try:
+                        aud.setVolume(vol)
+                        aud.aud_tone_play(16, 60)
+                    except:
+                        pass
+                    boot_reason_str = ("GP" + str(bp) + "_D" + str(v) + "_V" + str(vol))[:32]
+                    key_log_dirty = True
+                elif (not is_down) and was_down:
+                    btn_down.pop(bp, None)
             if key_down_ms:
                 on_hold_timeout(0)
             if wake_requested or portal_requested or screen_off_requested or history_requested or header_dirty or vol_changed:
