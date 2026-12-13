@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.7.8
+SheerIT Autonomous Terminal Firmware - Production Engine v2.7.9
 Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80), single-row SPI scanline + cache de cabecera
 Network: Hibrido Wi-Fi 2.4 GHz (ESP8684 AT+SLEEP=1) + 4G LTE (setModemFun(4) con Wi-Fi)
-Power: pm.autosleep(1), botones GPIO nativos (18=Vol+, 29=Vol-, 17=M, col=26), sin KeyPad(), Pin 22 LOW
+Power: pm.autosleep(1), botones GPIO nativos (18=Vol+, 29=Vol-, 17=M, col=26), wakelock audio + VOL parcial
 """
 import sys
 import gc
@@ -13,7 +13,7 @@ import ujson
 import ubinascii
 from misc import Power
 
-FW_VERSION = "2.7.8"
+FW_VERSION = "2.7.9"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -266,9 +266,18 @@ def get_signal_csq():
         pass
     return -1
 
-def _update_header_locked(vol_val):
+def _update_header_locked(vol_val, vol_only=False):
     global last_hdr_state
     if is_screen_off or in_low_batt:
+        return
+    if vol_only and last_hdr_state is not None:
+        if last_hdr_state[1] == vol_val:
+            return
+        vol_txt = "VOL " + str(vol_val)
+        if len(vol_txt) < 6:
+            vol_txt += " "
+        draw_str(85, 10, vol_txt, C_BG, C_BAR, scale=1)
+        last_hdr_state = (last_hdr_state[0], vol_val, last_hdr_state[2])
         return
     csq = get_signal_csq()
     if last_net_mode == "WIFI" and wifi_connected:
@@ -290,14 +299,17 @@ def _update_header_locked(vol_val):
         draw_str(10, 10, net_lbl, C_BG, C_BAR, scale=1)
     else:
         draw_str(10, 10, net_lbl, C_RED, C_BAR, scale=1)
-    draw_str(85, 10, "VOL " + str(vol_val), C_BG, C_BAR, scale=1)
+    vol_txt = "VOL " + str(vol_val)
+    if len(vol_txt) < 6:
+        vol_txt += " "
+    draw_str(85, 10, vol_txt, C_BG, C_BAR, scale=1)
     draw_str(160, 10, "SHEERIT", C_CYAN, C_BAR, scale=1)
     draw_str(260, 10, pct_text, C_BG, C_BAR, scale=1)
 
-def update_header(vol_val):
+def update_header(vol_val, vol_only=False):
     ui_lock.acquire()
     try:
-        _update_header_locked(vol_val)
+        _update_header_locked(vol_val, vol_only=vol_only)
     finally:
         ui_lock.release()
 
@@ -1072,6 +1084,17 @@ def play_voice_api(amount=0, fallback_text=""):
         speak_text(fallback_text)
     return False
 
+def _wait_audio_done(max_ms=6500):
+    st_a = utime.ticks_ms()
+    utime.sleep_ms(300)
+    while utime.ticks_diff(utime.ticks_ms(), st_a) < max_ms:
+        try:
+            if hasattr(aud, "getState") and aud.getState() == 0:
+                break
+        except:
+            pass
+        utime.sleep_ms(200)
+
 def announce_payment(amount):
     ui_lock.acquire()
     try:
@@ -1085,8 +1108,14 @@ def announce_payment(amount):
             pass
     finally:
         ui_lock.release()
-    play_voice_api(amount, "Recibiste un pago de " + str(amount) + " pesos")
-    utime.sleep(5)
+    wifi_lock()
+    try:
+        try: aud.stopAll()
+        except: pass
+        play_voice_api(amount, "Recibiste un pago de " + str(amount) + " pesos")
+        _wait_audio_done(6500)
+    finally:
+        wifi_unlock()
     render_screen(CURRENT_CONFIG)
 
 def show_payment_history():
@@ -1112,15 +1141,21 @@ def show_payment_history():
     finally:
         ui_lock.release()
     last_amt = int(CURRENT_CONFIG.get("last_payment_amount", 0) or 0)
-    if 'last_pay.wav' in uos.listdir('/usr') and uos.stat('/usr/last_pay.wav')[6] > 1000:
-        try:
-            aud.setVolume(vol)
-            aud.play(2, 1, '/usr/last_pay.wav')
-        except:
-            play_voice_api(last_amt, "Ultimo pago recibido")
-    else:
-        play_voice_api(last_amt, "SheerIT listo para recibir pagos")
-    utime.sleep(4)
+    wifi_lock()
+    try:
+        try: aud.stopAll()
+        except: pass
+        if 'last_pay.wav' in uos.listdir('/usr') and uos.stat('/usr/last_pay.wav')[6] > 1000:
+            try:
+                aud.setVolume(vol)
+                aud.play(2, 1, '/usr/last_pay.wav')
+            except:
+                play_voice_api(last_amt, "Ultimo pago recibido")
+        else:
+            play_voice_api(last_amt, "SheerIT listo para recibir pagos")
+        _wait_audio_done(6500)
+    finally:
+        wifi_unlock()
     render_screen(CURRENT_CONFIG)
 
 def perform_ota_update(fw_url, expected_size, new_ver):
@@ -1755,12 +1790,10 @@ def run_main():
                         vol = min(11, vol + 1)
                         CURRENT_CONFIG["volume"] = vol
                         vol_changed = True
-                        header_dirty = True
                     elif bp == BTN_GPIO_VOL_DN:
                         vol = max(1, vol - 1)
                         CURRENT_CONFIG["volume"] = vol
                         vol_changed = True
-                        header_dirty = True
                     elif bp == BTN_GPIO_M:
                         if utime.ticks_diff(now_b, last_play) > 2000:
                             last_play = now_b
@@ -1790,13 +1823,14 @@ def run_main():
                 except: pass
             if vol_changed:
                 vol_changed = False
+                try: update_header(vol, vol_only=True)
+                except: pass
                 try:
                     aud.setVolume(vol)
                     aud.aud_tone_play(16, 60)
                 except:
                     pass
                 save_config()
-                header_dirty = True
             if header_dirty:
                 header_dirty = False
                 try: update_header(vol)
