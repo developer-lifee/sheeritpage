@@ -27,6 +27,12 @@ interface AccountingRow {
   utilidad_total: number;
   indicador_gan: number;
   active_profiles: number;
+  monthly_refunds?: number;
+  monthly_refunds_count?: number;
+  monthly_profit?: number;
+  is_api_workspace?: boolean;
+  api_cost_usd?: number;
+  api_calls_count?: number;
 }
 
 interface SalariesBreakdownItem {
@@ -1052,18 +1058,39 @@ export function AccountingView({
                           )}
                         </td>
                         <td className="px-6 py-3.5 text-center text-gray-500 font-semibold">{fam.active_profiles}</td>
-                        <td className="px-6 py-3.5 text-center text-indigo-400 font-bold">{fam.accounts_needed}</td>
+                        <td className="px-6 py-3.5 text-center text-indigo-400 font-bold">
+                          {fam.is_api_workspace ? (
+                            <span
+                              className="text-[10px] px-2 py-0.5 bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded font-semibold"
+                              title={`Consumo API Anthropic: $${Number(fam.api_cost_usd || 0).toFixed(2)} USD (${fam.api_calls_count || 0} llamadas este mes)`}
+                            >
+                              API Web
+                            </span>
+                          ) : (
+                            fam.accounts_needed
+                          )}
+                        </td>
                         <td className="px-6 py-3.5 text-right text-green-600 dark:text-green-400 font-semibold">
                           ${Math.round(fam.monthly_income).toLocaleString()}
                         </td>
                         <td className="px-6 py-3.5 text-right text-red-650 dark:text-red-400 font-medium">
-                          ${Math.round(fam.monthly_expense).toLocaleString()}
+                          <div>${Math.round(fam.monthly_expense).toLocaleString()}</div>
+                          {fam.is_api_workspace && fam.api_cost_usd > 0 && (
+                            <div className="text-[10px] text-gray-400 font-normal">
+                              (${Number(fam.api_cost_usd).toFixed(2)} USD API)
+                            </div>
+                          )}
                         </td>
                         <td className={`px-6 py-3.5 text-center font-bold ${marginColor}`}>
                           {Number(fam.margin_pct || 0).toFixed(1)}%
                         </td>
                         <td className={`px-6 py-3.5 text-right font-bold ${fam.monthly_profit < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-brand-primary'}`}>
-                          ${Math.round(fam.monthly_profit).toLocaleString()}
+                          <div>${Math.round(fam.monthly_profit).toLocaleString()}</div>
+                          {fam.monthly_refunds > 0 && (
+                            <div className="text-[10px] text-rose-500 dark:text-rose-400 font-medium">
+                              -${Math.round(fam.monthly_refunds).toLocaleString()} reembolso{fam.monthly_refunds_count > 1 ? `s (${fam.monthly_refunds_count})` : ''}
+                            </div>
+                          )}
                         </td>
                         <td className={`px-6 py-3.5 text-right font-semibold ${fam.utilidad_total < 0 ? 'text-rose-600 dark:text-rose-400' : 'dark:text-gray-300'}`}>
                           ${Math.round(fam.utilidad_total).toLocaleString()} / día
@@ -1072,12 +1099,24 @@ export function AccountingView({
                     );
                   })
                 ) : (
-                  rows.map((row: any, i) => (
+                  rows.map((row: any, i) => {
+                    const rowMonthlyIncome = row.monthly_income || row.monthly_client_income || (row.ingreso_total * 30);
+                    const rowMonthlyExpense = row.monthly_expense || row.monthly_inventory_cost || (row.egreso_total * 30);
+                    const rowRefunds = Number(row.monthly_refunds || 0);
+                    const rowMonthlyProfit = row.monthly_profit ?? (rowMonthlyIncome - rowMonthlyExpense - rowRefunds);
+                    return (
                     <tr key={i} className="hover:bg-gray-50/50 dark:hover:bg-gray-750/30 text-xs">
                       <td className="px-6 py-3.5 font-bold dark:text-white uppercase">{row.platform}</td>
                       <td className="px-6 py-3.5 text-center text-gray-500 font-semibold">{row.active_profiles}</td>
                       <td className="px-6 py-3.5 text-center text-indigo-400 font-bold">
-                        {row.is_implicit_cost || row.accounts_needed === 0 ? (
+                        {row.is_api_workspace ? (
+                          <span
+                            className="text-[10px] px-2 py-0.5 bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded font-semibold"
+                            title={`Consumo API Anthropic: $${Number(row.api_cost_usd || 0).toFixed(2)} USD (${row.api_calls_count || 0} llamadas este mes)`}
+                          >
+                            API Web
+                          </span>
+                        ) : row.is_implicit_cost || row.accounts_needed === 0 ? (
                           <span className="text-[10px] px-2 py-0.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 rounded font-semibold" title="Costo de cuenta matriz ya incluido en el plan principal">
                             0 (En Matriz)
                           </span>
@@ -1086,26 +1125,37 @@ export function AccountingView({
                         )}
                       </td>
                       <td className="px-6 py-3.5 text-right text-green-600 dark:text-green-400 font-semibold">
-                        ${Math.round(row.monthly_income || row.monthly_client_income || (row.ingreso_total * 30)).toLocaleString()}
+                        ${Math.round(rowMonthlyIncome).toLocaleString()}
                       </td>
                       <td className="px-6 py-3.5 text-right text-red-650 dark:text-red-400 font-medium">
-                        ${Math.round(row.monthly_expense || row.monthly_inventory_cost || (row.egreso_total * 30)).toLocaleString()}
+                        <div>${Math.round(rowMonthlyExpense).toLocaleString()}</div>
+                        {row.is_api_workspace && row.api_cost_usd > 0 && (
+                          <div className="text-[10px] text-gray-400 font-normal">
+                            (${Number(row.api_cost_usd).toFixed(2)} USD API)
+                          </div>
+                        )}
                       </td>
                       <td className={`px-6 py-3.5 text-center font-bold ${row.indicador_gan < 0 ? 'text-rose-600 dark:text-rose-400' : row.indicador_gan >= 30 ? 'text-green-500' : 'text-yellow-500'}`}>
-                        {row.is_implicit_cost ? '100% (Matriz)' : `${row.indicador_gan.toFixed(0)}%`}
+                        {row.is_implicit_cost && rowRefunds === 0 ? '100% (Matriz)' : `${row.indicador_gan.toFixed(0)}%`}
                       </td>
                       <td className={`px-6 py-3.5 text-right font-bold ${
-                        ((row.monthly_income || row.monthly_client_income || (row.ingreso_total * 30)) - (row.monthly_expense || row.monthly_inventory_cost || (row.egreso_total * 30))) < 0
+                        rowMonthlyProfit < 0
                           ? 'text-rose-600 dark:text-rose-400'
                           : 'text-brand-primary'
                       }`}>
-                        ${Math.round((row.monthly_income || row.monthly_client_income || (row.ingreso_total * 30)) - (row.monthly_expense || row.monthly_inventory_cost || (row.egreso_total * 30))).toLocaleString()}
+                        <div>${Math.round(rowMonthlyProfit).toLocaleString()}</div>
+                        {rowRefunds > 0 && (
+                          <div className="text-[10px] text-rose-500 dark:text-rose-400 font-medium">
+                            -${Math.round(rowRefunds).toLocaleString()} reembolso{row.monthly_refunds_count > 1 ? `s (${row.monthly_refunds_count})` : ''}
+                          </div>
+                        )}
                       </td>
                       <td className={`px-6 py-3.5 text-right font-semibold ${row.utilidad_total < 0 ? 'text-rose-600 dark:text-rose-400' : 'dark:text-gray-300'}`}>
                         ${Math.round(row.utilidad_total).toLocaleString()} / día
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
               {totals && (
@@ -1116,7 +1166,7 @@ export function AccountingView({
                       {rows.reduce((sum, r) => sum + r.active_profiles, 0)} cupos
                     </td>
                     <td className="px-6 py-4 text-center text-indigo-400 font-extrabold">
-                      {rows.reduce((sum: number, r: any) => sum + (r.accounts_needed || Math.ceil(r.active_profiles / 5)), 0)} cuentas
+                      {rows.reduce((sum: number, r: any) => sum + (r.is_implicit_cost || r.is_api_workspace ? 0 : (r.accounts_needed ?? Math.ceil(r.active_profiles / 5))), 0)} cuentas
                     </td>
                     <td className="px-6 py-4 text-right text-green-600 dark:text-green-400 font-extrabold">
                       ${Math.round(totals.mensual_ingreso).toLocaleString()}
@@ -1128,10 +1178,15 @@ export function AccountingView({
                       {totals.porcentaje_utilidad.toFixed(0)}%
                     </td>
                     <td className="px-6 py-4 text-right text-brand-primary font-extrabold">
-                      ${Math.round(totals.mensual_utilidad).toLocaleString()}
+                      <div>${Math.round(totals.mensual_utilidad - monthlyRefunds).toLocaleString()}</div>
+                      {monthlyRefunds > 0 && (
+                        <div className="text-[10px] text-rose-500 dark:text-rose-400 font-medium">
+                          Reembolsos: -${Math.round(monthlyRefunds).toLocaleString()}
+                        </div>
+                      )}
                     </td>
                     <td className="px-6 py-4 text-right text-brand-primary font-extrabold">
-                      ${Math.round(totals.utilidad_total).toLocaleString()} / día
+                      ${Math.round(totals.utilidad_total - (monthlyRefunds / 30)).toLocaleString()} / día
                     </td>
                   </tr>
                 </tfoot>
