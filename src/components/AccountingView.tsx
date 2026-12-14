@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Calculator, Save, Plus, Trash2, Edit2, TrendingUp, CreditCard, RefreshCcw, DollarSign, Calendar, Eye, EyeOff, Receipt, CheckCircle2, X, Users, Wallet, ChevronDown, ChevronUp, UserCheck } from 'lucide-react';
+import { Calculator, Save, Plus, Trash2, Edit2, TrendingUp, CreditCard, RefreshCcw, DollarSign, Calendar, Eye, EyeOff, Receipt, CheckCircle2, X, Users, Wallet, ChevronDown, ChevronUp, ChevronRight, UserCheck, Search } from 'lucide-react';
 import { isDemoMode, DEMO_ACCOUNTING } from '../utils/demoMode';
 import { ValidatedPaymentsTab } from './ValidatedPaymentsTab';
 import { RefundsTab } from './RefundsTab';
@@ -134,7 +134,11 @@ export function AccountingView({
   }, [initialViewMode, viewModeTrigger]);
   const [rows, setRows] = useState<AccountingRow[]>([]);
   const [families, setFamilies] = useState<any[]>([]);
-  const [excelGrouping, setExcelGrouping] = useState<'families' | 'platforms'>('families');
+  const [excelGrouping, setExcelGrouping] = useState<'families' | 'brands' | 'categories' | 'platforms'>('families');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | 'ai' | 'claude' | 'gpt' | 'streaming' | 'edu'>('all');
+  const [tableSearch, setTableSearch] = useState('');
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [redFlags, setRedFlags] = useState<any[]>([]);
   const [totals, setTotals] = useState<AccountingTotals | null>(null);
   const [realData, setRealData] = useState<RealCashFlowData | null>(null);
@@ -492,6 +496,253 @@ export function AccountingView({
   const netMarginPostSalaries = (totals?.mensual_ingreso || 0) > 0 
     ? (netProfitPostSalaries / totals!.mensual_ingreso) * 100 
     : 0;
+
+  // --- Agrupación dinámica, filtros por categoría y cálculo de selección múltiple ---
+  const BACKEND_FAMILY_MAP: Record<string, string> = {
+    'NETFLIX': 'NETFLIX (Base + Extra)',
+    'NETFLIX EXTRA': 'NETFLIX (Base + Extra)',
+    'APPLE ONE': 'APPLE (One + TV/Owner)',
+    'APPLE TV': 'APPLE (One + TV/Owner)',
+    'SPOTIFY': 'SPOTIFY (Normal + Owner)',
+    'SPOTIFY OWNER': 'SPOTIFY (Normal + Owner)',
+    'YOUTUBE': 'YOUTUBE (Normal + Owner)',
+    'YOUTUBE OWNER': 'YOUTUBE (Normal + Owner)',
+    'PLATZI': 'PLATZI (Full + Compartida)',
+    'PLATZI COMPARTIDA': 'PLATZI (Full + Compartida)',
+    'MICROSOFT': 'MICROSOFT (Normal + Compartida)',
+    'MICROSOFT COMPARTIDA': 'MICROSOFT (Normal + Compartida)',
+    'GEMINI': 'GEMINI (Normal + Compartida)',
+    'GEMINI COMPARTIDA': 'GEMINI (Normal + Compartida)',
+    'CLAUDE PERSONAL': 'CLAUDE PERSONAL (Web / API)'
+  };
+
+  const getPlatformMacroCategory = (platform: string) => {
+    const p = String(platform || '').toUpperCase();
+    if (/CLAUDE|GPT|CHATGPT|GEMINI|GAMMA/.test(p)) return '🤖 Inteligencia Artificial';
+    if (/PLATZI|MICROSOFT|CANVA/.test(p)) return '🎓 Educación & Productividad';
+    if (/NETFLIX|YOUTUBE|SPOTIFY|DISNEY|AMAZON|HBO|PARAMOUNT|CRUNCHY|VIX|APPLE|IPTV/.test(p)) return '🎬 Streaming & Música';
+    return '📦 Otros';
+  };
+
+  const getPlatformBrandGroup = (platform: string) => {
+    const p = String(platform || '').toUpperCase().trim();
+    if (p.includes('CLAUDE')) return 'CLAUDE (Todos los Planes)';
+    if (p.includes('GPT') || p.includes('CHATGPT')) return 'CHATGPT (Todos los Planes)';
+    if (p.includes('YOUTUBE')) return 'YOUTUBE (Normal + Owner)';
+    if (p.includes('NETFLIX')) return 'NETFLIX (Base + Extra)';
+    if (p.includes('SPOTIFY')) return 'SPOTIFY (Normal + Owner)';
+    if (p.includes('HBO')) return 'HBO (Base + Platino)';
+    if (p.includes('PLATZI')) return 'PLATZI (Full + Compartida)';
+    if (p.includes('APPLE')) return 'APPLE (One + TV)';
+    if (p.includes('MICROSOFT')) return 'MICROSOFT (Normal + Compartida)';
+    if (p.includes('GEMINI')) return 'GEMINI (Normal + Compartida)';
+    return p;
+  };
+
+  const matchesQuickFilter = (platform: string) => {
+    const p = String(platform || '').toUpperCase();
+    if (categoryFilter === 'ai') return /CLAUDE|GPT|CHATGPT|GEMINI|GAMMA/.test(p);
+    if (categoryFilter === 'claude') return /CLAUDE/.test(p);
+    if (categoryFilter === 'gpt') return /GPT|CHATGPT/.test(p);
+    if (categoryFilter === 'streaming') return /NETFLIX|YOUTUBE|SPOTIFY|DISNEY|AMAZON|HBO|PARAMOUNT|CRUNCHY|VIX|APPLE|IPTV/.test(p);
+    if (categoryFilter === 'edu') return /PLATZI|MICROSOFT|CANVA/.test(p);
+    return true;
+  };
+
+  const normalizeAtomicRow = (row: any) => {
+    const monthly_income = Number(row.monthly_income ?? row.monthly_client_income ?? ((row.ingreso_total || 0) * 30));
+    const monthly_expense = Number(row.monthly_expense ?? row.monthly_inventory_cost ?? ((row.egreso_total || 0) * 30));
+    const monthly_refunds = Number(row.monthly_refunds || 0);
+    const monthly_refunds_count = Number(row.monthly_refunds_count || 0);
+    const monthly_profit = Number(row.monthly_profit ?? (monthly_income - monthly_expense - monthly_refunds));
+    const utilidad_total = Number(row.utilidad_total ?? ((monthly_profit) / 30));
+    const accounts_needed = (row.is_implicit_cost || row.is_api_workspace)
+      ? 0
+      : Number(row.accounts_needed ?? Math.ceil((row.active_profiles || 0) / 5));
+    return {
+      ...row,
+      platform: String(row.platform || '').toUpperCase().trim(),
+      active_profiles: Number(row.active_profiles || 0),
+      accounts_needed,
+      monthly_income,
+      monthly_expense,
+      monthly_refunds,
+      monthly_refunds_count,
+      monthly_profit,
+      utilidad_total,
+      is_implicit_cost: Boolean(row.is_implicit_cost),
+      is_api_workspace: Boolean(row.is_api_workspace),
+      api_cost_usd: Number(row.api_cost_usd || 0),
+      api_calls_count: Number(row.api_calls_count || 0)
+    };
+  };
+
+  const searchClean = tableSearch.trim().toLowerCase();
+  const isTableFiltered = categoryFilter !== 'all' || searchClean.length > 0;
+  const atomicRows = rows.map(normalizeAtomicRow);
+  const filteredAtomicRows = atomicRows.filter(r => {
+    if (!matchesQuickFilter(r.platform)) return false;
+    if (!searchClean) return true;
+    const haystack = `${r.platform} ${getPlatformBrandGroup(r.platform)} ${getPlatformMacroCategory(r.platform)}`.toLowerCase();
+    return haystack.includes(searchClean);
+  });
+
+  const buildGroupedItems = (sourceRows: any[], getGroupKey: (r: any) => string) => {
+    const map: Record<string, any> = {};
+    sourceRows.forEach(r => {
+      const gKey = getGroupKey(r);
+      if (!map[gKey]) {
+        map[gKey] = {
+          key: gKey,
+          label: gKey,
+          members: [],
+          children: [],
+          active_profiles: 0,
+          accounts_needed: 0,
+          monthly_income: 0,
+          monthly_expense: 0,
+          monthly_refunds: 0,
+          monthly_refunds_count: 0,
+          monthly_profit: 0,
+          utilidad_total: 0,
+          is_implicit_cost: true,
+          is_api_workspace: false,
+          api_cost_usd: 0,
+          api_calls_count: 0
+        };
+      }
+      const g = map[gKey];
+      g.members.push(r.platform);
+      g.children.push(r);
+      g.active_profiles += r.active_profiles;
+      g.accounts_needed += r.accounts_needed;
+      g.monthly_income += r.monthly_income;
+      g.monthly_expense += r.monthly_expense;
+      g.monthly_refunds += r.monthly_refunds;
+      g.monthly_refunds_count += r.monthly_refunds_count;
+      g.monthly_profit += r.monthly_profit;
+      g.utilidad_total += r.utilidad_total;
+      if (!r.is_implicit_cost) g.is_implicit_cost = false;
+      if (r.is_api_workspace) g.is_api_workspace = true;
+      g.api_cost_usd += r.api_cost_usd;
+      g.api_calls_count += r.api_calls_count;
+    });
+
+    return Object.values(map)
+      .map(g => ({
+        ...g,
+        margin_pct: g.monthly_income > 0 ? (g.monthly_profit / g.monthly_income) * 100 : 0,
+        indicador_gan: g.monthly_expense > 0
+          ? (g.monthly_profit / g.monthly_expense) * 100
+          : (g.monthly_income > 0 ? ((g.monthly_income - g.monthly_refunds) / g.monthly_income) * 100 : 0)
+      }))
+      .sort((a, b) => b.monthly_income - a.monthly_income);
+  };
+
+  let displayItems: any[] = [];
+  if (excelGrouping === 'families' && !isTableFiltered && families.length > 0) {
+    displayItems = families.map(f => {
+      const normalizedChildren = Array.isArray(f.children) ? f.children.map(normalizeAtomicRow) : [];
+      const famRefunds = Number(f.monthly_refunds || 0);
+      const famProfit = Number(f.monthly_profit ?? (Number(f.monthly_income || 0) - Number(f.monthly_expense || 0) - famRefunds));
+      return {
+        key: f.family,
+        label: f.family,
+        members: Array.isArray(f.members) ? f.members : [f.family],
+        children: normalizedChildren,
+        active_profiles: Number(f.active_profiles || 0),
+        accounts_needed: Number(f.accounts_needed || 0),
+        monthly_income: Number(f.monthly_income || 0),
+        monthly_expense: Number(f.monthly_expense || 0),
+        monthly_refunds: famRefunds,
+        monthly_refunds_count: Number(f.monthly_refunds_count || 0),
+        monthly_profit: famProfit,
+        utilidad_total: Number(f.utilidad_total || 0),
+        margin_pct: Number(f.margin_pct || 0),
+        indicador_gan: Number(f.indicador_gan || 0),
+        is_implicit_cost: normalizedChildren.length > 0 && normalizedChildren.every((c: any) => c.is_implicit_cost),
+        is_api_workspace: Boolean(f.is_api_workspace),
+        api_cost_usd: Number(f.api_cost_usd || 0),
+        api_calls_count: Number(f.api_calls_count || 0)
+      };
+    });
+  } else if (excelGrouping === 'families') {
+    displayItems = buildGroupedItems(filteredAtomicRows, r => BACKEND_FAMILY_MAP[r.platform] || r.platform);
+  } else if (excelGrouping === 'brands') {
+    displayItems = buildGroupedItems(filteredAtomicRows, r => getPlatformBrandGroup(r.platform));
+  } else if (excelGrouping === 'categories') {
+    displayItems = buildGroupedItems(filteredAtomicRows, r => getPlatformMacroCategory(r.platform));
+  } else {
+    displayItems = buildGroupedItems(filteredAtomicRows, r => r.platform);
+  }
+
+  const summarizeItems = (items: any[]) => {
+    const acc = items.reduce(
+      (s, it) => ({
+        active_profiles: s.active_profiles + Number(it.active_profiles || 0),
+        accounts_needed: s.accounts_needed + Number(it.accounts_needed || 0),
+        monthly_income: s.monthly_income + Number(it.monthly_income || 0),
+        monthly_expense: s.monthly_expense + Number(it.monthly_expense || 0),
+        monthly_refunds: s.monthly_refunds + Number(it.monthly_refunds || 0),
+        monthly_profit: s.monthly_profit + Number(it.monthly_profit || 0),
+        utilidad_total: s.utilidad_total + Number(it.utilidad_total || 0)
+      }),
+      {
+        active_profiles: 0,
+        accounts_needed: 0,
+        monthly_income: 0,
+        monthly_expense: 0,
+        monthly_refunds: 0,
+        monthly_profit: 0,
+        utilidad_total: 0
+      }
+    );
+    return {
+      ...acc,
+      margin_pct: acc.monthly_income > 0 ? (acc.monthly_profit / acc.monthly_income) * 100 : 0
+    };
+  };
+
+  const visibleTotals = summarizeItems(displayItems);
+  const selectedItems = displayItems.filter(it => selectedKeys.includes(it.key));
+  const selectedTotals = summarizeItems(selectedItems);
+  const hasExpandableVisible = displayItems.some(it => it.children && it.children.length > 1);
+  const allVisibleExpanded = hasExpandableVisible && displayItems.filter(it => it.children && it.children.length > 1).every(it => expandedGroups[it.key]);
+  const allVisibleSelected = displayItems.length > 0 && displayItems.every(it => selectedKeys.includes(it.key));
+
+  const handleGroupingChange = (mode: 'families' | 'brands' | 'categories' | 'platforms') => {
+    setExcelGrouping(mode);
+    setExpandedGroups({});
+    setSelectedKeys([]);
+  };
+
+  const toggleGroupExpand = (key: string) => {
+    setExpandedGroups(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const toggleSelectKey = (key: string) => {
+    setSelectedKeys(prev => (prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]));
+  };
+
+  const toggleSelectAllVisible = () => {
+    if (allVisibleSelected) {
+      setSelectedKeys([]);
+    } else {
+      setSelectedKeys(displayItems.map(it => it.key));
+    }
+  };
+
+  const toggleExpandAllVisible = () => {
+    if (allVisibleExpanded) {
+      setExpandedGroups({});
+    } else {
+      const next: Record<string, boolean> = {};
+      displayItems.forEach(it => {
+        if (it.children && it.children.length > 1) next[it.key] = true;
+      });
+      setExpandedGroups(next);
+    }
+  };
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 font-sans">
@@ -981,47 +1232,186 @@ export function AccountingView({
       {/* Main Table View */}
       {viewMode === 'excel' ? (
         <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border dark:border-gray-700 overflow-hidden">
-          <div className="px-6 py-4 border-b dark:border-gray-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="px-6 py-4 border-b dark:border-gray-700 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
               <h3 className="font-bold dark:text-white text-sm">
-                {excelGrouping === 'families' && families.length > 0
+                {excelGrouping === 'families'
                   ? 'Contabilidad por Familias Ligadas (Catálogo Vigente)'
-                  : 'Contabilidad de Cartera Total (Catálogo Vigente)'}
+                  : excelGrouping === 'brands'
+                  ? 'Contabilidad Agrupada por Marca (Todo Claude, ChatGPT, YouTube, Platzi...)'
+                  : excelGrouping === 'categories'
+                  ? 'Contabilidad por Categoría (IAs, Streaming, Educación)'
+                  : 'Contabilidad Desagrupada por Plan (Catálogo Vigente)'}
               </h3>
               <span className="text-xs text-gray-400">
-                {excelGrouping === 'families' && families.length > 0
-                  ? 'Agrupa cuenta matriz + planes derivados (Netflix + Extra, Apple One + TV, Owners) con precios reales de streaming_prices'
-                  : 'Totales mensuales de compras de cuentas vs ventas con precios de streaming_prices y combos'}
+                {excelGrouping === 'platforms'
+                  ? 'Cada plan individual por separado (ej. Platzi vs Platzi Compartida, Claude Pro vs Max vs Ultra).'
+                  : 'Haz clic en cualquier fila agrupada para desplegar sus subplanes, o marca casillas para sumar solo lo que quieras.'}
               </span>
             </div>
-            <div className="bg-gray-100 dark:bg-gray-750 p-1 rounded-xl flex gap-1 self-start sm:self-auto">
-              <button
-                onClick={() => setExcelGrouping('families')}
-                className={`px-3 py-1.5 rounded-lg text-xxs font-bold transition-all ${
-                  excelGrouping === 'families'
-                    ? 'bg-white dark:bg-gray-800 text-brand-primary shadow-sm'
-                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
-                }`}
-              >
-                🔗 Familias Ligadas
-              </button>
-              <button
-                onClick={() => setExcelGrouping('platforms')}
-                className={`px-3 py-1.5 rounded-lg text-xxs font-bold transition-all ${
-                  excelGrouping === 'platforms'
-                    ? 'bg-white dark:bg-gray-800 text-brand-primary shadow-sm'
-                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
-                }`}
-              >
-                📦 Por Plataforma
-              </button>
+            <div className="bg-gray-100 dark:bg-gray-750 p-1 rounded-xl flex flex-wrap gap-1 self-start lg:self-auto">
+              {[
+                { id: 'families' as const, label: '🔗 Familias' },
+                { id: 'brands' as const, label: '🏢 Por Marca' },
+                { id: 'categories' as const, label: '🗂️ Por Categoría' },
+                { id: 'platforms' as const, label: '📦 Desagrupado' }
+              ].map(tab => (
+                <button
+                  key={tab.id}
+                  onClick={() => handleGroupingChange(tab.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xxs font-bold transition-all ${
+                    excelGrouping === tab.id
+                      ? 'bg-white dark:bg-gray-800 text-brand-primary shadow-sm'
+                      : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
           </div>
+
+          {/* Barra de Filtros Rápidos + Búsqueda */}
+          <div className="px-6 py-3 bg-gray-50/70 dark:bg-gray-900/30 border-b dark:border-gray-700 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { id: 'all' as const, label: 'Todas' },
+                { id: 'ai' as const, label: '🤖 Todas las IAs' },
+                { id: 'claude' as const, label: '🧠 Solo Claude' },
+                { id: 'gpt' as const, label: '💬 Solo ChatGPT' },
+                { id: 'streaming' as const, label: '🎬 Streaming' },
+                { id: 'edu' as const, label: '🎓 Platzi & Prod.' }
+              ].map(f => (
+                <button
+                  key={f.id}
+                  onClick={() => {
+                    setCategoryFilter(f.id);
+                    setSelectedKeys([]);
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${
+                    categoryFilter === f.id
+                      ? 'bg-brand-primary text-white border-brand-primary shadow-xs'
+                      : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-brand-primary/50'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              {hasExpandableVisible && (
+                <button
+                  onClick={toggleExpandAllVisible}
+                  className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:text-brand-primary transition-all whitespace-nowrap"
+                >
+                  {allVisibleExpanded ? 'Contraer todo' : 'Desplegar todo'}
+                </button>
+              )}
+              <div className="relative flex-1 md:w-56">
+                <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={tableSearch}
+                  onChange={(e) => {
+                    setTableSearch(e.target.value);
+                    setSelectedKeys([]);
+                  }}
+                  placeholder="Buscar plataforma..."
+                  className="w-full pl-8 pr-7 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs dark:text-white focus:ring-2 focus:ring-brand-primary/40 focus:outline-hidden"
+                />
+                {tableSearch && (
+                  <button
+                    onClick={() => setTableSearch('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    title="Limpiar búsqueda"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Resumen Dinámico de Selección Libre */}
+          {selectedItems.length > 0 && (
+            <div className="px-6 py-3 bg-indigo-50/90 dark:bg-indigo-950/40 border-b border-indigo-200 dark:border-indigo-800/60 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-extrabold text-indigo-800 dark:text-indigo-200">
+                  🧮 Selección libre ({selectedItems.length}):
+                </span>
+                <div className="flex flex-wrap gap-1">
+                  {selectedItems.slice(0, 6).map(it => (
+                    <span key={it.key} className="text-[10px] px-2 py-0.5 rounded-full bg-white/80 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-200 font-bold border border-indigo-200 dark:border-indigo-700">
+                      {it.label}
+                    </span>
+                  ))}
+                  {selectedItems.length > 6 && (
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-indigo-200/70 dark:bg-indigo-800 text-indigo-800 dark:text-indigo-200 font-bold">
+                      +{selectedItems.length - 6} más
+                    </span>
+                  )}
+                </div>
+                <button
+                  onClick={() => setSelectedKeys([])}
+                  className="text-[11px] font-bold text-indigo-600 dark:text-indigo-300 hover:underline ml-1"
+                >
+                  Limpiar
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-4 text-xs">
+                <div>
+                  <span className="text-[10px] uppercase text-gray-500 dark:text-gray-400 block font-bold">Cupos / Ctas</span>
+                  <span className="font-bold dark:text-white">{selectedTotals.active_profiles} / {selectedTotals.accounts_needed}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase text-gray-500 dark:text-gray-400 block font-bold">Ingresos</span>
+                  <span className="font-bold text-green-600 dark:text-green-400">${Math.round(selectedTotals.monthly_income).toLocaleString()}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase text-gray-500 dark:text-gray-400 block font-bold">Egresos</span>
+                  <span className="font-bold text-rose-600 dark:text-rose-400">-${Math.round(selectedTotals.monthly_expense).toLocaleString()}</span>
+                </div>
+                {selectedTotals.monthly_refunds > 0 && (
+                  <div>
+                    <span className="text-[10px] uppercase text-gray-500 dark:text-gray-400 block font-bold">Reembolsos</span>
+                    <span className="font-bold text-rose-500">-${Math.round(selectedTotals.monthly_refunds).toLocaleString()}</span>
+                  </div>
+                )}
+                <div>
+                  <span className="text-[10px] uppercase text-gray-500 dark:text-gray-400 block font-bold">Margen</span>
+                  <span className={`font-extrabold ${selectedTotals.margin_pct < 0 ? 'text-rose-600' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                    {selectedTotals.margin_pct.toFixed(1)}%
+                  </span>
+                </div>
+                <div className="pl-2 border-l border-indigo-200 dark:border-indigo-700">
+                  <span className="text-[10px] uppercase text-indigo-600 dark:text-indigo-300 block font-bold">Utilidad Selección</span>
+                  <span className={`font-extrabold text-sm ${selectedTotals.monthly_profit < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-brand-primary'}`}>
+                    ${Math.round(selectedTotals.monthly_profit).toLocaleString()} / mes
+                    <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-300 ml-1.5">
+                      (${Math.round(selectedTotals.utilidad_total).toLocaleString()} / día)
+                    </span>
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-gray-50 dark:bg-gray-900/50 font-bold text-gray-500 uppercase">
-                  <th className="px-6 py-3">{excelGrouping === 'families' && families.length > 0 ? 'Familia / Streaming' : 'Streaming'}</th>
+                  <th className="pl-4 pr-2 py-3 w-8 text-center">
+                    <input
+                      type="checkbox"
+                      checked={allVisibleSelected}
+                      onChange={toggleSelectAllVisible}
+                      className="rounded border-gray-300 dark:border-gray-600 text-brand-primary focus:ring-brand-primary cursor-pointer"
+                      title="Seleccionar o deseleccionar todas las filas visibles para sumar subtotal"
+                    />
+                  </th>
+                  <th className="px-4 py-3">
+                    {excelGrouping === 'platforms' ? 'Streaming' : excelGrouping === 'brands' ? 'Marca / Planes' : excelGrouping === 'categories' ? 'Categoría' : 'Familia / Streaming'}
+                  </th>
                   <th className="px-6 py-3 text-center">Cupos Vendidos</th>
                   <th className="px-6 py-3 text-center">Cuentas Compradas</th>
                   <th className="px-6 py-3 text-right">Ingreso Mensual</th>
@@ -1032,128 +1422,170 @@ export function AccountingView({
                 </tr>
               </thead>
               <tbody className="divide-y dark:divide-gray-700 text-sm">
-                {excelGrouping === 'families' && families.length > 0 ? (
-                  families.map((fam: any, i) => {
+                {displayItems.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="px-6 py-8 text-center text-xs text-gray-400">
+                      No hay plataformas que coincidan con el filtro o búsqueda actual.
+                    </td>
+                  </tr>
+                ) : (
+                  displayItems.map((item: any) => {
+                    const isGroup = Array.isArray(item.children) && item.children.length > 1;
+                    const isExpanded = Boolean(expandedGroups[item.key]);
+                    const isSelected = selectedKeys.includes(item.key);
                     const marginColor =
-                      fam.margin_pct < 0
+                      item.margin_pct < 0
                         ? 'text-rose-600 dark:text-rose-400'
-                        : fam.margin_pct >= 25
+                        : item.margin_pct >= 25
                         ? 'text-green-500'
                         : 'text-yellow-500';
+                    const isImplicitOnly = item.is_implicit_cost && !item.is_api_workspace && item.accounts_needed === 0;
+
                     return (
-                      <tr key={i} className="hover:bg-gray-50/50 dark:hover:bg-gray-750/30 text-xs">
-                        <td className="px-6 py-3.5 font-bold dark:text-white uppercase">
-                          <div>{fam.family}</div>
-                          {Array.isArray(fam.members) && fam.members.length > 1 && (
-                            <div className="flex flex-wrap gap-1 mt-1">
-                              {fam.members.map((m: string, idxM: number) => (
-                                <span
-                                  key={idxM}
-                                  className="text-[9px] px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 font-semibold"
-                                >
-                                  {m}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-6 py-3.5 text-center text-gray-500 font-semibold">{fam.active_profiles}</td>
-                        <td className="px-6 py-3.5 text-center text-indigo-400 font-bold">
-                          {fam.is_api_workspace ? (
-                            <span
-                              className="text-[10px] px-2 py-0.5 bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded font-semibold"
-                              title={`Costo implícito en suscripciones Claude Max/Ultra · Ref. uso: $${Number(fam.api_cost_usd || 0).toFixed(2)} USD (${fam.api_calls_count || 0} llamadas este mes)`}
-                            >
-                              0 (En Max/Ultra)
-                            </span>
-                          ) : (
-                            fam.accounts_needed
-                          )}
-                        </td>
-                        <td className="px-6 py-3.5 text-right text-green-600 dark:text-green-400 font-semibold">
-                          ${Math.round(fam.monthly_income).toLocaleString()}
-                        </td>
-                        <td className="px-6 py-3.5 text-right text-red-650 dark:text-red-400 font-medium">
-                          <div>${Math.round(fam.monthly_expense).toLocaleString()}</div>
-                          {fam.is_api_workspace && fam.api_cost_usd > 0 && (
-                            <div className="text-[10px] text-gray-400 font-normal">
-                              (Ref. tokens: ${Number(fam.api_cost_usd).toFixed(2)} USD)
-                            </div>
-                          )}
-                        </td>
-                        <td className={`px-6 py-3.5 text-center font-bold ${marginColor}`}>
-                          {Number(fam.margin_pct || 0).toFixed(1)}%
-                        </td>
-                        <td className={`px-6 py-3.5 text-right font-bold ${fam.monthly_profit < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-brand-primary'}`}>
-                          <div>${Math.round(fam.monthly_profit).toLocaleString()}</div>
-                          {fam.monthly_refunds > 0 && (
-                            <div className="text-[10px] text-rose-500 dark:text-rose-400 font-medium">
-                              -${Math.round(fam.monthly_refunds).toLocaleString()} reembolso{fam.monthly_refunds_count > 1 ? `s (${fam.monthly_refunds_count})` : ''}
-                            </div>
-                          )}
-                        </td>
-                        <td className={`px-6 py-3.5 text-right font-semibold ${fam.utilidad_total < 0 ? 'text-rose-600 dark:text-rose-400' : 'dark:text-gray-300'}`}>
-                          ${Math.round(fam.utilidad_total).toLocaleString()} / día
-                        </td>
-                      </tr>
-                    );
-                  })
-                ) : (
-                  rows.map((row: any, i) => {
-                    const rowMonthlyIncome = row.monthly_income || row.monthly_client_income || (row.ingreso_total * 30);
-                    const rowMonthlyExpense = row.monthly_expense || row.monthly_inventory_cost || (row.egreso_total * 30);
-                    const rowRefunds = Number(row.monthly_refunds || 0);
-                    const rowMonthlyProfit = row.monthly_profit ?? (rowMonthlyIncome - rowMonthlyExpense - rowRefunds);
-                    return (
-                    <tr key={i} className="hover:bg-gray-50/50 dark:hover:bg-gray-750/30 text-xs">
-                      <td className="px-6 py-3.5 font-bold dark:text-white uppercase">{row.platform}</td>
-                      <td className="px-6 py-3.5 text-center text-gray-500 font-semibold">{row.active_profiles}</td>
-                      <td className="px-6 py-3.5 text-center text-indigo-400 font-bold">
-                        {row.is_api_workspace ? (
-                          <span
-                            className="text-[10px] px-2 py-0.5 bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded font-semibold"
-                            title={`Costo implícito en suscripciones Claude Max/Ultra · Ref. uso: $${Number(row.api_cost_usd || 0).toFixed(2)} USD (${row.api_calls_count || 0} llamadas este mes)`}
+                      <React.Fragment key={item.key}>
+                        <tr
+                          onClick={() => isGroup && toggleGroupExpand(item.key)}
+                          className={`text-xs transition-colors ${
+                            isGroup ? 'cursor-pointer' : ''
+                          } ${
+                            isSelected
+                              ? 'bg-indigo-50/60 dark:bg-indigo-950/30'
+                              : 'hover:bg-gray-50/50 dark:hover:bg-gray-750/30'
+                          }`}
+                        >
+                          <td
+                            className="pl-4 pr-2 py-3.5 text-center"
+                            onClick={(e) => e.stopPropagation()}
                           >
-                            0 (En Max/Ultra)
-                          </span>
-                        ) : row.is_implicit_cost || row.accounts_needed === 0 ? (
-                          <span className="text-[10px] px-2 py-0.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 rounded font-semibold" title="Costo de cuenta matriz ya incluido en el plan principal">
-                            0 (En Matriz)
-                          </span>
-                        ) : (
-                          row.accounts_needed ?? Math.ceil(row.active_profiles / 5)
-                        )}
-                      </td>
-                      <td className="px-6 py-3.5 text-right text-green-600 dark:text-green-400 font-semibold">
-                        ${Math.round(rowMonthlyIncome).toLocaleString()}
-                      </td>
-                      <td className="px-6 py-3.5 text-right text-red-650 dark:text-red-400 font-medium">
-                        <div>${Math.round(rowMonthlyExpense).toLocaleString()}</div>
-                        {row.is_api_workspace && row.api_cost_usd > 0 && (
-                          <div className="text-[10px] text-gray-400 font-normal">
-                            (Ref. tokens: ${Number(row.api_cost_usd).toFixed(2)} USD)
-                          </div>
-                        )}
-                      </td>
-                      <td className={`px-6 py-3.5 text-center font-bold ${row.indicador_gan < 0 ? 'text-rose-600 dark:text-rose-400' : row.indicador_gan >= 30 ? 'text-green-500' : 'text-yellow-500'}`}>
-                        {row.is_implicit_cost && rowRefunds === 0 ? '100% (Matriz)' : `${row.indicador_gan.toFixed(0)}%`}
-                      </td>
-                      <td className={`px-6 py-3.5 text-right font-bold ${
-                        rowMonthlyProfit < 0
-                          ? 'text-rose-600 dark:text-rose-400'
-                          : 'text-brand-primary'
-                      }`}>
-                        <div>${Math.round(rowMonthlyProfit).toLocaleString()}</div>
-                        {rowRefunds > 0 && (
-                          <div className="text-[10px] text-rose-500 dark:text-rose-400 font-medium">
-                            -${Math.round(rowRefunds).toLocaleString()} reembolso{row.monthly_refunds_count > 1 ? `s (${row.monthly_refunds_count})` : ''}
-                          </div>
-                        )}
-                      </td>
-                      <td className={`px-6 py-3.5 text-right font-semibold ${row.utilidad_total < 0 ? 'text-rose-600 dark:text-rose-400' : 'dark:text-gray-300'}`}>
-                        ${Math.round(row.utilidad_total).toLocaleString()} / día
-                      </td>
-                    </tr>
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleSelectKey(item.key)}
+                              className="rounded border-gray-300 dark:border-gray-600 text-brand-primary focus:ring-brand-primary cursor-pointer"
+                              title="Marcar para sumar en la barra de selección"
+                            />
+                          </td>
+                          <td className="px-4 py-3.5 font-bold dark:text-white uppercase">
+                            <div className="flex items-center gap-1.5">
+                              {isGroup ? (
+                                isExpanded ? (
+                                  <ChevronDown className="w-4 h-4 text-brand-primary shrink-0" />
+                                ) : (
+                                  <ChevronRight className="w-4 h-4 text-gray-400 shrink-0" />
+                                )
+                              ) : null}
+                              <span>{item.label}</span>
+                            </div>
+                            {isGroup && (
+                              <div className="flex flex-wrap gap-1 mt-1 pl-5">
+                                {item.members.map((m: string, idxM: number) => (
+                                  <span
+                                    key={idxM}
+                                    className="text-[9px] px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 font-semibold"
+                                  >
+                                    {m}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-6 py-3.5 text-center text-gray-500 font-semibold">{item.active_profiles}</td>
+                          <td className="px-6 py-3.5 text-center text-indigo-400 font-bold">
+                            {item.is_api_workspace && item.accounts_needed === 0 ? (
+                              <span
+                                className="text-[10px] px-2 py-0.5 bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded font-semibold"
+                                title={`Costo implícito en suscripciones Claude Max/Ultra · Ref. uso: $${Number(item.api_cost_usd || 0).toFixed(2)} USD (${item.api_calls_count || 0} llamadas este mes)`}
+                              >
+                                0 (En Max/Ultra)
+                              </span>
+                            ) : isImplicitOnly ? (
+                              <span className="text-[10px] px-2 py-0.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 rounded font-semibold" title="Costo de cuenta matriz ya incluido en el plan principal">
+                                0 (En Matriz)
+                              </span>
+                            ) : (
+                              item.accounts_needed
+                            )}
+                          </td>
+                          <td className="px-6 py-3.5 text-right text-green-600 dark:text-green-400 font-semibold">
+                            ${Math.round(item.monthly_income).toLocaleString()}
+                          </td>
+                          <td className="px-6 py-3.5 text-right text-red-650 dark:text-red-400 font-medium">
+                            <div>${Math.round(item.monthly_expense).toLocaleString()}</div>
+                            {item.is_api_workspace && item.api_cost_usd > 0 && (
+                              <div className="text-[10px] text-gray-400 font-normal">
+                                (Ref. tokens: ${Number(item.api_cost_usd).toFixed(2)} USD)
+                              </div>
+                            )}
+                          </td>
+                          <td className={`px-6 py-3.5 text-center font-bold ${marginColor}`}>
+                            {isImplicitOnly && item.monthly_refunds === 0
+                              ? '100% (Matriz)'
+                              : `${Number(item.margin_pct || 0).toFixed(1)}%`}
+                          </td>
+                          <td className={`px-6 py-3.5 text-right font-bold ${item.monthly_profit < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-brand-primary'}`}>
+                            <div>${Math.round(item.monthly_profit).toLocaleString()}</div>
+                            {item.monthly_refunds > 0 && (
+                              <div className="text-[10px] text-rose-500 dark:text-rose-400 font-medium">
+                                -${Math.round(item.monthly_refunds).toLocaleString()} reembolso{item.monthly_refunds_count > 1 ? `s (${item.monthly_refunds_count})` : ''}
+                              </div>
+                            )}
+                          </td>
+                          <td className={`px-6 py-3.5 text-right font-semibold ${item.utilidad_total < 0 ? 'text-rose-600 dark:text-rose-400' : 'dark:text-gray-300'}`}>
+                            ${Math.round(item.utilidad_total).toLocaleString()} / día
+                          </td>
+                        </tr>
+                        {isGroup && isExpanded && item.children.map((child: any, idxC: number) => {
+                          const childMarginPct = child.monthly_income > 0 ? (child.monthly_profit / child.monthly_income) * 100 : 0;
+                          const childImplicit = child.is_implicit_cost && !child.is_api_workspace;
+                          return (
+                            <tr key={`${item.key}::${child.platform}::${idxC}`} className="bg-gray-50/80 dark:bg-gray-900/40 text-[11px]">
+                              <td className="pl-4 pr-2 py-2.5 text-center text-gray-400">↳</td>
+                              <td className="px-4 py-2.5 pl-9 font-semibold text-gray-700 dark:text-gray-200 uppercase">
+                                {child.platform}
+                              </td>
+                              <td className="px-6 py-2.5 text-center text-gray-500">{child.active_profiles}</td>
+                              <td className="px-6 py-2.5 text-center text-indigo-400 font-semibold">
+                                {child.is_api_workspace ? (
+                                  <span className="text-[10px] px-1.5 py-0.5 bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded">
+                                    0 (En Max/Ultra)
+                                  </span>
+                                ) : childImplicit || child.accounts_needed === 0 ? (
+                                  <span className="text-[10px] px-1.5 py-0.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 rounded">
+                                    0 (En Matriz)
+                                  </span>
+                                ) : (
+                                  child.accounts_needed
+                                )}
+                              </td>
+                              <td className="px-6 py-2.5 text-right text-green-600/90 dark:text-green-400/90 font-medium">
+                                ${Math.round(child.monthly_income).toLocaleString()}
+                              </td>
+                              <td className="px-6 py-2.5 text-right text-red-600/90 dark:text-red-400/90 font-medium">
+                                <div>${Math.round(child.monthly_expense).toLocaleString()}</div>
+                                {child.is_api_workspace && child.api_cost_usd > 0 && (
+                                  <div className="text-[9px] text-gray-400">
+                                    (Ref. tokens: ${Number(child.api_cost_usd).toFixed(2)} USD)
+                                  </div>
+                                )}
+                              </td>
+                              <td className={`px-6 py-2.5 text-center font-semibold ${childMarginPct < 0 ? 'text-rose-500' : childMarginPct >= 25 ? 'text-green-500' : 'text-yellow-500'}`}>
+                                {childImplicit && child.monthly_refunds === 0 ? '100% (Matriz)' : `${childMarginPct.toFixed(1)}%`}
+                              </td>
+                              <td className={`px-6 py-2.5 text-right font-bold ${child.monthly_profit < 0 ? 'text-rose-500' : 'text-brand-primary/90'}`}>
+                                <div>${Math.round(child.monthly_profit).toLocaleString()}</div>
+                                {child.monthly_refunds > 0 && (
+                                  <div className="text-[9px] text-rose-500 font-medium">
+                                    -${Math.round(child.monthly_refunds).toLocaleString()} reembolso
+                                  </div>
+                                )}
+                              </td>
+                              <td className={`px-6 py-2.5 text-right ${child.utilidad_total < 0 ? 'text-rose-500' : 'text-gray-500 dark:text-gray-400'}`}>
+                                ${Math.round(child.utilidad_total).toLocaleString()} / día
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </React.Fragment>
                     );
                   })
                 )}
@@ -1161,32 +1593,35 @@ export function AccountingView({
               {totals && (
                 <tfoot>
                   <tr className="bg-gray-100 dark:bg-gray-900/60 font-bold border-t dark:border-gray-700 text-xs">
-                    <td className="px-6 py-4 dark:text-white">TOTALES CARTERA</td>
+                    <td className="pl-4 pr-2 py-4" />
+                    <td className="px-4 py-4 dark:text-white">
+                      {isTableFiltered ? `SUBTOTAL FILTRADO (${displayItems.length})` : 'TOTALES CARTERA'}
+                    </td>
                     <td className="px-6 py-4 text-center dark:text-white font-extrabold">
-                      {rows.reduce((sum, r) => sum + r.active_profiles, 0)} cupos
+                      {visibleTotals.active_profiles} cupos
                     </td>
                     <td className="px-6 py-4 text-center text-indigo-400 font-extrabold">
-                      {rows.reduce((sum: number, r: any) => sum + (r.is_implicit_cost || r.is_api_workspace ? 0 : (r.accounts_needed ?? Math.ceil(r.active_profiles / 5))), 0)} cuentas
+                      {visibleTotals.accounts_needed} cuentas
                     </td>
                     <td className="px-6 py-4 text-right text-green-600 dark:text-green-400 font-extrabold">
-                      ${Math.round(totals.mensual_ingreso).toLocaleString()}
+                      ${Math.round(visibleTotals.monthly_income).toLocaleString()}
                     </td>
                     <td className="px-6 py-4 text-right text-red-650 dark:text-red-400 font-extrabold">
-                      ${Math.round(totals.mensual_egreso).toLocaleString()}
+                      ${Math.round(visibleTotals.monthly_expense).toLocaleString()}
                     </td>
                     <td className="px-6 py-4 text-center text-brand-primary font-extrabold">
-                      {totals.porcentaje_utilidad.toFixed(0)}%
+                      {visibleTotals.margin_pct.toFixed(1)}%
                     </td>
                     <td className="px-6 py-4 text-right text-brand-primary font-extrabold">
-                      <div>${Math.round(totals.mensual_utilidad - monthlyRefunds).toLocaleString()}</div>
-                      {monthlyRefunds > 0 && (
+                      <div>${Math.round(visibleTotals.monthly_profit).toLocaleString()}</div>
+                      {visibleTotals.monthly_refunds > 0 && (
                         <div className="text-[10px] text-rose-500 dark:text-rose-400 font-medium">
-                          Reembolsos: -${Math.round(monthlyRefunds).toLocaleString()}
+                          Reembolsos: -${Math.round(visibleTotals.monthly_refunds).toLocaleString()}
                         </div>
                       )}
                     </td>
                     <td className="px-6 py-4 text-right text-brand-primary font-extrabold">
-                      ${Math.round(totals.utilidad_total - (monthlyRefunds / 30)).toLocaleString()} / día
+                      ${Math.round(visibleTotals.utilidad_total).toLocaleString()} / día
                     </td>
                   </tr>
                 </tfoot>
