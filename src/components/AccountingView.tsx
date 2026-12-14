@@ -1062,9 +1062,9 @@ export function AccountingView({
                           {fam.is_api_workspace ? (
                             <span
                               className="text-[10px] px-2 py-0.5 bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded font-semibold"
-                              title={`Consumo API Anthropic: $${Number(fam.api_cost_usd || 0).toFixed(2)} USD (${fam.api_calls_count || 0} llamadas este mes)`}
+                              title={`Costo implícito en suscripciones Claude Max/Ultra · Ref. uso: $${Number(fam.api_cost_usd || 0).toFixed(2)} USD (${fam.api_calls_count || 0} llamadas este mes)`}
                             >
-                              API Web
+                              0 (En Max/Ultra)
                             </span>
                           ) : (
                             fam.accounts_needed
@@ -1077,7 +1077,7 @@ export function AccountingView({
                           <div>${Math.round(fam.monthly_expense).toLocaleString()}</div>
                           {fam.is_api_workspace && fam.api_cost_usd > 0 && (
                             <div className="text-[10px] text-gray-400 font-normal">
-                              (${Number(fam.api_cost_usd).toFixed(2)} USD API)
+                              (Ref. tokens: ${Number(fam.api_cost_usd).toFixed(2)} USD)
                             </div>
                           )}
                         </td>
@@ -1112,9 +1112,9 @@ export function AccountingView({
                         {row.is_api_workspace ? (
                           <span
                             className="text-[10px] px-2 py-0.5 bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded font-semibold"
-                            title={`Consumo API Anthropic: $${Number(row.api_cost_usd || 0).toFixed(2)} USD (${row.api_calls_count || 0} llamadas este mes)`}
+                            title={`Costo implícito en suscripciones Claude Max/Ultra · Ref. uso: $${Number(row.api_cost_usd || 0).toFixed(2)} USD (${row.api_calls_count || 0} llamadas este mes)`}
                           >
-                            API Web
+                            0 (En Max/Ultra)
                           </span>
                         ) : row.is_implicit_cost || row.accounts_needed === 0 ? (
                           <span className="text-[10px] px-2 py-0.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 rounded font-semibold" title="Costo de cuenta matriz ya incluido en el plan principal">
@@ -1131,7 +1131,7 @@ export function AccountingView({
                         <div>${Math.round(rowMonthlyExpense).toLocaleString()}</div>
                         {row.is_api_workspace && row.api_cost_usd > 0 && (
                           <div className="text-[10px] text-gray-400 font-normal">
-                            (${Number(row.api_cost_usd).toFixed(2)} USD API)
+                            (Ref. tokens: ${Number(row.api_cost_usd).toFixed(2)} USD)
                           </div>
                         )}
                       </td>
