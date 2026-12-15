@@ -20,12 +20,13 @@ except:
     except:
         uhashlib = None
 
-FW_VERSION = "2.8.5"
+FW_VERSION = "2.8.6"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
-C_BAR  = 0x0928
-C_CYAN = 0x06DB
+C_BAR  = 0x10E5
+C_CYAN = 0x4F3D
+C_TEAL = 0x3DB7
 C_RED  = 0xF800
 C_GRY  = 0x8410
 C_YEL  = 0xFFE0
@@ -245,17 +246,18 @@ def draw_centered_str(y, text, fg, bg, scale=1):
     x = max(4, (320 - w) // 2)
     draw_str(x, y, text, fg, bg, scale)
 
-def draw_sheerit_logo(start_x, start_y):
+def draw_sheerit_logo(start_x, start_y, bg_col=C_BG):
     try:
         raw = ubinascii.a2b_base64(LOGO_RLE)
-        color_map = {0: C_BG, 1: C_INK, 2: C_CYAN}
+        fg_col = C_BG if bg_col == C_BAR else C_INK
+        color_map = {0: bg_col, 1: fg_col, 2: C_CYAN}
         cur_x = start_x
         cur_y = start_y
         end_x = start_x + 80
         buf = bytearray()
         for i in range(0, len(raw), 2):
             count = raw[i]
-            c_val = color_map.get(raw[i + 1], C_BG)
+            c_val = color_map.get(raw[i + 1], bg_col)
             hi, lo = (c_val >> 8) & 0xFF, c_val & 0xFF
             pix = bytearray([hi, lo])
             for _ in range(count):
@@ -271,14 +273,21 @@ def draw_sheerit_logo(start_x, start_y):
         pass
 
 def show_splash():
-    fill_rect(0, 0, 319, 479, C_BG)
-    fill_rect(0, 0, 319, 6, C_CYAN)
+    try:
+        lcd.lcd_clear(C_BAR)
+    except:
+        fill_rect(0, 0, 319, 479, C_BAR)
+    fill_rect(0, 0, 319, 5, C_CYAN)
     fill_rect(0, 474, 319, 479, C_CYAN)
-    draw_sheerit_logo(120, 140)
-    draw_centered_str(240, "SHEERIT", C_BAR, C_BG, scale=3)
-    draw_centered_str(285, "SHEERIT.CO", C_CYAN, C_BG, scale=1)
-    draw_centered_str(315, "INICIANDO SISTEMA...", C_GRY, C_BG, scale=1)
-    utime.sleep_ms(400)
+    draw_sheerit_logo(120, 130, bg_col=C_BAR)
+    draw_centered_str(232, "SHEERIT", C_CYAN, C_BAR, scale=3)
+    draw_centered_str(278, "SHEERIT.CO", C_BG, C_BAR, scale=1)
+    draw_centered_str(308, "INICIANDO...", C_TEAL, C_BAR, scale=1)
+    try: lcd.lcd_display_on()
+    except: pass
+    try: lcd.lcd_brightness(2)
+    except: pass
+    utime.sleep_ms(600)
 
 def save_config():
     try:
@@ -445,7 +454,7 @@ def _render_screen_locked(cfg):
     fill_rect(0, 0, 319, 479, C_BG)
     _update_header_locked(vol)
     fill_rect(0, 440, 319, 479, C_BAR)
-    fill_rect(10, 435, 309, 437, C_RED)
+    fill_rect(0, 436, 319, 439, C_CYAN)
     draw_centered_str(452, "SHEERIT.CO", C_BG, C_BAR, scale=1)
 
     is_ready = cfg.get("configured", False)
@@ -468,20 +477,20 @@ def _render_screen_locked(cfg):
             draw_qr_hex(q_rows, q_size, center_y=90)
             draw_centered_str(305, p_key, C_INK, C_BG, scale=2)
             draw_centered_str(345, "PAGOS NEQUI Y BRE-B", C_INK, C_BG, scale=1)
-            draw_centered_str(370, "COMERCIO VERIFICADO", C_RED, C_BG, scale=1)
+            draw_centered_str(370, "COMERCIO VERIFICADO", C_TEAL, C_BG, scale=1)
             draw_centered_str(395, "ESCANEAME PARA PAGAR", C_INK, C_BG, scale=1)
     else:
-        draw_centered_str(50, "CONFIGURA TU SOUNDBOX", C_RED, C_BG, scale=2)
+        draw_centered_str(50, "CONFIGURA TU SOUNDBOX", C_BAR, C_BG, scale=2)
         act_rows = cfg.get("activation_qr_rows_hex", [])
         act_size = cfg.get("activation_qr_size", 0)
         if act_rows and act_size:
             draw_qr_hex(act_rows, act_size, center_y=85)
         else:
             draw_qr(73, 85, scale=6, fg=C_INK, bg=C_BG)
-        draw_centered_str(275, "VINCULA EN SHEERIT.CO", C_BAR, C_BG, scale=1)
+        draw_centered_str(275, "VINCULA EN SHEERIT.CO", C_TEAL, C_BG, scale=1)
         draw_centered_str(305, "ESCANEA CON TU CELULAR", C_INK, C_BG, scale=1)
         draw_centered_str(345, "ID: " + imei, C_INK, C_BG, scale=1)
-        draw_centered_str(375, "LISTO PARA ACTIVAR", C_RED, C_BG, scale=1)
+        draw_centered_str(375, "LISTO PARA ACTIVAR", C_TEAL, C_BG, scale=1)
     if (not wifi_connected) and get_signal_csq() <= 0:
         draw_centered_str(416, "MANTEN M PARA WIFI", C_RED, C_BG, scale=1)
 
@@ -1665,10 +1674,10 @@ def run_wifi_portal(welcome=False):
         draw_centered_str(276, "RED: SHEERIT-WIFI", C_BAR, C_BG, scale=1)
         draw_centered_str(298, "CLAVE: 12345678", C_GRY, C_BG, scale=1)
         draw_centered_str(330, "2. ABRE EN NAVEGADOR:", C_INK, C_BG, scale=1)
-        draw_centered_str(354, "192.168.4.1", C_RED, C_BG, scale=2)
+        draw_centered_str(354, "192.168.4.1", C_TEAL, C_BG, scale=2)
         draw_centered_str(404, "BOTON = SALIR", C_GRY, C_BG, scale=1)
         fill_rect(0, 440, 319, 479, C_BAR)
-        fill_rect(10, 435, 309, 437, C_RED)
+        fill_rect(0, 436, 319, 439, C_CYAN)
         draw_centered_str(452, "SHEERIT.CO", C_BG, C_BAR, scale=1)
     finally:
         ui_lock.release()
@@ -2183,8 +2192,7 @@ def run_main():
         1, 1, 0x05,
         0, 0, 0x20,
         0, 0, 0x13,
-        0, 0, 0x29,
-        2, 0, 50
+        2, 0, 20
     ])
     inv = bytearray([0x2A, 0x2B, 0x2C])
     on = bytearray([0x29])
@@ -2192,7 +2200,10 @@ def run_main():
 
     lcd = LCD()
     lcd.lcd_init(st7789_init, 320, 480, 13000, 1, 4, 0, inv, on, off, None)
-    lcd.lcd_brightness(2)
+    try: lcd.lcd_brightness(0)
+    except: pass
+    try: lcd.lcd_display_off()
+    except: pass
 
     try:
         import modem
