@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  ExternalLink,
   Film,
   Flame,
   Heart,
@@ -36,20 +37,38 @@ interface VideoExampleItem {
   category: Exclude<VideoCategoryFilter, 'all'>;
   angle: string;
   whatsappPrompt: string;
+  youtubeUrl?: string;
 }
 
 export const VIDEO_EXAMPLES: VideoExampleItem[] = [
+  {
+    id: 'anime_videojuego_9x16',
+    title: 'Serie Anime / Videojuego Interactivo 9:16',
+    shortTitle: 'Anime Videojuego 9:16',
+    subtitle: 'Episodios interactivos estilo anime-videojuego con decisiones A/B para redes',
+    badge: 'Vertical 9:16 • Anime & Gaming',
+    videoSrc: '/videos_demos/anime-videojuego-9x16.mp4',
+    posterSrc: '/videos_demos/anime-videojuego-9x16.jpg',
+    aspect: '9:16',
+    planId: 2501,
+    planName: 'Reel Viral / Anime / Regalo (Pago Único)',
+    price: 10000,
+    priceLabel: '$10.000 COP',
+    category: 'pareja_10k',
+    angle: 'Episodios interactivos estilo anime-videojuego con decisiones A/B ideales para TikTok, Shorts y canales virales.',
+    whatsappPrompt: 'Hola Sheerit! Quiero pedir una *Serie Anime / Videojuego 9:16* ($10.000 COP pago único) como el ejemplo de TikTok/Shorts.'
+  },
   {
     id: 'reel_pareja_9x16',
     title: 'Reel de Pareja 9:16 (Romántico / Aniversario)',
     shortTitle: 'Reel de Pareja 9:16',
     subtitle: 'Ideal para estados de WhatsApp, Instagram Reels y aniversarios',
-    badge: 'Vertical 9:16 • Más Popular',
+    badge: 'Vertical 9:16 • Regalo Pareja',
     videoSrc: '/videos_demos/reel-pareja-9x16.mp4',
     posterSrc: '/videos_demos/reel-pareja-9x16.jpg',
     aspect: '9:16',
     planId: 2501,
-    planName: 'Reel de Pareja / Regalo (Pago Único)',
+    planName: 'Reel Viral / Anime / Regalo (Pago Único)',
     price: 10000,
     priceLabel: '$10.000 COP',
     category: 'pareja_10k',
@@ -57,21 +76,38 @@ export const VIDEO_EXAMPLES: VideoExampleItem[] = [
     whatsappPrompt: 'Hola Sheerit! Quiero pedir un *Reel de Pareja 9:16* ($10.000 COP pago único) como el ejemplo de pareja.'
   },
   {
-    id: 'niebla_lenta_9x16',
-    title: 'Lyric Reel 9:16 — Niebla Lenta',
-    shortTitle: 'Lyric Reel 9:16',
-    subtitle: 'Letra sincronizada con estética nocturna vertical para TikTok e IG',
-    badge: 'Vertical 9:16 • Lyric Reel',
-    videoSrc: '/videos_demos/niebla-lenta-9x16.mp4',
-    posterSrc: '/videos_demos/niebla-lenta-9x16.jpg',
+    id: 'comercial_3d_9x16',
+    title: 'Comercial / Story 3D para Marcas y Apps 9:16',
+    shortTitle: 'Comercial 3D 9:16',
+    subtitle: 'Presenta tu marca, app o producto con animación 3D de alto impacto',
+    badge: 'Marcas & Apps • 3D Vertical',
+    videoSrc: '/videos_demos/comercial-3d-9x16.mp4',
+    posterSrc: '/videos_demos/comercial-3d-9x16.jpg',
     aspect: '9:16',
-    planId: 2501,
-    planName: 'Reel de Pareja / Regalo (Pago Único)',
-    price: 10000,
-    priceLabel: '$10.000 COP',
-    category: 'pareja_10k',
-    angle: 'Clip vertical con letra animada ideal para dedicar canciones o promocionar temas en Reels.',
-    whatsappPrompt: 'Hola Sheerit! Quiero pedir un *Lyric Reel 9:16* como el ejemplo de Niebla Lenta ($10.000 COP pago único).'
+    planId: 2502,
+    planName: 'Comercial 3D / Historia / Canción (Pago Único)',
+    price: 35000,
+    priceLabel: '$35.000 COP',
+    category: 'cancion_35k',
+    angle: 'Anuncio o historia animada en 3D para presentar tu app, negocio o producto con impacto visual en redes.',
+    whatsappPrompt: 'Hola Sheerit! Quiero pedir un *Comercial / Story 3D 9:16* ($35.000 COP pago único) para mi marca o app.'
+  },
+  {
+    id: 'cinematica_juego_3d',
+    title: 'Cinemática 3D para Videojuegos e Intros',
+    shortTitle: 'Cinemática 3D Gaming',
+    subtitle: 'Escenas 3D con iluminación neón para tráilers e intros de canal',
+    badge: 'Videojuegos • Cinemática 3D',
+    videoSrc: '/videos_demos/cinematica-juego-3d.mp4',
+    posterSrc: '/videos_demos/cinematica-juego-3d.jpg',
+    aspect: '16:9',
+    planId: 2502,
+    planName: 'Comercial 3D / Historia / Canción (Pago Único)',
+    price: 35000,
+    priceLabel: '$35.000 COP',
+    category: 'cancion_35k',
+    angle: 'Escena cinematográfica 3D original para tráilers de videojuegos indie, intros de canal o lanzamientos digitales.',
+    whatsappPrompt: 'Hola Sheerit! Quiero pedir una *Cinemática 3D Gaming* ($35.000 COP pago único) como el ejemplo 3D.'
   },
   {
     id: 'madrugada_romantica',
@@ -83,7 +119,7 @@ export const VIDEO_EXAMPLES: VideoExampleItem[] = [
     posterSrc: '/videos_demos/madrugada-romantica.jpg',
     aspect: '16:9',
     planId: 2502,
-    planName: 'Canción + Video Personalizado (Pago Único)',
+    planName: 'Comercial 3D / Historia / Canción (Pago Único)',
     price: 35000,
     priceLabel: '$35.000 COP',
     category: 'cancion_35k',
@@ -91,38 +127,22 @@ export const VIDEO_EXAMPLES: VideoExampleItem[] = [
     whatsappPrompt: 'Hola Sheerit! Quiero pedir el paquete *Canción + Video* ($35.000 COP) estilo Te Voy a Querer Igual.'
   },
   {
-    id: 'vamonos_pal_rio',
-    title: 'Vámonos pal Río (Tropical / Regalo Alegre)',
-    shortTitle: 'Tropical / Regalo Alegre',
-    subtitle: 'Ritmo sabroso, vibra positiva y escenas coloridas para celebrar',
-    badge: 'Canción + Video • Tropical',
-    videoSrc: '/videos_demos/vamonos-pal-rio.mp4',
-    posterSrc: '/videos_demos/vamonos-pal-rio.jpg',
+    id: 'futbol_de_calle_live',
+    title: 'Fútbol de Calle (Videoclip Live-Action 90s)',
+    shortTitle: 'Live-Action 90s (Tu Rostro)',
+    subtitle: 'Videoclip o cortometraje live-action con consistencia facial real en cada plano',
+    badge: 'Producción Full • Consistencia Real',
+    videoSrc: '/videos_demos/futbol-de-calle-live.mp4',
+    posterSrc: '/videos_demos/futbol-de-calle-live.jpg',
     aspect: '16:9',
-    planId: 2502,
-    planName: 'Canción + Video Personalizado (Pago Único)',
-    price: 35000,
-    priceLabel: '$35.000 COP',
-    category: 'cancion_35k',
-    angle: 'Canción alegre y bailable hecha a medida para cumpleaños, paseos o regalos con humor.',
-    whatsappPrompt: 'Hola Sheerit! Quiero pedir el paquete *Canción + Video* ($35.000 COP) estilo Vámonos pal Río.'
-  },
-  {
-    id: 'la_mantenida_lyric',
-    title: 'La Mantenida (Lyric Video Popular / Despecho)',
-    shortTitle: 'Lyric Video Popular',
-    subtitle: 'Estilo musical popular/regional con subtítulos al ritmo del tema',
-    badge: 'Lyric Video • Popular',
-    videoSrc: '/videos_demos/la-mantenida-lyric.mp4',
-    posterSrc: '/videos_demos/la-mantenida-lyric.jpg',
-    aspect: '16:9',
-    planId: 2502,
-    planName: 'Canción + Video Personalizado (Pago Único)',
-    price: 35000,
-    priceLabel: '$35.000 COP',
-    category: 'cancion_35k',
-    angle: 'Letra personalizada sobre tu propia anécdota o tema popular lista para compartir y cantar.',
-    whatsappPrompt: 'Hola Sheerit! Quiero pedir el paquete *Canción + Video* ($35.000 COP) estilo Lyric Video Popular.'
+    planId: 2503,
+    planName: 'Videoclip Live-Action / Producción Full (Pago Único)',
+    price: 95000,
+    priceLabel: '$95.000 COP',
+    category: 'artista_95k',
+    angle: 'Videoclip o cortometraje live-action 1080p manteniendo tu rostro real en cada escena, listo para YouTube y TikTok.',
+    whatsappPrompt: 'Hola Sheerit! Quiero el paquete *Videoclip Live-Action / Producción Full* ($95.000 COP) con consistencia de rostro como Fútbol de Calle.',
+    youtubeUrl: 'https://youtu.be/w0zU0-MXQA0'
   },
   {
     id: 'pelaita_arrepentida',
@@ -134,29 +154,12 @@ export const VIDEO_EXAMPLES: VideoExampleItem[] = [
     posterSrc: '/videos_demos/pelaita-arrepentida.jpg',
     aspect: '16:9',
     planId: 2503,
-    planName: 'Videoclip Toon 2D / Artistas (Pago Único)',
+    planName: 'Videoclip Live-Action / Producción Full (Pago Único)',
     price: 95000,
     priceLabel: '$95.000 COP',
     category: 'artista_95k',
     angle: 'Videoclip completo con narrativa urbana y cortes rítmicos pensado para lanzamientos en YouTube.',
     whatsappPrompt: 'Hola Sheerit! Soy artista y quiero el paquete *Videoclip de $95.000 COP* estilo Pelaita Arrepentida.'
-  },
-  {
-    id: 'la_luna_es_blanca',
-    title: 'La Luna es Blanca (Videoclip Balada Cine)',
-    shortTitle: 'Videoclip Balada Cine',
-    subtitle: 'Iluminación nocturna cinematográfica para baladas y temas acústicos',
-    badge: 'Artistas • Balada Cine',
-    videoSrc: '/videos_demos/la-luna-es-blanca.mp4',
-    posterSrc: '/videos_demos/la-luna-es-blanca.jpg',
-    aspect: '16:9',
-    planId: 2503,
-    planName: 'Videoclip Toon 2D / Artistas (Pago Único)',
-    price: 95000,
-    priceLabel: '$95.000 COP',
-    category: 'artista_95k',
-    angle: 'Estética visual de película con dirección de escena emotiva para sencillos románticos o baladas.',
-    whatsappPrompt: 'Hola Sheerit! Quiero el paquete *Videoclip de $95.000 COP* con estética cinematográfica como La Luna es Blanca.'
   },
   {
     id: 'surreal_animado',
@@ -168,7 +171,7 @@ export const VIDEO_EXAMPLES: VideoExampleItem[] = [
     posterSrc: '/videos_demos/surreal-animado.jpg',
     aspect: '16:9',
     planId: 2503,
-    planName: 'Videoclip Toon 2D / Artistas (Pago Único)',
+    planName: 'Videoclip Live-Action / Producción Full (Pago Único)',
     price: 95000,
     priceLabel: '$95.000 COP',
     category: 'artista_95k',
@@ -192,50 +195,50 @@ interface VideoPackage {
 const VIDEO_PACKAGES: VideoPackage[] = [
   {
     planId: 2501,
-    name: 'Reel de Pareja / Regalo',
+    name: 'Reel Viral / Anime / Regalo',
     tag: 'Más vendido • Pago Único',
     priceLabel: '$10.000 COP',
-    description: 'Sorprende a tu pareja, cumpleañero o fecha especial con un reel listo para estados y redes.',
+    description: 'Ideal para episodios estilo anime-videojuego, contenido para TikTok/Reels o un regalo romántico con tus fotos.',
     features: [
-      'Reel vertical 9:16 u horizontal HD de 15 a 25 segundos',
-      'Personalizado con tus fotos, nombres, fechas y frase especial',
-      'Música de fondo o canción favorita sincronizada',
+      'Clip vertical 9:16 u horizontal HD listo para TikTok, Reels y Shorts',
+      'Estilo anime/videojuego con decisiones A/B o dedicatoria personalizada',
+      'Subtítulos dinámicos, efectos de sonido y música sincronizada',
       'Pago único por Nequi / Bre-V / PSE • Sin suscripciones'
     ],
     highlighted: true,
-    exampleId: 'reel_pareja_9x16',
-    whatsappText: 'Hola Sheerit! Quiero un *Reel de Pareja / Regalo por $10.000 COP* (pago único).'
+    exampleId: 'anime_videojuego_9x16',
+    whatsappText: 'Hola Sheerit! Quiero un *Reel Viral / Anime / Regalo por $10.000 COP* (pago único).'
   },
   {
     planId: 2502,
-    name: 'Canción + Video Personalizado',
-    tag: 'Regalo Inolvidable',
+    name: 'Comercial 3D / Historia / Canción',
+    tag: 'Marcas & Regalos',
     priceLabel: '$35.000 COP',
-    description: 'Creamos una canción original con tu historia real y un video animado/cinemático al ritmo.',
+    description: 'Comerciales 3D para marcas o apps, cinemáticas para videojuegos indie o una canción + video con tu historia.',
     features: [
-      'Letra y canción 100% original con anécdotas de ustedes',
-      'Video animado estilo Diorama / Toon 2D / Cinema al beat',
-      'Entrega en archivo de video MP4 HD + audio MP3 aparte',
-      'Pago único • Ideal para aniversarios y pedidas'
+      'Comercial 3D animado para tu negocio/app o canción 100% original',
+      'Escenas estilo Cinemática 3D Gaming, Diorama 2D o Anime al ritmo',
+      'Entrega en MP4 HD + versión lista para redes o audio aparte',
+      'Pago único • Ideal para lanzamientos, marcas o fechas especiales'
     ],
     highlighted: false,
-    exampleId: 'madrugada_romantica',
-    whatsappText: 'Hola Sheerit! Quiero el paquete *Canción + Video Personalizado de $35.000 COP*.'
+    exampleId: 'comercial_3d_9x16',
+    whatsappText: 'Hola Sheerit! Quiero el paquete *Comercial 3D / Historia / Canción de $35.000 COP*.'
   },
   {
     planId: 2503,
-    name: 'Videoclip Toon 2D / Artistas',
-    tag: 'Lanzamiento Musical',
+    name: 'Videoclip Live-Action / Producción Full',
+    tag: 'Consistencia Real • 1080p',
     priceLabel: '$95.000 COP',
-    description: 'Para cantantes y proyectos musicales que buscan un visual completo sin pagar millones.',
+    description: 'Producción completa con consistencia real de tu rostro o personaje en estilo live-action 90s, cine o animación.',
     features: [
-      'Videoclip completo estilo Toon 2D / Diorama sincronizado a tu tema',
-      'Escenas con consistencia de personaje y cortes rítmicos',
-      'Master 1080p horizontal + 1 clip vertical 9:16 para Reels/TikTok',
-      'Pago único • Envías tu MP3 y recibes el video terminado'
+      'Consistencia real de tu rostro o personaje escena por escena',
+      'Estética Live-Action 90s, cine urbano o animación surreal sincronizada',
+      'Master 1080p horizontal (YouTube) + 1 clip vertical 9:16 para TikTok',
+      'Pago único • Envías tu canción, guion o fotos y recibes el máster'
     ],
-    exampleId: 'pelaita_arrepentida',
-    whatsappText: 'Hola Sheerit! Soy artista y quiero el paquete *Videoclip Toon 2D de $95.000 COP*.'
+    exampleId: 'futbol_de_calle_live',
+    whatsappText: 'Hola Sheerit! Quiero el paquete *Videoclip Live-Action / Producción Full de $95.000 COP*.'
   }
 ];
 
@@ -532,6 +535,17 @@ function VideoExampleCard({
           <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
             {example.angle}
           </p>
+          {example.youtubeUrl && (
+            <a
+              href={example.youtubeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:underline"
+            >
+              <ExternalLink className="w-3 h-3" />
+              Ver video completo en YouTube
+            </a>
+          )}
         </div>
       </div>
 
@@ -574,10 +588,10 @@ export function VideoExamplesHomeStrip({ onOpenFullPage }: { onOpenFullPage: () 
             <span>NUEVO • PAGO ÚNICO SIN SUSCRIPCIÓN</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white tracking-tight">
-            🎬 Reels de Pareja y Videos IA desde $10.000 COP
+            🎬 Videos IA: Anime, Comerciales 3D, Reels y Videoclips desde $10.000 COP
           </h2>
           <p className="text-sm text-gray-600 dark:text-gray-300">
-            Mira ejemplos reales hechos por nuestro estudio. Mándanos tus fotos, historia o idea por WhatsApp, paga por Nequi o PSE y recibe tu video listo para sorprender.
+            Desde episodios estilo anime-videojuego y comerciales 3D hasta regalos de pareja y videoclips con tu rostro real. Mándanos tu idea, fotos o canción por WhatsApp y recíbelo listo.
           </p>
         </div>
 
@@ -616,7 +630,7 @@ export function VideoReelsShowcasePage({ onNavigateHome }: { onNavigateHome: () 
   const { getWaLink } = useWhatsAppContact();
 
   const [categoryFilter, setCategoryFilter] = useState<VideoCategoryFilter>('all');
-  const [occasion, setOccasion] = useState('Aniversario / Pareja');
+  const [occasion, setOccasion] = useState('Serie Anime / Videojuego (TikTok / Shorts)');
   const [selectedStyleId, setSelectedStyleId] = useState<string>(VIDEO_EXAMPLES[0].id);
   const [customIdea, setCustomIdea] = useState('');
 
@@ -665,14 +679,14 @@ export function VideoReelsShowcasePage({ onNavigateHome }: { onNavigateHome: () 
               </div>
 
               <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-tight">
-                Reels de Pareja, Canciones y Videoclips IA{' '}
+                Series Anime, Comerciales 3D, Reels y Videoclips IA{' '}
                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-rose-400 to-amber-300">
                   desde $10.000 COP
                 </span>
               </h1>
 
               <p className="text-sm sm:text-base text-gray-200 max-w-2xl leading-relaxed">
-                Sin pagar suscripciones en dólares ni pelearte con prompts difíciles. Nos mandas tus fotos, dedicatoria o canción por WhatsApp y nosotros te entregamos el video listo para sorprender.
+                Sin pagar suscripciones en dólares ni pelearte con prompts difíciles. Producimos historias interactivas estilo anime/videojuego, comerciales 3D para marcas/apps, regalos de pareja y videoclips con tu rostro real.
               </p>
 
               <div className="flex flex-wrap gap-3 pt-1">
@@ -691,7 +705,7 @@ export function VideoReelsShowcasePage({ onNavigateHome }: { onNavigateHome: () 
                   data-track-name="Videos Hero: Agregar Reel 10k"
                   className="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-sm backdrop-blur-md transition-all cursor-pointer"
                 >
-                  Pedir Reel de Pareja ($10.000)
+                  Pedir Reel / Anime ($10.000)
                 </button>
               </div>
             </div>
@@ -735,9 +749,9 @@ export function VideoReelsShowcasePage({ onNavigateHome }: { onNavigateHome: () 
           <div className="flex flex-wrap gap-2">
             {[
               { id: 'all', label: `Todos (${VIDEO_EXAMPLES.length})` },
-              { id: 'pareja_10k', label: '❤️ Pareja / Regalo $10k' },
-              { id: 'cancion_35k', label: '🎵 Canción + Video $35k' },
-              { id: 'artista_95k', label: '🎬 Videoclips Artistas $95k' }
+              { id: 'pareja_10k', label: '⚡ Reels & Anime $10k' },
+              { id: 'cancion_35k', label: '🚀 Marcas, 3D & Regalos $35k' },
+              { id: 'artista_95k', label: '🎬 Live-Action & Videoclips $95k' }
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -882,10 +896,11 @@ export function VideoReelsShowcasePage({ onNavigateHome }: { onNavigateHome: () 
                 onChange={(e) => setOccasion(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-rose-500"
               >
-                <option value="Aniversario / Pareja">❤️ Aniversario / Pareja</option>
-                <option value="Cumpleaños">🎂 Cumpleaños</option>
-                <option value="Pedida / Sorpresa Romántica">💍 Pedida / Sorpresa Romántica</option>
-                <option value="Artista / Canción Musical">🎤 Artista / Canción Musical</option>
+                <option value="Serie Anime / Videojuego (TikTok / Shorts)">🎮 Serie Anime / Videojuego (TikTok / Shorts)</option>
+                <option value="Comercial / Story 3D para Marca o App">🚀 Comercial / Story 3D para Marca o App</option>
+                <option value="Aniversario / Pareja / Regalo">❤️ Aniversario / Pareja / Regalo</option>
+                <option value="Videoclip Musical / Artista">🎤 Videoclip Musical / Artista</option>
+                <option value="Cinemática Gaming / Intro de Canal">🎬 Cinemática Gaming / Intro de Canal</option>
               </select>
             </div>
 

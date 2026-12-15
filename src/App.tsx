@@ -829,10 +829,29 @@ function AppContent() {
       });
   }, []);
   
-  // Filter platforms based on search term
-  const filteredPlatforms = platforms.filter(platform => 
-    platform.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  // Filter platforms based on search term, promote Claude near top, and place Video card at the end
+  const filteredPlatforms = (() => {
+    const matches = platforms.filter(platform =>
+      platform.name.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+    const isVideoItem = (name: string) => {
+      const n = name.toLowerCase();
+      return n.includes('reel') || n.includes('videos ia');
+    };
+    const isClaudeItem = (name: string) => name.toLowerCase().includes('claude');
+
+    const videoCards = matches.filter(p => isVideoItem(p.name));
+    const claudeCards = matches.filter(p => !isVideoItem(p.name) && isClaudeItem(p.name));
+    const rest = matches.filter(p => !isVideoItem(p.name) && !isClaudeItem(p.name));
+
+    if (claudeCards.length > 0) {
+      const chatGptIdx = rest.findIndex(p => p.name.toLowerCase().includes('chatgpt'));
+      const insertIdx = chatGptIdx >= 0 ? chatGptIdx + 1 : Math.min(2, rest.length);
+      rest.splice(insertIdx, 0, ...claudeCards);
+    }
+
+    return [...rest, ...videoCards];
+  })();
 
   const { addToCombo, setIsComboOpen, clearCombo, isComboOpen } = useComboCart();
 

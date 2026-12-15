@@ -1,7 +1,34 @@
 // sheeritpage/src/components/PlatformCard.tsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useComboCart } from '../hooks/useComboCart';
 import { useCurrency } from '../hooks/useCurrency';
+
+const VIDEO_CARD_PREVIEWS = [
+  {
+    label: 'Anime Videojuego 9:16',
+    src: '/videos_demos/anime-videojuego-9x16.mp4',
+    poster: '/videos_demos/anime-videojuego-9x16.jpg',
+    aspect: '9:16' as const
+  },
+  {
+    label: 'Live-Action 90s (Tu Rostro)',
+    src: '/videos_demos/futbol-de-calle-live.mp4',
+    poster: '/videos_demos/futbol-de-calle-live.jpg',
+    aspect: '16:9' as const
+  },
+  {
+    label: 'Comercial 3D 9:16',
+    src: '/videos_demos/comercial-3d-9x16.mp4',
+    poster: '/videos_demos/comercial-3d-9x16.jpg',
+    aspect: '9:16' as const
+  },
+  {
+    label: 'Cinemática 3D Gaming',
+    src: '/videos_demos/cinematica-juego-3d.mp4',
+    poster: '/videos_demos/cinematica-juego-3d.jpg',
+    aspect: '16:9' as const
+  }
+];
 
 interface Plan { 
   id: number; 
@@ -182,10 +209,38 @@ export function PlatformCard({
   };
 
   const [imgSrc, setImgSrc] = useState(() => getFallbackImage(name, image));
+  const [activeVideoIdx, setActiveVideoIdx] = useState(0);
+  const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
 
   useEffect(() => {
     setImgSrc(getFallbackImage(name, image));
   }, [name, image]);
+
+  useEffect(() => {
+    if (!isVideoProduct) return;
+    const interval = setInterval(() => {
+      setActiveVideoIdx((prev) => (prev + 1) % VIDEO_CARD_PREVIEWS.length);
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [isVideoProduct]);
+
+  useEffect(() => {
+    if (!isVideoProduct) return;
+    videoRefs.current.forEach((vid, idx) => {
+      if (!vid) return;
+      vid.muted = true;
+      if (idx === activeVideoIdx) {
+        try {
+          vid.currentTime = 0;
+        } catch {
+          // Ignore seek errors before metadata loads
+        }
+        vid.play().catch(() => {});
+      } else {
+        vid.pause();
+      }
+    });
+  }, [isVideoProduct, activeVideoIdx]);
 
   return (
     <div 
@@ -220,25 +275,79 @@ export function PlatformCard({
         )}
       </div>
 
-      {/* Header Banner Background */}
-      <div className="relative h-32 bg-slate-900 flex-shrink-0 overflow-hidden">
-        <div 
-          className="absolute inset-0 bg-cover bg-center opacity-30 blur-sm scale-110" 
-          style={{ backgroundImage: imgSrc ? `url(${imgSrc})` : 'none' }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-900/40 to-transparent" />
-      </div>
+      {isVideoProduct ? (
+        <div
+          onClick={() => window.dispatchEvent(new CustomEvent('open-videos-page'))}
+          title="Ver todos los estilos de videos con audio en /videos"
+          className="relative h-48 bg-slate-950 flex-shrink-0 overflow-hidden cursor-pointer group"
+        >
+          {VIDEO_CARD_PREVIEWS.map((preview, idx) => (
+            <video
+              key={preview.src}
+              ref={(el) => {
+                videoRefs.current[idx] = el;
+              }}
+              src={preview.src}
+              poster={preview.poster}
+              muted
+              autoPlay={idx === activeVideoIdx}
+              loop
+              playsInline
+              preload="auto"
+              className={`absolute inset-0 w-full h-full transition-opacity duration-500 ${
+                preview.aspect === '9:16'
+                  ? 'object-contain bg-gradient-to-b from-slate-950 via-purple-950/40 to-slate-950'
+                  : 'object-cover'
+              } ${idx === activeVideoIdx ? 'opacity-100 z-[1]' : 'opacity-0 z-0 pointer-events-none'}`}
+            />
+          ))}
 
-      <div className="absolute top-8 left-1/2 transform -translate-x-1/2 z-10">
-        <img 
-          src={imgSrc} 
-          alt={name} 
-          onError={() => setImgSrc(getFallbackImage(name, ''))}
-          className="w-16 h-16 object-contain p-2 rounded-full border-4 border-white dark:border-gray-800 shadow-md bg-white" 
-        />
-      </div>
+          <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-slate-950/90 via-slate-950/50 to-transparent px-3 pt-6 pb-2.5 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[10.5px] font-bold text-white/95 truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse shrink-0" />
+              {VIDEO_CARD_PREVIEWS[activeVideoIdx].label} · Sin audio
+            </span>
+            <div className="flex items-center gap-1 shrink-0">
+              {VIDEO_CARD_PREVIEWS.map((preview, idx) => (
+                <button
+                  key={preview.src}
+                  type="button"
+                  aria-label={`Ver adelanto ${preview.label}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveVideoIdx(idx);
+                  }}
+                  className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                    idx === activeVideoIdx ? 'w-4 bg-rose-500' : 'w-1.5 bg-white/45 hover:bg-white/75'
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Header Banner Background */}
+          <div className="relative h-32 bg-slate-900 flex-shrink-0 overflow-hidden">
+            <div 
+              className="absolute inset-0 bg-cover bg-center opacity-30 blur-sm scale-110" 
+              style={{ backgroundImage: imgSrc ? `url(${imgSrc})` : 'none' }}
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-900/40 to-transparent" />
+          </div>
 
-      <div className="p-4 pt-10 flex flex-col flex-grow justify-between">
+          <div className="absolute top-8 left-1/2 transform -translate-x-1/2 z-10">
+            <img 
+              src={imgSrc} 
+              alt={name} 
+              onError={() => setImgSrc(getFallbackImage(name, ''))}
+              className="w-16 h-16 object-contain p-2 rounded-full border-4 border-white dark:border-gray-800 shadow-md bg-white" 
+            />
+          </div>
+        </>
+      )}
+
+      <div className={`p-4 ${isVideoProduct ? 'pt-4' : 'pt-10'} flex flex-col flex-grow justify-between`}>
         <div>
           <h3 className="text-xl font-bold mb-1 text-center dark:text-white line-clamp-1">{name}</h3>
 
@@ -401,7 +510,7 @@ export function PlatformCard({
                   }}
                   className="w-full py-2.5 bg-gradient-to-r from-rose-500 to-fuchsia-600 hover:from-rose-600 hover:to-fuchsia-700 text-white font-extrabold rounded-xl transition-all text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transform hover:-translate-y-0.5 active:scale-95 border border-rose-400/40 cursor-pointer"
                 >
-                  <span>🎬 Ver Ejemplos de Reels</span>
+                  <span>🎬 Ver Todos los Videos con Audio</span>
                 </button>
               )}
               {(name.toLowerCase().includes('bot') || name.toLowerCase().includes('whatsapp')) && (
