@@ -20,7 +20,7 @@ except:
     except:
         uhashlib = None
 
-FW_VERSION = "2.8.3"
+FW_VERSION = "2.8.4"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -209,14 +209,24 @@ def fill_rect(x1, y1, x2, y2, color):
     global last_hdr_state
     if y1 < 35:
         last_hdr_state = None
-    w = x2 - x1 + 1
-    hi, lo = (color >> 8) & 0xFF, color & 0xFF
-    line = bytearray([hi, lo] * w)
-    for y in range(y1, y2 + 1):
+    if x1 <= 0 and y1 <= 0 and x2 >= 319 and y2 >= 479:
         try:
-            lcd.lcd_write(line, x1, y, x2, y)
+            lcd.lcd_clear(color)
+            return
         except:
             pass
+    w = x2 - x1 + 1
+    hi, lo = (color >> 8) & 0xFF, color & 0xFF
+    row_bytes = bytearray([hi, lo] * w)
+    y = y1
+    while y <= y2:
+        strip = min(8, y2 - y + 1)
+        try:
+            buf = row_bytes if strip == 1 else (row_bytes * strip)
+            lcd.lcd_write(buf, x1, y, x2, y + strip - 1)
+        except:
+            pass
+        y += strip
 
 def draw_str(x, y, text, fg, bg, scale=1):
     cx = x
@@ -278,7 +288,7 @@ def show_splash():
     draw_centered_str(240, "SHEERIT", C_BAR, C_BG, scale=3)
     draw_centered_str(285, "SHEERIT.CO", C_CYAN, C_BG, scale=1)
     draw_centered_str(315, "INICIANDO SISTEMA...", C_GRY, C_BG, scale=1)
-    utime.sleep_ms(1200)
+    utime.sleep_ms(400)
 
 def save_config():
     try:
@@ -1227,13 +1237,40 @@ def cloud_http_get(url, save_path=None, timeout_s=8, wait_mode=False):
             gc.collect()
     return 0, b"", ""
 
-def speak_text(msg):
+def play_chime(kind="ok"):
     try:
-        from audio import TTS
-        tts = TTS(0)
-        tts.play(1, 0, 2, msg)
+        if not aud:
+            return
+        aud.setVolume(vol)
+        if kind in ("charger", "wifi_ok"):
+            aud.aud_tone_play(14, 70)
+            utime.sleep_ms(50)
+            aud.aud_tone_play(16, 100)
+        elif kind == "wifi_fail":
+            aud.aud_tone_play(16, 80)
+            utime.sleep_ms(50)
+            aud.aud_tone_play(10, 120)
+        elif kind == "low_batt":
+            aud.aud_tone_play(10, 120)
+            utime.sleep_ms(80)
+            aud.aud_tone_play(10, 120)
+        elif kind == "crit_batt":
+            for _ in range(3):
+                aud.aud_tone_play(10, 120)
+                utime.sleep_ms(70)
+        elif kind == "portal":
+            aud.aud_tone_play(15, 90)
+        elif kind == "empty":
+            aud.aud_tone_play(12, 60)
+            utime.sleep_ms(50)
+            aud.aud_tone_play(12, 60)
+        else:
+            aud.aud_tone_play(16, 80)
     except:
         pass
+
+def speak_text(msg):
+    play_chime("ok")
 
 def _is_valid_wav(path):
     try:
@@ -1276,7 +1313,7 @@ def play_voice_api(amount=0, fallback_text="", play_now=True):
     except:
         pass
     if fallback_text:
-        speak_text(fallback_text)
+        play_chime("ok")
     return False
 
 def _wav_duration_ms(path):
@@ -1374,7 +1411,7 @@ def speak_history_item(idx):
     if not hist:
         try: aud.stopAll()
         except: pass
-        speak_text("Sin pagos aun")
+        play_chime("empty")
         return
     if idx < 0:
         idx = 0
@@ -1390,7 +1427,10 @@ def speak_history_item(idx):
             return
         except:
             pass
-    speak_text(("Ultimo pago " if idx == 0 else "Pago de ") + str(amt) + " pesos" if amt > 0 else "Sin pagos aun")
+    if amt > 0:
+        play_voice_api(amount=amt, fallback_text="", play_now=True)
+    else:
+        play_chime("empty")
 
 def check_battery_voice_alerts():
     global low_batt_warned, crit_batt_warned, was_charging
@@ -1406,17 +1446,17 @@ def check_battery_voice_alerts():
     if was_charging is False and charging:
         low_batt_warned = False
         crit_batt_warned = False
-        speak_text("Cargador conectado")
+        play_chime("charger")
     was_charging = charging
     if charging:
         return
     if pct <= 10 and (not crit_batt_warned):
         crit_batt_warned = True
         low_batt_warned = True
-        speak_text("Bateria critica, conecta el cargador")
+        play_chime("crit_batt")
     elif pct <= 15 and (not low_batt_warned):
         low_batt_warned = True
-        speak_text("Bateria baja, conecta el cargador")
+        play_chime("low_batt")
     elif pct >= 25:
         low_batt_warned = False
         crit_batt_warned = False
@@ -1643,7 +1683,7 @@ def run_wifi_portal(welcome=False):
     finally:
         ui_lock.release()
 
-    speak_text("Bienvenido a SheerIT. Escanea el codigo para conectar tu wifi" if welcome else "Modo configurar wifi. Escanea el codigo para conectar")
+    play_chime("portal")
     saved_new = False
     nets = []
     wifi_lock()
@@ -1738,7 +1778,7 @@ def run_wifi_portal(welcome=False):
             finally:
                 ui_lock.release()
             wifi_connect(CURRENT_CONFIG.get("wifi_ssid", ""), CURRENT_CONFIG.get("wifi_pass", ""))
-            speak_text("Wifi conectado" if wifi_connected else "No se pudo conectar al wifi")
+            play_chime("wifi_ok" if wifi_connected else "wifi_fail")
         else:
             wifi_connected = False
             wifi_pin.write(1)
@@ -2162,7 +2202,8 @@ def run_main():
 
     lcd = LCD()
     lcd.lcd_init(st7789_init, 320, 480, 13000, 1, 4, 0, inv, on, off, None)
-    lcd.lcd_brightness(2)
+    try: lcd.lcd_brightness(0)
+    except: pass
 
     try:
         import modem
@@ -2173,6 +2214,8 @@ def run_main():
         pass
 
     show_splash()
+    try: lcd.lcd_brightness(2)
+    except: pass
 
     aud = Audio(0)
     CURRENT_CONFIG["imei"] = imei
@@ -2425,9 +2468,6 @@ def run_main():
                 vol_voice_due_ms = utime.ticks_ms() + 750
             if vol_voice_due_ms > 0 and utime.ticks_diff(utime.ticks_ms(), vol_voice_due_ms) >= 0:
                 vol_voice_due_ms = 0
-                if (not in_portal) and (not in_history) and (not in_low_batt):
-                    vmsg = "Volumen maximo" if vol >= 11 else ("Volumen minimo" if vol <= 1 else "Volumen " + str(vol))
-                    speak_text(vmsg)
             if header_dirty:
                 header_dirty = False
                 try: update_header(vol)
