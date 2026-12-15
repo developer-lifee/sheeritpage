@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.7.16
-Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80), single-row SPI scanline + cache de cabecera
-Network: Hibrido Wi-Fi 2.4 GHz (ESP8684 AT+SLEEP=1) + 4G LTE (setModemFun(4) con Wi-Fi)
-Power: pm.autosleep(1), botones GPIO + PowerKey (toque=pantalla ON/OFF, mantener 3s=apagar), LED carga RGB
+SheerIT Autonomous Terminal Firmware - Production Engine v2.8.0
+Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80), single-row SPI scanline + cache de cabecera + barras de senal
+Network: Hibrido Wi-Fi 2.4 GHz (ESP8684 AT+SLEEP=1) + 4G LTE (setModemFun(4) con Wi-Fi) + Portal con escaneo
+Power & OTA: pm.autosleep(1), power_save opcional por comercio, alertas bateria/volumen por voz, historial 10 pagos, OTA SHA-256 + rollback
 """
 import sys
 import gc
@@ -12,8 +12,15 @@ import utime
 import ujson
 import ubinascii
 from misc import Power
+try:
+    import uhashlib
+except:
+    try:
+        import hashlib as uhashlib
+    except:
+        uhashlib = None
 
-FW_VERSION = "2.7.16"
+FW_VERSION = "2.8.0"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -69,6 +76,7 @@ FONT = {
     '-': [0,0,0,0,0,126,0,0,0,0,0,0],
     '.': [0,0,0,0,0,0,0,0,0,48,48,0],
     '=': [0,0,0,0,126,0,126,0,0,0,0,0],
+    '+': [0,0,0,16,16,124,16,16,0,0,0,0],
     '~': [12,24,48,112,254,28,24,48,96,64,0,0],
 }
 
@@ -122,10 +130,24 @@ last_net_mode = ""
 modem_4g_off = False
 wifi_ready = False
 wifi_connected = False
+wifi_rssi = -100
 last_wifi_try_ms = 0
 boot_reason_str = "0"
 in_portal = False
 in_low_batt = False
+in_history = False
+hist_idx = 0
+hist_expire_ms = 0
+hist_step = 0
+hist_repeat = False
+hist_exit_requested = False
+low_batt_warned = False
+crit_batt_warned = False
+was_charging = None
+usb_alert_due = False
+vol_voice_due_ms = 0
+ota_confirmed = False
+boot_start_ms = 0
 portal_cancel = False
 portal_abort_sta = False
 use_wait_fallback = False
@@ -167,7 +189,8 @@ CURRENT_CONFIG = {
     "last_payment_amount": 0,
     "payment_history": [],
     "wifi_ssid": "",
-    "wifi_pass": ""
+    "wifi_pass": "",
+    "power_save": False
 }
 
 def signal_ui():
@@ -276,6 +299,15 @@ def get_signal_csq():
         pass
     return -1
 
+def draw_signal_bars(x, y, bars, active_col):
+    heights = (4, 7, 10, 13)
+    for i in range(4):
+        h = heights[i]
+        col = active_col if i < bars else C_GRY
+        bx = x + i * 5
+        by = y + 13 - h
+        fill_rect(bx, by, bx + 2, y + 13, col)
+
 def _update_header_locked(vol_val, vol_only=False):
     global last_hdr_state
     if is_screen_off or in_low_batt:
@@ -287,13 +319,31 @@ def _update_header_locked(vol_val, vol_only=False):
         if len(vol_txt) < 6:
             vol_txt += " "
         draw_str(85, 10, vol_txt, C_BG, C_BAR, scale=1)
-        last_hdr_state = (last_hdr_state[0], vol_val, last_hdr_state[2], last_hdr_state[3])
+        last_hdr_state = (last_hdr_state[0], vol_val, last_hdr_state[2], last_hdr_state[3], last_hdr_state[4])
         return
     csq = get_signal_csq()
+    bars = 0
     if last_net_mode == "WIFI" and wifi_connected:
         net_lbl = "WIFI"
+        r = wifi_rssi
+        if r >= -60:
+            bars = 4
+        elif r >= -70:
+            bars = 3
+        elif r >= -80:
+            bars = 2
+        else:
+            bars = 1
     elif 1 <= csq <= 31:
-        net_lbl = "4G " + str(csq)
+        net_lbl = "4G"
+        if csq >= 20:
+            bars = 4
+        elif csq >= 14:
+            bars = 3
+        elif csq >= 8:
+            bars = 2
+        else:
+            bars = 1
     else:
         net_lbl = "SIN RED"
     pct_text = str(get_batt_pct()) + "%"
@@ -303,17 +353,19 @@ def _update_header_locked(vol_val, vol_only=False):
             charging = True
     except:
         pass
-    hdr_state = (net_lbl, vol_val, pct_text, charging)
+    hdr_state = (net_lbl, vol_val, pct_text, charging, bars)
     if hdr_state == last_hdr_state:
         return
     last_hdr_state = hdr_state
     fill_rect(0, 0, 319, 34, C_BAR)
     if net_lbl == "WIFI":
-        draw_str(10, 10, net_lbl, C_CYAN, C_BAR, scale=1)
-    elif net_lbl.startswith("4G "):
-        draw_str(10, 10, net_lbl, C_BG, C_BAR, scale=1)
+        draw_str(6, 10, net_lbl, C_CYAN, C_BAR, scale=1)
+        draw_signal_bars(42, 10, bars, C_CYAN)
+    elif net_lbl == "4G":
+        draw_str(6, 10, net_lbl, C_BG, C_BAR, scale=1)
+        draw_signal_bars(28, 10, bars, C_BG)
     else:
-        draw_str(10, 10, net_lbl, C_RED, C_BAR, scale=1)
+        draw_str(6, 10, net_lbl, C_RED, C_BAR, scale=1)
     vol_txt = "VOL " + str(vol_val)
     if len(vol_txt) < 6:
         vol_txt += " "
@@ -421,6 +473,8 @@ def _render_screen_locked(cfg):
         draw_centered_str(305, "ESCANEA CON TU CELULAR", C_INK, C_BG, scale=1)
         draw_centered_str(345, "ID: " + imei, C_INK, C_BG, scale=1)
         draw_centered_str(375, "LISTO PARA ACTIVAR", C_RED, C_BG, scale=1)
+    if (not wifi_connected) and get_signal_csq() <= 0:
+        draw_centered_str(416, "MANTEN M PARA WIFI", C_RED, C_BG, scale=1)
 
 def render_screen(cfg):
     ui_lock.acquire()
@@ -828,6 +882,19 @@ def ensure_4g_awake():
     except:
         return not modem_4g_off
 
+def wifi_query_rssi():
+    global wifi_rssi
+    try:
+        jr = at_cmd(b"AT+CWJAP?", 350)
+        for ln in jr.splitlines():
+            if "+CWJAP:" in ln and "," in ln:
+                val = int(ln.rsplit(",", 1)[1].strip())
+                if -120 <= val <= 0:
+                    wifi_rssi = val
+                return
+    except:
+        pass
+
 def wifi_connect(ssid, pwd, timeout_ms=15500):
     global wifi_connected
     if not ssid:
@@ -840,6 +907,7 @@ def wifi_connect(ssid, pwd, timeout_ms=15500):
     st_r = at_cmd(b"AT+CWSTATE?", 400)
     if ('"' + ssid + '"') in st_r:
         if "+CWSTATE:2" in st_r:
+            wifi_query_rssi()
             wifi_connected = True
             maybe_power_save_4g()
             return True
@@ -849,6 +917,7 @@ def wifi_connect(ssid, pwd, timeout_ms=15500):
                 utime.sleep_ms(300)
                 st_r = at_cmd(b"AT+CWSTATE?", 400)
                 if "+CWSTATE:2" in st_r:
+                    wifi_query_rssi()
                     wifi_connected = True
                     maybe_power_save_4g()
                     return True
@@ -864,6 +933,7 @@ def wifi_connect(ssid, pwd, timeout_ms=15500):
     cmd = 'AT+CWJAP="' + at_esc(ssid) + '","' + at_esc(pwd) + '"'
     res = at_cmd(cmd, timeout_ms)
     if "OK" in res or "+CWSTATE:2" in at_cmd(b"AT+CWSTATE?", 400):
+        wifi_query_rssi()
         at_cmd(b"AT+SLEEP=1", 300)
         wifi_connected = True
         maybe_power_save_4g()
@@ -882,6 +952,7 @@ def wifi_ensure_connected():
         if wifi_wake():
             st_r = at_cmd(b"AT+CWSTATE?", 400)
             if "+CWSTATE:2" in st_r and ('"' + ssid + '"') in st_r:
+                wifi_query_rssi()
                 wifi_connected = True
                 maybe_power_save_4g()
                 return True
@@ -1243,47 +1314,155 @@ def announce_payment(amount):
         wifi_unlock()
     render_screen(CURRENT_CONFIG)
 
-def show_payment_history():
+def _hist_entry(item):
+    if isinstance(item, dict):
+        return int(item.get("a", 0) or 0), str(item.get("t", "") or "")
+    try:
+        return int(item or 0), ""
+    except:
+        return 0, ""
+
+def render_history_screen():
+    global hist_idx
     ui_lock.acquire()
     try:
         _wake_display_locked()
-        try:
-            fill_rect(10, 60, 309, 360, C_BAR)
-            fill_rect(14, 64, 305, 356, C_BG)
-            draw_centered_str(80, "ULTIMOS PAGOS", C_BAR, C_BG, scale=2)
-            hist = CURRENT_CONFIG.get("payment_history", [])
-            if not hist:
-                draw_centered_str(185, "SIN PAGOS AUN", C_GRY, C_BG, scale=2)
-            else:
-                y_pos = 140
-                idx = 1
-                for amt in hist[:3]:
-                    draw_centered_str(y_pos, str(idx) + ". " + fmt_cop(amt), C_INK, C_BG, scale=2)
-                    y_pos += 52
-                    idx += 1
-        except:
-            pass
+        hist = CURRENT_CONFIG.get("payment_history", [])
+        n = len(hist)
+        fill_rect(10, 56, 309, 392, C_BAR)
+        fill_rect(14, 60, 305, 388, C_BG)
+        if n == 0:
+            draw_centered_str(80, "HISTORIAL", C_BAR, C_BG, scale=2)
+            draw_centered_str(190, "SIN PAGOS AUN", C_GRY, C_BG, scale=2)
+            draw_centered_str(360, "M REPETIR  PWR SALIR", C_GRY, C_BG, scale=1)
+            return
+        if hist_idx < 0:
+            hist_idx = 0
+        if hist_idx >= n:
+            hist_idx = n - 1
+        amt, hhmm = _hist_entry(hist[hist_idx])
+        amt_s = fmt_cop(amt)
+        draw_centered_str(74, "HISTORIAL " + str(hist_idx + 1) + "/" + str(n), C_BAR, C_BG, scale=2)
+        sc = 3 if len(amt_s) <= 12 else 2
+        draw_centered_str(125, amt_s, C_INK, C_BG, scale=sc)
+        if hhmm:
+            draw_centered_str(172, "HORA " + hhmm, C_BAR, C_BG, scale=1)
+        y_p = 212
+        for j in range(max(0, hist_idx - 1), min(n, hist_idx + 3)):
+            a_j, t_j = _hist_entry(hist[j])
+            lbl = str(j + 1) + ". " + fmt_cop(a_j) + ((" " + t_j) if t_j else "")
+            col = C_RED if j == hist_idx else C_GRY
+            draw_centered_str(y_p, lbl[:28], col, C_BG, scale=1)
+            y_p += 26
+        draw_centered_str(358, "VOL+/- VER  M REPETIR", C_BAR, C_BG, scale=1)
+    except:
+        pass
     finally:
         ui_lock.release()
-    last_amt = int(CURRENT_CONFIG.get("last_payment_amount", 0) or 0)
-    wifi_lock()
-    try:
+
+def speak_history_item(idx):
+    hist = CURRENT_CONFIG.get("payment_history", [])
+    if not hist:
         try: aud.stopAll()
         except: pass
-        if _is_valid_wav('/usr/last_pay.wav'):
-            try:
-                aud.setVolume(vol)
-                aud.play(2, 1, '/usr/last_pay.wav')
-            except:
-                speak_text("Ultimo pago " + str(last_amt) + " pesos" if last_amt > 0 else "SheerIT listo para recibir pagos")
-        else:
-            speak_text("Ultimo pago " + str(last_amt) + " pesos" if last_amt > 0 else "SheerIT listo para recibir pagos")
-        _wait_audio_done(5500, '/usr/last_pay.wav')
-    finally:
-        wifi_unlock()
-    render_screen(CURRENT_CONFIG)
+        speak_text("Sin pagos aun")
+        return
+    if idx < 0:
+        idx = 0
+    if idx >= len(hist):
+        idx = len(hist) - 1
+    amt, _ = _hist_entry(hist[idx])
+    try: aud.stopAll()
+    except: pass
+    if idx == 0 and _is_valid_wav('/usr/last_pay.wav'):
+        try:
+            aud.setVolume(vol)
+            aud.play(2, 1, '/usr/last_pay.wav')
+            return
+        except:
+            pass
+    speak_text(("Ultimo pago " if idx == 0 else "Pago de ") + str(amt) + " pesos" if amt > 0 else "Sin pagos aun")
 
-def perform_ota_update(fw_url, expected_size, new_ver):
+def check_battery_voice_alerts():
+    global low_batt_warned, crit_batt_warned, was_charging
+    if in_portal or in_history or in_low_batt:
+        return
+    charging = False
+    try:
+        if usb_mod and usb_mod.getStatus() == 1:
+            charging = True
+    except:
+        pass
+    pct = get_batt_pct()
+    if was_charging is False and charging:
+        low_batt_warned = False
+        crit_batt_warned = False
+        speak_text("Cargador conectado")
+    was_charging = charging
+    if charging:
+        return
+    if pct <= 10 and (not crit_batt_warned):
+        crit_batt_warned = True
+        low_batt_warned = True
+        speak_text("Bateria critica, conecta el cargador")
+    elif pct <= 15 and (not low_batt_warned):
+        low_batt_warned = True
+        speak_text("Bateria baja, conecta el cargador")
+    elif pct >= 25:
+        low_batt_warned = False
+        crit_batt_warned = False
+
+def _ota_rollback_now(reason="OTA_ROLLBACK"):
+    try:
+        files = uos.listdir('/usr')
+        if 'ota_pending.flag' in files:
+            try: uos.remove('/usr/ota_pending.flag')
+            except: pass
+        if 'main.py.bak' in files:
+            if 'main.py' in files:
+                try: uos.remove('/usr/main.py')
+                except: pass
+            uos.rename('/usr/main.py.bak', '/usr/main.py')
+            log_power_event(reason)
+            utime.sleep(1)
+            Power.powerRestart()
+    except:
+        pass
+
+def _ota_check_boot_rollback():
+    try:
+        files = uos.listdir('/usr')
+        if 'ota_pending.flag' not in files:
+            return
+        n = 0
+        try:
+            with open('/usr/ota_pending.flag', 'r') as pf:
+                n = int((pf.read() or "0").strip() or 0)
+        except:
+            n = 0
+        if n >= 2 and ('main.py.bak' in files):
+            _ota_rollback_now("OTA_ROLLBACK_BOOT")
+        else:
+            try:
+                with open('/usr/ota_pending.flag', 'w') as pf:
+                    pf.write(str(n + 1))
+            except:
+                pass
+    except:
+        pass
+
+def _ota_confirm_healthy():
+    global ota_confirmed
+    if ota_confirmed:
+        return
+    ota_confirmed = True
+    try:
+        if 'ota_pending.flag' in uos.listdir('/usr'):
+            uos.remove('/usr/ota_pending.flag')
+    except:
+        pass
+
+def perform_ota_update(fw_url, expected_size, new_ver, expected_sha256=""):
     try:
         ui_lock.acquire()
         try:
@@ -1301,17 +1480,26 @@ def perform_ota_update(fw_url, expected_size, new_ver):
 
         fsize = uos.stat('/usr/main.py.new')[6]
         if fsize < 5000 or (expected_size > 0 and fsize != expected_size):
+            try: uos.remove('/usr/main.py.new')
+            except: pass
             render_screen(CURRENT_CONFIG)
             return False
 
         has_fw = False
         has_run = False
         prev = b""
+        sha_obj = None
+        if uhashlib is not None:
+            try: sha_obj = uhashlib.sha256()
+            except: sha_obj = None
         with open('/usr/main.py.new', 'rb') as rf:
             while True:
                 c = rf.read(1024)
                 if not c:
                     break
+                if sha_obj is not None:
+                    try: sha_obj.update(c)
+                    except: pass
                 win = prev + c
                 if b"FW_VERSION" in win:
                     has_fw = True
@@ -1319,9 +1507,35 @@ def perform_ota_update(fw_url, expected_size, new_ver):
                     has_run = True
                 prev = c[-64:]
         if (not has_fw) or (not has_run):
+            try: uos.remove('/usr/main.py.new')
+            except: pass
             render_screen(CURRENT_CONFIG)
             return False
 
+        exp_hex = str(expected_sha256 or "").strip().lower()
+        if len(exp_hex) == 64 and sha_obj is not None:
+            try:
+                got_hex = ubinascii.hexlify(sha_obj.digest()).decode().lower()
+                if got_hex != exp_hex:
+                    try: uos.remove('/usr/main.py.new')
+                    except: pass
+                    ui_lock.acquire()
+                    try:
+                        fill_rect(10, 120, 309, 280, C_BAR)
+                        draw_centered_str(185, "OTA ERROR HASH", C_RED, C_BAR, scale=2)
+                    finally:
+                        ui_lock.release()
+                    utime.sleep(2)
+                    render_screen(CURRENT_CONFIG)
+                    return False
+            except:
+                pass
+
+        try:
+            with open('/usr/ota_pending.flag', 'w') as pf:
+                pf.write("0")
+        except:
+            pass
         files = uos.listdir('/usr')
         if 'main.py.bak' in files:
             try: uos.remove('/usr/main.py.bak')
@@ -1362,9 +1576,42 @@ def url_decode(s):
             i += 1
     return bytes(out).decode("utf-8", "ignore")
 
+def html_esc(s):
+    return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;").replace("'", "&#39;")
+
+def wifi_scan_ssids():
+    seen = {}
+    try:
+        at_cmd(b"AT+CWMODE=1", 600)
+        raw = at_cmd(b"AT+CWLAP", 4000)
+        for ln in raw.splitlines():
+            if "+CWLAP:" not in ln:
+                continue
+            q1 = ln.find('"')
+            if q1 < 0:
+                continue
+            q2 = ln.find('"', q1 + 1)
+            if q2 <= q1 + 1:
+                continue
+            ssid = ln[q1 + 1:q2]
+            rssi = -99
+            try:
+                rest = ln[q2 + 2:]
+                rssi = int(rest.split(",", 1)[0].strip())
+            except:
+                pass
+            if ssid and (ssid not in seen or rssi > seen[ssid]):
+                seen[ssid] = rssi
+    except:
+        pass
+    nets = list(seen.items())
+    nets.sort(key=lambda kv: -kv[1])
+    return nets[:8]
+
 def run_wifi_portal():
-    global in_portal, portal_cancel, portal_abort_sta, wifi_connected
+    global in_portal, in_history, portal_cancel, portal_abort_sta, wifi_connected
     in_portal = True
+    in_history = False
     portal_cancel = False
     portal_abort_sta = True
     ui_lock.acquire()
@@ -1382,7 +1629,9 @@ def run_wifi_portal():
     finally:
         ui_lock.release()
 
+    speak_text("Modo configurar wifi")
     saved_new = False
+    nets = []
     wifi_lock()
     portal_abort_sta = False
     try:
@@ -1390,6 +1639,7 @@ def run_wifi_portal():
             at_cmd(b"AT+SLEEP=0", 300)
             at_cmd(b"AT+CIPRECVMODE=0", 400)
             at_cmd(b"AT+CWQAP", 400)
+            nets = wifi_scan_ssids()
             at_cmd(b"AT+CWMODE=2", 600)
             at_cmd(b'AT+CWSAP="SHEERIT-WIFI","12345678",6,3', 1000)
             at_cmd(b"AT+CIPMUX=1", 400)
@@ -1429,13 +1679,17 @@ def run_wifi_portal():
                                 saved_new = True
                             body_h = "<html><body style='font-family:sans-serif;text-align:center;padding:30px'><h2>Guardado</h2><p>Conectando SheerIT al Wi-Fi...</p></body></html>"
                         else:
-                            cur_s = CURRENT_CONFIG.get("wifi_ssid", "")
+                            cur_s = html_esc(CURRENT_CONFIG.get("wifi_ssid", ""))
+                            btns = ""
+                            for n_s, n_r in nets:
+                                esc_s = html_esc(n_s)
+                                btns += "<button type='button' onclick=\"var el=document.getElementById('s');el.value=this.dataset.s;document.getElementById('p').focus()\" data-s='" + esc_s + "' style='display:block;width:100%;text-align:left;padding:8px;margin:4px 0;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:6px'>" + esc_s + " (" + str(n_r) + ")</button>"
                             body_h = (
                                 "<html><meta name='viewport' content='width=device-width,initial-scale=1'>"
-                                "<body style='font-family:sans-serif;max-width:340px;margin:30px auto;padding:12px'>"
-                                "<h2>SheerIT Wi-Fi 2.4G</h2><form action='/save' method='get'>"
-                                "SSID 2.4GHz:<br><input name='s' value='" + cur_s + "' style='width:100%;padding:8px;margin:6px 0'><br>"
-                                "Clave:<br><input name='p' type='password' style='width:100%;padding:8px;margin:6px 0'><br>"
+                                "<body style='font-family:sans-serif;max-width:340px;margin:20px auto;padding:12px'>"
+                                "<h2>SheerIT Wi-Fi 2.4G</h2>" + btns + "<form action='/save' method='get'>"
+                                "SSID 2.4GHz:<br><input id='s' name='s' value='" + cur_s + "' style='width:100%;padding:8px;margin:6px 0'><br>"
+                                "Clave:<br><input id='p' name='p' type='password' style='width:100%;padding:8px;margin:6px 0'><br>"
                                 "<button style='width:100%;padding:12px;background:#0a2540;color:#fff;border:0;font-size:16px'>Conectar</button>"
                                 "</form></body></html>"
                             )
@@ -1469,6 +1723,7 @@ def run_wifi_portal():
             finally:
                 ui_lock.release()
             wifi_connect(CURRENT_CONFIG.get("wifi_ssid", ""), CURRENT_CONFIG.get("wifi_pass", ""))
+            speak_text("Wifi conectado" if wifi_connected else "No se pudo conectar al wifi")
         else:
             wifi_connected = False
             wifi_pin.write(1)
@@ -1532,7 +1787,7 @@ def run_diag_job(dj):
         pass
 
 def check_cloud_sync(use_wait=False):
-    global is_first_sync, use_wait_fallback, key_log_dirty
+    global is_first_sync, use_wait_fallback, key_log_dirty, in_history
     try:
         vb_now = Power.getVbatt()
         csq_now = 31 if (wifi_connected and CURRENT_CONFIG.get("wifi_ssid", "")) else get_signal_csq()
@@ -1559,15 +1814,25 @@ def check_cloud_sync(use_wait=False):
             is_first_sync = False
             key_log_dirty = False
             use_wait_fallback = False
+            _ota_confirm_healthy()
             data = ujson.loads(raw_body.decode("utf-8"))
             if isinstance(data, dict):
                 cloud_fw_ver = str(data.get("fw_version", "") or "").strip()
                 cloud_fw_url = str(data.get("fw_url", "") or "").strip()
                 cloud_fw_size = int(data.get("fw_size", 0) or 0)
+                cloud_fw_sha = str(data.get("fw_sha256", "") or "").strip()
+
+                if "power_save" in data:
+                    cloud_ps = bool(data.get("power_save", False))
+                    if bool(CURRENT_CONFIG.get("power_save", False)) != cloud_ps:
+                        CURRENT_CONFIG["power_save"] = cloud_ps
+                        save_config()
+                        if not cloud_ps:
+                            wake_display()
 
                 if data.get("idle"):
                     if cloud_fw_url and is_newer_version(cloud_fw_ver, FW_VERSION):
-                        perform_ota_update(cloud_fw_url, cloud_fw_size, cloud_fw_ver)
+                        perform_ota_update(cloud_fw_url, cloud_fw_size, cloud_fw_ver, cloud_fw_sha)
                     return False
 
                 if data.get("force_reboot"):
@@ -1575,7 +1840,7 @@ def check_cloud_sync(use_wait=False):
                     return True
 
                 if cloud_fw_url and (data.get("force_ota") or is_newer_version(cloud_fw_ver, FW_VERSION)):
-                    perform_ota_update(cloud_fw_url, cloud_fw_size, cloud_fw_ver or FW_VERSION)
+                    perform_ota_update(cloud_fw_url, cloud_fw_size, cloud_fw_ver or FW_VERSION, cloud_fw_sha)
 
                 if isinstance(data.get("diag_job"), dict) and data["diag_job"].get("code"):
                     run_diag_job(data["diag_job"])
@@ -1626,11 +1891,12 @@ def check_cloud_sync(use_wait=False):
                 cloud_pay_amt = int(data.get("last_payment_amount", 0) or 0)
                 loc_pay_id = str(CURRENT_CONFIG.get("last_payment_id", "") or "")
                 if cloud_pay_id and cloud_pay_id != loc_pay_id and cloud_pay_amt > 0:
+                    in_history = False
                     CURRENT_CONFIG["last_payment_id"] = cloud_pay_id
                     CURRENT_CONFIG["last_payment_amount"] = cloud_pay_amt
                     hist = list(CURRENT_CONFIG.get("payment_history", []))
-                    hist.insert(0, cloud_pay_amt)
-                    CURRENT_CONFIG["payment_history"] = hist[:3]
+                    hist.insert(0, {"a": cloud_pay_amt, "t": str(data.get("last_payment_hhmm", "") or "")})
+                    CURRENT_CONFIG["payment_history"] = hist[:10]
                     save_config()
                     announce_payment(cloud_pay_amt)
                     return True
@@ -1699,7 +1965,7 @@ def on_maint_tick(arg):
 def on_key(event):
     global vol, last_play, last_activity_ms, is_screen_off, is_dimmed
     global portal_requested, screen_off_requested, wake_requested, history_requested, header_dirty, portal_cancel
-    global vol_changed, key_log_dirty, boot_reason_str
+    global vol_changed, key_log_dirty, boot_reason_str, hist_step, hist_repeat
     try:
         st, r, c = event[0], event[1], event[2]
         now = utime.ticks_ms()
@@ -1749,15 +2015,20 @@ def on_key(event):
                 return
             dur = utime.ticks_diff(now, t_down)
             if r == 1 and c == 1:
-                vol = min(11, vol + 1)
-                CURRENT_CONFIG["volume"] = vol
-                vol_changed = True
-                header_dirty = True
-                boot_reason_str = ("K" + str(st) + "_" + str(r) + "_" + str(c) + "_V" + str(vol))[:32]
+                if in_history:
+                    hist_step = -1
+                else:
+                    vol = min(11, vol + 1)
+                    CURRENT_CONFIG["volume"] = vol
+                    vol_changed = True
+                    header_dirty = True
+                    boot_reason_str = ("K" + str(st) + "_" + str(r) + "_" + str(c) + "_V" + str(vol))[:32]
                 signal_ui()
             elif r == 4 and c == 1:
                 if dur >= 1500:
                     screen_off_requested = True
+                elif in_history:
+                    hist_step = 1
                 else:
                     vol = max(1, vol - 1)
                     CURRENT_CONFIG["volume"] = vol
@@ -1768,7 +2039,9 @@ def on_key(event):
             else:
                 if dur >= 1500:
                     portal_requested = True
-                elif utime.ticks_diff(now, last_play) > 2000:
+                elif in_history:
+                    hist_repeat = True
+                elif utime.ticks_diff(now, last_play) > 1500:
                     last_play = now
                     history_requested = True
                 signal_ui()
@@ -1777,10 +2050,14 @@ def on_key(event):
 
 def run_main():
     global POWER_PINS, lcd, aud, wifi_pin, led_pin, led_red_pin, led_green_pin, led_blue_pin, top_bl_pin, wifi_blk_pin, esp_pwr_pin, usb_mod, wifi_wl, pm_mod, UART_CLS, Pin_CLS
-    global imei, vol, last_activity_ms, boot_reason_str, BOOT_MS, is_dimmed, is_screen_off, in_low_batt
+    global imei, vol, last_activity_ms, boot_reason_str, BOOT_MS, boot_start_ms, is_dimmed, is_screen_off, in_low_batt
     global portal_requested, screen_off_requested, wake_requested, history_requested, header_dirty, maint_due, portal_cancel
     global hold_timer, maint_timer, vol_changed, key_log_dirty, kp_needs_pin_reassert, last_play
     global pk_down_ms, pk_handled, pk_toggle_requested, power_off_requested
+    global was_charging, usb_alert_due, vol_voice_due_ms, in_history, hist_idx, hist_expire_ms, hist_step, hist_repeat, hist_exit_requested
+
+    _ota_check_boot_rollback()
+    boot_start_ms = utime.ticks_ms()
 
     from machine import Pin, LCD, KeyPad, UART
     from audio import Audio
@@ -1801,6 +2078,10 @@ def run_main():
         usb_mod = USB()
     except:
         usb_mod = None
+    try:
+        was_charging = (usb_mod.getStatus() == 1) if usb_mod else False
+    except:
+        was_charging = False
 
     try:
         import pm
@@ -1955,6 +2236,7 @@ def run_main():
                         last_usb_st = usb_now
                         update_charge_led()
                         header_dirty = True
+                        usb_alert_due = True
                 except:
                     pass
             for bp, po in btn_pins.items():
@@ -1997,35 +2279,54 @@ def run_main():
                         portal_cancel = True
                         continue
                     if bp == BTN_GPIO_VOL_UP:
-                        vol = min(11, vol + 1)
-                        CURRENT_CONFIG["volume"] = vol
-                        vol_changed = True
+                        if in_history:
+                            hist_step = -1
+                        else:
+                            vol = min(11, vol + 1)
+                            CURRENT_CONFIG["volume"] = vol
+                            vol_changed = True
                     elif bp == BTN_GPIO_VOL_DN:
-                        vol = max(1, vol - 1)
-                        CURRENT_CONFIG["volume"] = vol
-                        vol_changed = True
+                        if in_history:
+                            hist_step = 1
+                        else:
+                            vol = max(1, vol - 1)
+                            CURRENT_CONFIG["volume"] = vol
+                            vol_changed = True
                     elif bp == BTN_GPIO_M:
-                        if utime.ticks_diff(now_b, last_play) > 2000:
+                        if in_history:
+                            hist_repeat = True
+                        elif utime.ticks_diff(now_b, last_play) > 1500:
                             last_play = now_b
                             history_requested = True
             if pk_down_ms > 0 and (not pk_handled) and utime.ticks_diff(now_b, pk_down_ms) >= 2800:
                 pk_handled = True
                 power_off_requested = True
+            if in_history and hist_expire_ms > 0 and utime.ticks_diff(now_b, hist_expire_ms) >= 0:
+                hist_exit_requested = True
             if key_down_ms:
                 on_hold_timeout(0)
-            if wake_requested or portal_requested or screen_off_requested or history_requested or header_dirty or vol_changed or pk_toggle_requested or power_off_requested:
+            vol_voice_due_now = (vol_voice_due_ms > 0 and utime.ticks_diff(now_b, vol_voice_due_ms) >= 0)
+            if wake_requested or portal_requested or screen_off_requested or history_requested or header_dirty or vol_changed or pk_toggle_requested or power_off_requested or usb_alert_due or hist_step != 0 or hist_repeat or hist_exit_requested or vol_voice_due_now:
                 break
         else:
             maint_due = True
 
-        while wake_requested or portal_requested or screen_off_requested or history_requested or header_dirty or vol_changed or pk_toggle_requested or power_off_requested or maint_due:
+        while wake_requested or portal_requested or screen_off_requested or history_requested or header_dirty or vol_changed or pk_toggle_requested or power_off_requested or usb_alert_due or hist_step != 0 or hist_repeat or hist_exit_requested or (vol_voice_due_ms > 0 and utime.ticks_diff(utime.ticks_ms(), vol_voice_due_ms) >= 0) or maint_due:
             if power_off_requested:
                 power_off_requested = False
                 do_clean_power_off()
+            if usb_alert_due:
+                usb_alert_due = False
+                try: check_battery_voice_alerts()
+                except: pass
             if pk_toggle_requested:
                 pk_toggle_requested = False
                 if in_portal:
                     portal_cancel = True
+                elif in_history:
+                    in_history = False
+                    try: render_screen(CURRENT_CONFIG)
+                    except: pass
                 elif is_screen_off:
                     is_screen_off = False
                     is_dimmed = False
@@ -2040,6 +2341,7 @@ def run_main():
                     turn_off_screen()
             if wake_requested:
                 wake_requested = False
+                in_history = False
                 try: render_screen(CURRENT_CONFIG)
                 except: pass
             if portal_requested:
@@ -2048,21 +2350,61 @@ def run_main():
                 except: pass
             if screen_off_requested:
                 screen_off_requested = False
+                in_history = False
                 turn_off_screen()
             if history_requested:
                 history_requested = False
-                try: show_payment_history()
+                in_history = True
+                hist_idx = 0
+                n_h = len(CURRENT_CONFIG.get("payment_history", []))
+                hist_expire_ms = utime.ticks_ms() + (12000 if n_h > 0 else 5000)
+                try: render_history_screen()
                 except: pass
+                try: speak_history_item(0)
+                except: pass
+            if hist_step != 0:
+                step_v = hist_step
+                hist_step = 0
+                if in_history:
+                    n_h = len(CURRENT_CONFIG.get("payment_history", []))
+                    hist_expire_ms = utime.ticks_ms() + (12000 if n_h > 0 else 5000)
+                    if n_h > 0:
+                        new_i = hist_idx + step_v
+                        if 0 <= new_i < n_h:
+                            hist_idx = new_i
+                            try: render_history_screen()
+                            except: pass
+                            try: speak_history_item(hist_idx)
+                            except: pass
+            if hist_repeat:
+                hist_repeat = False
+                if in_history:
+                    n_h = len(CURRENT_CONFIG.get("payment_history", []))
+                    hist_expire_ms = utime.ticks_ms() + (12000 if n_h > 0 else 5000)
+                    try: speak_history_item(hist_idx)
+                    except: pass
+            if hist_exit_requested:
+                hist_exit_requested = False
+                if in_history:
+                    in_history = False
+                    try: render_screen(CURRENT_CONFIG)
+                    except: pass
             if vol_changed:
                 vol_changed = False
                 try: update_header(vol, vol_only=True)
                 except: pass
                 try:
                     aud.setVolume(vol)
-                    aud.aud_tone_play(16, 60)
+                    aud.aud_tone_play(16, 80)
                 except:
                     pass
                 save_config()
+                vol_voice_due_ms = utime.ticks_ms() + 750
+            if vol_voice_due_ms > 0 and utime.ticks_diff(utime.ticks_ms(), vol_voice_due_ms) >= 0:
+                vol_voice_due_ms = 0
+                if (not in_portal) and (not in_history) and (not in_low_batt):
+                    vmsg = "Volumen maximo" if vol >= 11 else ("Volumen minimo" if vol <= 1 else "Volumen " + str(vol))
+                    speak_text(vmsg)
             if header_dirty:
                 header_dirty = False
                 try: update_header(vol)
@@ -2071,6 +2413,10 @@ def run_main():
                 maint_due = False
                 loop_count += 1
                 update_charge_led()
+                try: check_battery_voice_alerts()
+                except: pass
+                if (not ota_confirmed) and utime.ticks_diff(utime.ticks_ms(), boot_start_ms) > 45000:
+                    _ota_confirm_healthy()
                 try:
                     if Power.getVbatt() < 3000:
                         log_power_event("LOW_BATT_PAUSE")
@@ -2083,10 +2429,14 @@ def run_main():
                 if loop_count % 2 == 0:
                     try: update_header(vol)
                     except: pass
-                if (not is_screen_off) and (not is_dimmed) and (not in_low_batt) and utime.ticks_diff(utime.ticks_ms(), last_activity_ms) > 180000:
-                    try: lcd.lcd_brightness(1)
-                    except: pass
-                    is_dimmed = True
+                if CURRENT_CONFIG.get("power_save", False) and (not is_screen_off) and (not in_portal) and (not in_history) and (not in_low_batt):
+                    idle_ms = utime.ticks_diff(utime.ticks_ms(), last_activity_ms)
+                    if idle_ms > 180000:
+                        turn_off_screen()
+                    elif idle_ms > 60000 and (not is_dimmed):
+                        try: lcd.lcd_brightness(1)
+                        except: pass
+                        is_dimmed = True
 
 try:
     run_main()
@@ -2094,6 +2444,12 @@ except Exception as err:
     try:
         with open('/usr/crash.log', 'w') as f:
             sys.print_exception(err, f)
+    except:
+        pass
+    try:
+        fl = uos.listdir('/usr')
+        if ('ota_pending.flag' in fl) and ('main.py.bak' in fl):
+            _ota_rollback_now("OTA_ROLLBACK_CRASH")
     except:
         pass
     while True:
