@@ -60,7 +60,10 @@
         <h1>PANEL DE FLOTA — SHEERIT SOUNDBOX</h1>
         <p>Monitoreo en tiempo real, telemetría 4G y control remoto OTA</p>
       </div>
-      <button class="btn-refresh" id="refreshBtn">Actualizar ahora</button>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+        <a class="btn-refresh" style="text-decoration:none;background:#1e293b;color:#00d2d3;border:1px solid #00d2d3" href="/soundbox/kit-windows.zip" download>Descargar Kit Windows (.zip)</a>
+        <button class="btn-refresh" id="refreshBtn">Actualizar ahora</button>
+      </div>
     </div>
 
     <div class="summary">
@@ -128,7 +131,7 @@
           body: body ? JSON.stringify(body) : '{}'
         });
         const data = await res.json();
-        if (res.ok && data.success) {
+        if (res.ok && (data.success || data.ok)) {
           showToast(data.message || 'Acción enviada a ' + imei);
           loadFleet();
         } else {
@@ -215,6 +218,7 @@
               '<span class="chip">RAM: <strong>' + mem + '</strong></span>' +
               '<span class="chip">4G: <strong>' + csq + '</strong></span>' +
               '<span class="chip">QR: <strong>' + (t.has_qr ? 'Cargado' : 'Pendiente') + '</strong></span>' +
+              '<span class="chip">Ahorro: <strong>' + (t.power_save ? 'ON' : 'OFF') + '</strong></span>' +
             '</div>' +
             '<div class="meta">' +
               '<div><strong>Llave:</strong> ' + (t.phone_key || '-') + '</div>' +
@@ -227,6 +231,7 @@
               '<button class="act-btn green" data-act="test">Probar pago</button>' +
               '<button class="act-btn" data-act="ota">Forzar OTA</button>' +
               '<button class="act-btn" data-act="reboot">Reiniciar</button>' +
+              '<button class="act-btn" style="grid-column:span 2" data-act="psave">Modo Ahorro: ' + (t.power_save ? 'ON (Desactivar)' : 'OFF (Activar)') + '</button>' +
               '<button class="act-btn amber" data-act="logs">Ver Logs / Energía</button>' +
               '<button class="act-btn danger" data-act="reset">Reset fábrica</button>' +
             '</div>';
@@ -235,6 +240,7 @@
           card.querySelector('[data-act="test"]').addEventListener('click', () => callAction(t.imei, 'test-payment', { amount: 30000 }));
           card.querySelector('[data-act="ota"]').addEventListener('click', () => callAction(t.imei, 'force-ota'));
           card.querySelector('[data-act="reboot"]').addEventListener('click', () => callAction(t.imei, 'reboot'));
+          card.querySelector('[data-act="psave"]').addEventListener('click', () => callAction(t.imei, 'settings', { power_save: !t.power_save }));
           card.querySelector('[data-act="logs"]').addEventListener('click', () => openLogsModal(t.imei));
           card.querySelector('[data-act="reset"]').addEventListener('click', () => {
             if (confirm('¿Seguro que quieres restablecer ' + t.imei + ' a modo fábrica?')) {

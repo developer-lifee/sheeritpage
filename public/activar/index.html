@@ -23,6 +23,12 @@
     .detected-info.visible { display: block; }
     .detected-info div { margin: 3px 0; }
     .detected-info strong { color: #00d2d3; font-family: monospace; font-size: 14px; }
+    .info-guide { margin-bottom: 16px; padding: 12px 14px; border-radius: 10px; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.3); font-size: 12px; color: #cbd5e1; line-height: 1.5; }
+    .info-guide strong { color: #38bdf8; display: block; margin-bottom: 4px; font-size: 12.5px; }
+    .toggle-row { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 12px; background: #0a2540; border: 1px solid #334155; margin-bottom: 16px; cursor: pointer; }
+    .toggle-row input { width: 18px; height: 18px; margin: 2px 0 0; flex-shrink: 0; accent-color: #00d2d3; }
+    .toggle-row span { font-size: 12.5px; color: #e2e8f0; line-height: 1.4; }
+    .toggle-row small { display: block; color: #94a3b8; font-size: 11px; margin-top: 2px; }
     .gmail-box { margin-bottom: 16px; padding: 14px; border-radius: 12px; background: #0a2540; border: 1px solid #334155; }
     .gmail-box-title { font-size: 13px; font-weight: 600; color: #e2e8f0; margin-bottom: 8px; }
     .gmail-connected-row { display: flex; flex-direction: column; gap: 8px; }
@@ -74,6 +80,19 @@
         <div id="detectedKeyRow">Llave extraída: <strong id="detectedKeyVal">-</strong></div>
         <div id="detectedMerchantRow" style="display:none">Titular original en el QR: <strong id="detectedMerchantVal"></strong></div>
       </div>
+
+      <div class="info-guide">
+        <strong>¿No tienes Nequi Negocios?</strong>
+        Para que el datáfono cante los pagos al instante, usa el QR de <b>Nequi Negocios</b> (es la billetera que envía correos de confirmación inmediatos al Gmail). Tu QR Bre-B de Nequi Negocios recibe pagos desde <b>cualquier banco de Colombia</b> (Bancolombia, Daviplata, Davivienda, Nu, etc.) con 0% comisión y se activa gratis en 5 minutos dentro de la app Nequi.
+      </div>
+
+      <label class="toggle-row" for="powerSaveToggle">
+        <input type="checkbox" id="powerSaveToggle" />
+        <span>
+          Modo Ahorro de Batería (ideal Estaciones de Servicio)
+          <small>Atenúa a los 60s y apaga la pantalla tras 3 min sin pagos; despierta sola al cobrar.</small>
+        </span>
+      </label>
 
       <div class="field">
         <label for="businessName">Nombre del comercio en pantalla (editable)</label>
@@ -130,6 +149,7 @@
     const submitBtn = document.getElementById('submitBtn');
     const testBtn = document.getElementById('testBtn');
     const resetBtn = document.getElementById('resetBtn');
+    const powerSaveToggle = document.getElementById('powerSaveToggle');
 
     let decodedQrData = '';
 
@@ -414,6 +434,7 @@
       try {
         const res = await fetch('/api/soundbox/' + encodeURIComponent(imei) + '/status');
         const data = await res.json();
+        powerSaveToggle.checked = Boolean(data.power_save);
         renderGmailStatus(Boolean(data.gmail_connected), data.gmail_email || '');
         if (data.configured) {
           businessInput.value = data.business_name || '';
@@ -458,6 +479,13 @@
         });
         const data = await res.json();
         if (res.ok && data.success) {
+          try {
+            await fetch('/api/soundbox/' + encodeURIComponent(imei) + '/settings', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ power_save: Boolean(powerSaveToggle.checked) })
+            });
+          } catch (_) {}
           updateDetectedPanel(data.phone_key, '');
           showStatus('¡Listo! Soundbox activado para ' + data.business_name + ' (Llave extraída: ' + (data.phone_key || 'N/A') + '). El datáfono se actualizará automáticamente.', true);
         } else {
@@ -514,6 +542,23 @@
 
     document.getElementById('googleConnectBtn').addEventListener('click', startGoogleLink);
     googleConfirmBtn.addEventListener('click', confirmGoogleCode);
+    powerSaveToggle.addEventListener('change', async () => {
+      const imei = getActiveImei();
+      if (!imei) return;
+      try {
+        const res = await fetch('/api/soundbox/' + encodeURIComponent(imei) + '/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ power_save: Boolean(powerSaveToggle.checked) })
+        });
+        const data = await res.json();
+        if (res.ok && (data.ok || data.success)) {
+          showStatus('Modo Ahorro de Batería ' + (powerSaveToggle.checked ? 'ACTIVADO' : 'DESACTIVADO') + ' para ' + imei + '.', true);
+        }
+      } catch (_) {
+        showStatus('Error actualizando Modo Ahorro.', false);
+      }
+    });
 
     loadStatus(imeiFromUrl);
   </script>
