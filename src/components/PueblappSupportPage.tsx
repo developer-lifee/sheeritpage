@@ -28,7 +28,7 @@ export const PueblappSupportPage: React.FC = () => {
   const faqItems = [
     {
       q: '¿Cómo registro mi comercio o negocio en PueblApp?',
-      a: 'Inicia sesión con tu Apple ID, Google o correo. Dirígete a la pestaña "Mi Negocio", completa la información comercial (logo, horario, tarifa de envío) y agrega tus productos manualmente o con el cargador masivo en Excel/CSV.'
+      a: 'Inicia sesión con tu correo electrónico en Android (o con Apple ID, Google o correo en iOS). Dirígete a la pestaña "Mi Negocio", completa la información comercial (logo, horario, tarifa de envío) y agrega tus productos manualmente o pegando tu lista de precios.'
     },
     {
       q: '¿PueblApp cobra alguna comisión por venta, carrera o envío?',
@@ -44,7 +44,7 @@ export const PueblappSupportPage: React.FC = () => {
     },
     {
       q: '¿Cómo solicito la eliminación de mi cuenta o datos personales?',
-      a: 'Puedes solicitar la eliminación completa de tu cuenta, perfil comercial o publicaciones enviando un correo a estebanavila182@outlook.com o directamente por nuestro canal de soporte técnico en WhatsApp.'
+      a: 'Desde la app entra en Perfil > Eliminar mi cuenta para borrar tu usuario y publicaciones al instante. Si ya no tienes la app instalada, puedes solicitar el borrado vía web siguiendo las instrucciones en /support/pueblapp/privacy#eliminar-cuenta o escribiendo a estebanavila182@outlook.com.'
     }
   ];
 
@@ -77,7 +77,7 @@ export const PueblappSupportPage: React.FC = () => {
                   PueblApp
                 </h1>
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                  iOS 17+
+                  Android & iOS
                 </span>
               </div>
               <p className="text-xs text-gray-400 font-medium mt-0.5">
@@ -182,7 +182,7 @@ export const PueblappSupportPage: React.FC = () => {
               <span>Autenticación Segura Integrada</span>
             </h4>
             <p className="text-xs text-gray-300">
-              Soporta Sign in with Apple, Google Sign-In (OAuth 2.0) y correo electrónico protegido con Supabase Auth.
+              Protegido con Supabase Auth: acceso por correo electrónico en Android, y Apple ID, Google (OAuth 2.0) o correo en iOS.
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -268,6 +268,10 @@ export const PueblappSupportPage: React.FC = () => {
         <div className="flex items-center justify-center gap-4 text-[11px]">
           <a href="/support/pueblapp/privacy" className="hover:text-emerald-400 transition-colors">
             Política de Privacidad
+          </a>
+          <span>•</span>
+          <a href="/support/pueblapp/privacy#eliminar-cuenta" className="hover:text-emerald-400 transition-colors">
+            Eliminar cuenta
           </a>
           <span>•</span>
           <a href="/portafolio" className="hover:text-emerald-400 transition-colors">

@@ -4,7 +4,8 @@ import { ShieldCheck, Lock, Trash2, Mail, MessageSquare, ArrowLeft } from 'lucid
 
 export const PueblappPrivacyPage: React.FC = () => {
   const { getWaLink, getFormattedPhone } = useWhatsAppContact();
-  const lastUpdated = '16 de agosto de 2026';
+  const lastUpdated = '15 de diciembre de 2026';
+  const DEVELOPER_NAME = 'Esteban Avila';
   const SUPPORT_EMAIL = 'estebanavila182@outlook.com';
 
   return (
@@ -52,7 +53,7 @@ export const PueblappPrivacyPage: React.FC = () => {
 
             <div>
               <p className="text-gray-300 text-sm md:text-base leading-relaxed">
-                Esta Política de Privacidad describe cómo <strong className="text-white">PueblApp</strong> recopila, utiliza y protege la información en la aplicación móvil para iOS y sus servicios web asociados. Respetamos plenamente la privacidad de nuestros usuarios, comerciantes y comunidades locales.
+                Esta Política de Privacidad describe cómo <strong className="text-white">PueblApp</strong> (publicada por <strong className="text-white">{DEVELOPER_NAME}</strong>) recopila, utiliza y protege la información en sus aplicaciones móviles para <strong className="text-white">Android e iOS</strong> y sus servicios web asociados. Respetamos plenamente la privacidad de nuestros usuarios, comerciantes y comunidades locales.
               </p>
             </div>
 
@@ -60,20 +61,20 @@ export const PueblappPrivacyPage: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-5 text-center space-y-2">
                 <div className="text-3xl">🚫</div>
-                <h4 className="font-bold text-emerald-300 text-sm">Sin Venta de Datos</h4>
-                <p className="text-xs text-gray-400">Nunca vendemos ni comercializamos tus datos ni tu historial a terceros.</p>
+                <h4 className="font-bold text-emerald-300 text-sm">Sin Venta de Datos ni Anuncios</h4>
+                <p className="text-xs text-gray-400">Nunca vendemos ni compartimos tus datos con terceros, no mostramos publicidad ni usamos ID de publicidad.</p>
               </div>
 
               <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-5 text-center space-y-2">
                 <div className="text-3xl">🔑</div>
-                <h4 className="font-bold text-amber-300 text-sm">Autenticación Privada</h4>
-                <p className="text-xs text-gray-400">Soporte nativo con Sign in with Apple (Hide My Email) y Google OAuth.</p>
+                <h4 className="font-bold text-amber-300 text-sm">Autenticación Segura</h4>
+                <p className="text-xs text-gray-400">Acceso protegido con Supabase Auth: correo y contraseña en Android, y también Apple ID y Google en iOS.</p>
               </div>
 
               <div className="rounded-2xl border border-teal-500/20 bg-teal-500/5 p-5 text-center space-y-2">
                 <div className="text-3xl">🗑️</div>
                 <h4 className="font-bold text-teal-300 text-sm">Derecho al Borrado</h4>
-                <p className="text-xs text-gray-400">Puedes eliminar tu cuenta e historial completo en cualquier momento.</p>
+                <p className="text-xs text-gray-400">Puedes eliminar tu cuenta e historial completo desde la app o mediante solicitud web en cualquier momento.</p>
               </div>
             </div>
 
@@ -85,9 +86,10 @@ export const PueblappPrivacyPage: React.FC = () => {
                   1. Información que Recopilamos
                 </h3>
                 <ul className="list-disc list-inside space-y-1 pl-2 text-gray-400">
-                  <li><strong>Información de Cuenta:</strong> Nombre, correo electrónico e ID único asignado por Supabase Auth (vía Apple ID, Google o correo).</li>
-                  <li><strong>Información Comercial:</strong> Nombre del negocio, catálogo de productos, precios, horario y teléfono de contacto para WhatsApp.</li>
-                  <li><strong>Contenido Comunitario:</strong> Publicaciones de encargos, noticias locales y fotos/videos de evidencia adjuntados voluntariamente por los usuarios.</li>
+                  <li><strong>Datos de Cuenta (solo al crear una cuenta):</strong> Correo electrónico, nombre o apodo e identificador único asignado por Supabase Auth (correo y contraseña en Android; en iOS también Apple ID y Google). Puedes explorar negocios, noticias, encargos y lugares sin iniciar sesión.</li>
+                  <li><strong>Teléfono Opcional:</strong> Número telefónico cuando registras un negocio o envías una propuesta de encargo para facilitar el contacto directo por WhatsApp (visible para otros usuarios).</li>
+                  <li><strong>Contenido Comunitario y Fotos (opcional):</strong> Negocios, productos, precios, avisos locales, evidencias, encargos, propuestas, lugares y reseñas. Las publicaciones son públicas en la comunidad.</li>
+                  <li><strong>Permisos del Dispositivo:</strong> La app de Android solo utiliza conexión a internet. No solicita permisos de ubicación, contactos, cámara ni acceso amplio a tu galería; las fotos se eligen puntualmente mediante el selector del sistema o la app de cámara del dispositivo.</li>
                 </ul>
               </div>
 
@@ -97,7 +99,7 @@ export const PueblappPrivacyPage: React.FC = () => {
                   2. Uso de la Información
                 </h3>
                 <p className="text-gray-400">
-                  Utilizamos la información recopilada exclusivamente para permitir la conexión entre comerciantes, clientes y vecinos de la comunidad. No rastreamos tu ubicación en segundo plano ni almacenamos geolocalización continua.
+                  Utilizamos la información recopilada exclusivamente para permitir la conexión entre comerciantes, clientes y vecinos de la comunidad. No rastreamos tu ubicación en segundo plano, no mostramos anuncios, no usamos identificadores publicitarios ni vendemos ni compartimos tus datos con terceros.
                 </p>
               </div>
 
@@ -107,17 +109,42 @@ export const PueblappPrivacyPage: React.FC = () => {
                   3. Almacenamiento y Seguridad (Supabase Storage & PostgreSQL)
                 </h3>
                 <p className="text-gray-400">
-                  La base de datos utiliza políticas de seguridad de nivel de fila (Row Level Security - RLS). Las imágenes de productos, encargos y spots turísticos se almacenan en contenedores encriptados de Supabase Storage.
+                  Todos los datos viajan cifrados en tránsito mediante HTTPS/TLS. La base de datos utiliza políticas de seguridad de nivel de fila (Row Level Security - RLS) y las imágenes se almacenan en contenedores seguros de Supabase Storage.
                 </p>
+              </div>
+
+              <div id="eliminar-cuenta" className="space-y-3 scroll-mt-8">
+                <h3 className="text-base font-bold text-white flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                  4. Eliminación de Cuenta y Datos — En la App y Vía Web
+                </h3>
+                <p className="text-gray-400">
+                  De acuerdo con las políticas de Google Play y Apple App Store, puedes eliminar tu cuenta y tus datos en cualquier momento por cualquiera de estas dos vías:
+                </p>
+                <ul className="list-disc list-inside space-y-1.5 pl-2 text-gray-400">
+                  <li><strong>Desde la app (inmediato):</strong> Entra a <strong className="text-white">Perfil → Eliminar mi cuenta</strong> para ejecutar el borrado inmediato e irreversible sin salir de la aplicación.</li>
+                  <li><strong>Sin tener la app instalada (solicitud web):</strong> Envía un correo a <strong className="text-white">{SUPPORT_EMAIL}</strong> con el asunto <strong className="text-white">Eliminar cuenta PueblApp</strong> indicando el correo registrado, o escríbenos por WhatsApp de soporte. Procesaremos tu solicitud en un plazo máximo de <strong className="text-white">7 días hábiles</strong>.</li>
+                  <li><strong>Datos que se eliminan:</strong> Tu cuenta de autenticación, perfil, negocios y productos registrados, noticias y evidencias, encargos y propuestas, reseñas y fotos almacenadas.</li>
+                  <li><strong>Retención:</strong> Una vez completada la eliminación, no conservamos copias personales de tus datos.</li>
+                </ul>
+                <div className="pt-1">
+                  <a
+                    href={`mailto:${SUPPORT_EMAIL}?subject=Eliminar%20cuenta%20PueblApp&body=Hola%2C%20solicito%20la%20eliminaci%C3%B3n%20definitiva%20de%20mi%20cuenta%20en%20PueblApp%20asociada%20al%20correo%3A%20`}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/30 text-teal-300 font-bold text-xs transition-all"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Solicitar eliminación de cuenta por correo</span>
+                  </a>
+                </div>
               </div>
 
               <div className="space-y-2">
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                  4. Eliminación de Cuenta y Datos (App Store & Google Compliance)
+                  5. Moderación de Contenido y Edad Mínima
                 </h3>
                 <p className="text-gray-400">
-                  De acuerdo con las políticas de Apple App Store y Google Play, puedes solicitar la eliminación total e irreversible de tu usuario, productos registrados y publicaciones escribiendo a <strong className="text-white">{SUPPORT_EMAIL}</strong> o a través del botón de eliminación en la app.
+                  Al crear una cuenta el usuario acepta las normas de la comunidad. Cualquier persona puede reportar publicaciones desde la app u ocultar a otros usuarios para proteger la convivencia. PueblApp está dirigida a personas de <strong className="text-white">18 años o más</strong>, dado que facilita acuerdos comerciales directos e intercambio voluntario de datos de contacto entre vecinos.
                 </p>
               </div>
 
