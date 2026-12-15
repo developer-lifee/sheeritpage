@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.8.0
+SheerIT Autonomous Terminal Firmware - Production Engine v2.8.1
 Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80), single-row SPI scanline + cache de cabecera + barras de senal
-Network: Hibrido Wi-Fi 2.4 GHz (ESP8684 AT+SLEEP=1) + 4G LTE (setModemFun(4) con Wi-Fi) + Portal con escaneo
+Network: Hibrido Wi-Fi 2.4 GHz (ESP8684 AT+SLEEP=1) + 4G LTE (setModemFun(4) con Wi-Fi) + Portal con escaneo y QR Wi-Fi
 Power & OTA: pm.autosleep(1), power_save opcional por comercio, alertas bateria/volumen por voz, historial 10 pagos, OTA SHA-256 + rollback
 """
 import sys
@@ -20,7 +20,7 @@ except:
     except:
         uhashlib = None
 
-FW_VERSION = "2.8.0"
+FW_VERSION = "2.8.1"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -87,6 +87,14 @@ QR_ROWS = [
     528201898, 213206897, 242542000, 244408570, 343709708, 328418289, 484261372, 355612466,
     418684428, 305385077, 318519572, 369697666, 316968951, 1792287, 534559580, 273363730,
     391948790, 391864205, 391181566, 274280810, 534416092
+]
+
+WIFI_QR_SIZE = 29
+WIFI_QR_ROWS_HEX = [
+    "fe89b3f8","82c0ca08","baf1f2e8","ba608ae8","bab3cae8","8201ca08","feaaabf8","0065b000",
+    "9fecbcb8","2d64e270","aeed1e88","881d37d0","ba8d6890","e967b788","cf3d9568","708131d8",
+    "233be780","a1c731c0","e611ef78","f5d2acb8","c67fbff0","008ac8d8","fe8b0ac0","82aab8d8",
+    "baf6dfe8","ba80c960","ba0c0c58","8210ef20","fe8a67f0"
 ]
 
 POWER_PINS = {}
@@ -158,6 +166,7 @@ last_play = 0
 key_down_ms = {}
 woke_skip = {}
 portal_requested = False
+portal_welcome = False
 screen_off_requested = False
 wake_requested = False
 history_requested = False
@@ -1608,7 +1617,7 @@ def wifi_scan_ssids():
     nets.sort(key=lambda kv: -kv[1])
     return nets[:8]
 
-def run_wifi_portal():
+def run_wifi_portal(welcome=False):
     global in_portal, in_history, portal_cancel, portal_abort_sta, wifi_connected
     in_portal = True
     in_history = False
@@ -1619,17 +1628,22 @@ def run_wifi_portal():
         _wake_display_locked()
         fill_rect(0, 0, 319, 479, C_BG)
         fill_rect(0, 0, 319, 46, C_BAR)
-        draw_centered_str(16, "CONFIGURAR WI-FI", C_CYAN, C_BAR, scale=2)
-        draw_centered_str(90, "1. CONECTA TU CELULAR A:", C_INK, C_BG, scale=1)
-        draw_centered_str(125, "RED: SHEERIT-WIFI", C_BAR, C_BG, scale=2)
-        draw_centered_str(165, "CLAVE: 12345678", C_GRY, C_BG, scale=1)
-        draw_centered_str(225, "2. ABRE EN NAVEGADOR:", C_INK, C_BG, scale=1)
-        draw_centered_str(260, "192.168.4.1", C_RED, C_BG, scale=2)
-        draw_centered_str(350, "BOTON = CANCELAR", C_GRY, C_BG, scale=1)
+        hdr_title = "BIENVENIDO SHEERIT" if welcome else "CONFIGURAR WI-FI"
+        draw_centered_str(16, hdr_title, C_CYAN, C_BAR, scale=2)
+        draw_centered_str(56, "1. ESCANEA PARA CONECTAR", C_INK, C_BG, scale=1)
+        draw_qr_hex(WIFI_QR_ROWS_HEX, WIFI_QR_SIZE, center_y=84)
+        draw_centered_str(276, "RED: SHEERIT-WIFI", C_BAR, C_BG, scale=1)
+        draw_centered_str(298, "CLAVE: 12345678", C_GRY, C_BG, scale=1)
+        draw_centered_str(330, "2. ABRE EN NAVEGADOR:", C_INK, C_BG, scale=1)
+        draw_centered_str(354, "192.168.4.1", C_RED, C_BG, scale=2)
+        draw_centered_str(404, "BOTON = SALIR", C_GRY, C_BG, scale=1)
+        fill_rect(0, 440, 319, 479, C_BAR)
+        fill_rect(10, 435, 309, 437, C_RED)
+        draw_centered_str(452, "SHEERIT.CO", C_BG, C_BAR, scale=1)
     finally:
         ui_lock.release()
 
-    speak_text("Modo configurar wifi")
+    speak_text("Bienvenido a SheerIT. Escanea el codigo para conectar tu wifi" if welcome else "Modo configurar wifi. Escanea el codigo para conectar")
     saved_new = False
     nets = []
     wifi_lock()
@@ -1719,7 +1733,8 @@ def run_wifi_portal():
             wifi_connected = False
             ui_lock.acquire()
             try:
-                draw_centered_str(310, "CONECTANDO WI-FI...", C_BAR, C_BG, scale=1)
+                fill_rect(0, 326, 319, 398, C_BG)
+                draw_centered_str(354, "CONECTANDO WI-FI...", C_BAR, C_BG, scale=1)
             finally:
                 ui_lock.release()
             wifi_connect(CURRENT_CONFIG.get("wifi_ssid", ""), CURRENT_CONFIG.get("wifi_pass", ""))
@@ -2051,7 +2066,7 @@ def on_key(event):
 def run_main():
     global POWER_PINS, lcd, aud, wifi_pin, led_pin, led_red_pin, led_green_pin, led_blue_pin, top_bl_pin, wifi_blk_pin, esp_pwr_pin, usb_mod, wifi_wl, pm_mod, UART_CLS, Pin_CLS
     global imei, vol, last_activity_ms, boot_reason_str, BOOT_MS, boot_start_ms, is_dimmed, is_screen_off, in_low_batt
-    global portal_requested, screen_off_requested, wake_requested, history_requested, header_dirty, maint_due, portal_cancel
+    global portal_requested, portal_welcome, screen_off_requested, wake_requested, history_requested, header_dirty, maint_due, portal_cancel
     global hold_timer, maint_timer, vol_changed, key_log_dirty, kp_needs_pin_reassert, last_play
     global pk_down_ms, pk_handled, pk_toggle_requested, power_off_requested
     global was_charging, usb_alert_due, vol_voice_due_ms, in_history, hist_idx, hist_expire_ms, hist_step, hist_repeat, hist_exit_requested
@@ -2223,6 +2238,10 @@ def run_main():
 
     print('SHEERIT_OS_RUNNING')
 
+    if (not CURRENT_CONFIG.get("wifi_ssid", "")) and (not CURRENT_CONFIG.get("configured", False)) and get_signal_csq() <= 0:
+        portal_welcome = True
+        portal_requested = True
+
     loop_count = 0
     last_usb_st = -1
     while True:
@@ -2346,7 +2365,9 @@ def run_main():
                 except: pass
             if portal_requested:
                 portal_requested = False
-                try: run_wifi_portal()
+                w_flag = portal_welcome
+                portal_welcome = False
+                try: run_wifi_portal(welcome=w_flag)
                 except: pass
             if screen_off_requested:
                 screen_off_requested = False
