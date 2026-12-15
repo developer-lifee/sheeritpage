@@ -233,6 +233,7 @@
               '<button class="act-btn" data-act="reboot">Reiniciar</button>' +
               '<button class="act-btn" style="grid-column:span 2" data-act="psave">Modo Ahorro: ' + (t.power_save ? 'ON (Desactivar)' : 'OFF (Activar)') + '</button>' +
               '<button class="act-btn amber" data-act="logs">Ver Logs / Energía</button>' +
+              (t.last_backup && t.last_backup.business_name ? '<button class="act-btn primary" style="grid-column:span 2" data-act="restore"></button>' : '') +
               '<button class="act-btn danger" data-act="reset">Reset fábrica</button>' +
             '</div>';
 
@@ -242,8 +243,17 @@
           card.querySelector('[data-act="reboot"]').addEventListener('click', () => callAction(t.imei, 'reboot'));
           card.querySelector('[data-act="psave"]').addEventListener('click', () => callAction(t.imei, 'settings', { power_save: !t.power_save }));
           card.querySelector('[data-act="logs"]').addEventListener('click', () => openLogsModal(t.imei));
+          const restoreBtn = card.querySelector('[data-act="restore"]');
+          if (restoreBtn) {
+            restoreBtn.textContent = 'Restaurar respaldo (' + t.last_backup.business_name + ')';
+            restoreBtn.addEventListener('click', () => {
+              if (confirm('¿Restaurar el respaldo de "' + t.last_backup.business_name + '" en ' + t.imei + '?')) {
+                callAction(t.imei, 'restore');
+              }
+            });
+          }
           card.querySelector('[data-act="reset"]').addEventListener('click', () => {
-            if (confirm('¿Seguro que quieres restablecer ' + t.imei + ' a modo fábrica?')) {
+            if (confirm('¿Seguro que quieres restablecer ' + t.imei + ' a modo fábrica? Se guardará un respaldo automático antes de borrar.')) {
               callAction(t.imei, 'reset');
             }
           });
