@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-SheerIT Autonomous Terminal Firmware - Production Engine v2.8.1
+SheerIT Autonomous Terminal Firmware - Production Engine v2.8.2
 Display: 320x480 Full Display edge-to-edge (MADCTL = 0x80), single-row SPI scanline + cache de cabecera + barras de senal
 Network: Hibrido Wi-Fi 2.4 GHz (ESP8684 AT+SLEEP=1) + 4G LTE (setModemFun(4) con Wi-Fi) + Portal con escaneo y QR Wi-Fi
 Power & OTA: pm.autosleep(1), power_save opcional por comercio, alertas bateria/volumen por voz, historial 10 pagos, OTA SHA-256 + rollback
@@ -20,7 +20,7 @@ except:
     except:
         uhashlib = None
 
-FW_VERSION = "2.8.1"
+FW_VERSION = "2.8.2"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -365,7 +365,6 @@ def _update_header_locked(vol_val, vol_only=False):
     hdr_state = (net_lbl, vol_val, pct_text, charging, bars)
     if hdr_state == last_hdr_state:
         return
-    last_hdr_state = hdr_state
     fill_rect(0, 0, 319, 34, C_BAR)
     if net_lbl == "WIFI":
         draw_str(6, 10, net_lbl, C_CYAN, C_BAR, scale=1)
@@ -383,6 +382,7 @@ def _update_header_locked(vol_val, vol_only=False):
     if charging:
         draw_str(248, 10, "~", C_YEL, C_BAR, scale=1)
     draw_str(260, 10, pct_text, C_BG, C_BAR, scale=1)
+    last_hdr_state = hdr_state
 
 def update_header(vol_val, vol_only=False):
     ui_lock.acquire()
@@ -835,23 +835,9 @@ def enter_low_batt_charge_mode(resume_mv=3250):
     while Power.getVbatt() < resume_mv:
         update_charge_led()
         utime.sleep(10)
-    power_rails_on()
-    try:
-        import sim, net
-        if (not CURRENT_CONFIG.get("wifi_ssid", "")) and sim.getStatus() == 1:
-            net.setModemFun(1)
-            modem_4g_off = False
-    except:
-        pass
-    in_low_batt = False
-    is_screen_off = False
-    is_dimmed = False
-    try:
-        lcd.lcd_display_on()
-        lcd.lcd_brightness(2)
-    except:
-        pass
-    render_screen(CURRENT_CONFIG)
+    log_power_event("LOW_BATT_RESUME")
+    utime.sleep(1)
+    Power.powerRestart()
 
 def maybe_power_save_4g():
     global modem_4g_off
