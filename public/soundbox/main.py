@@ -20,7 +20,7 @@ except:
     except:
         uhashlib = None
 
-FW_VERSION = "2.8.2"
+FW_VERSION = "2.8.3"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -883,9 +883,23 @@ def wifi_query_rssi():
         jr = at_cmd(b"AT+CWJAP?", 350)
         for ln in jr.splitlines():
             if "+CWJAP:" in ln and "," in ln:
-                val = int(ln.rsplit(",", 1)[1].strip())
-                if -120 <= val <= 0:
-                    wifi_rssi = val
+                pos = ln.rfind('"')
+                tail = ln[pos + 1:] if pos >= 0 else ln.split(":", 1)[1]
+                parts = tail.split(",")
+                idx = 2 if pos >= 0 else 3
+                if len(parts) > idx:
+                    val = int(parts[idx].strip())
+                    if -120 <= val <= -1:
+                        wifi_rssi = val
+                        return
+                for tok in parts:
+                    try:
+                        v = int(tok.strip())
+                        if -120 <= v <= -1:
+                            wifi_rssi = v
+                            return
+                    except:
+                        pass
                 return
     except:
         pass
@@ -1816,6 +1830,8 @@ def check_cloud_sync(use_wait=False):
             key_log_dirty = False
             use_wait_fallback = False
             _ota_confirm_healthy()
+            if wifi_connected and last_net_mode == "WIFI":
+                wifi_query_rssi()
             data = ujson.loads(raw_body.decode("utf-8"))
             if isinstance(data, dict):
                 cloud_fw_ver = str(data.get("fw_version", "") or "").strip()
