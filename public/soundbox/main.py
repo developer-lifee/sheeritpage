@@ -20,7 +20,7 @@ except:
     except:
         uhashlib = None
 
-FW_VERSION = "2.8.4"
+FW_VERSION = "2.8.5"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -209,24 +209,14 @@ def fill_rect(x1, y1, x2, y2, color):
     global last_hdr_state
     if y1 < 35:
         last_hdr_state = None
-    if x1 <= 0 and y1 <= 0 and x2 >= 319 and y2 >= 479:
-        try:
-            lcd.lcd_clear(color)
-            return
-        except:
-            pass
     w = x2 - x1 + 1
     hi, lo = (color >> 8) & 0xFF, color & 0xFF
-    row_bytes = bytearray([hi, lo] * w)
-    y = y1
-    while y <= y2:
-        strip = min(8, y2 - y + 1)
+    line = bytearray([hi, lo] * w)
+    for y in range(y1, y2 + 1):
         try:
-            buf = row_bytes if strip == 1 else (row_bytes * strip)
-            lcd.lcd_write(buf, x1, y, x2, y + strip - 1)
+            lcd.lcd_write(line, x1, y, x2, y)
         except:
             pass
-        y += strip
 
 def draw_str(x, y, text, fg, bg, scale=1):
     cx = x
@@ -2202,8 +2192,7 @@ def run_main():
 
     lcd = LCD()
     lcd.lcd_init(st7789_init, 320, 480, 13000, 1, 4, 0, inv, on, off, None)
-    try: lcd.lcd_brightness(0)
-    except: pass
+    lcd.lcd_brightness(2)
 
     try:
         import modem
@@ -2214,8 +2203,6 @@ def run_main():
         pass
 
     show_splash()
-    try: lcd.lcd_brightness(2)
-    except: pass
 
     aud = Audio(0)
     CURRENT_CONFIG["imei"] = imei
