@@ -4,7 +4,7 @@ import { ShieldCheck, Lock, Trash2, Mail, MessageSquare, ArrowLeft } from 'lucid
 
 export const PueblappPrivacyPage: React.FC = () => {
   const { getWaLink, getFormattedPhone } = useWhatsAppContact();
-  const lastUpdated = '15 de diciembre de 2026';
+  const lastUpdated = '16 de diciembre de 2026';
   const DEVELOPER_NAME = 'Esteban Avila';
   const SUPPORT_EMAIL = 'estebanavila182@outlook.com';
 
@@ -146,6 +146,21 @@ export const PueblappPrivacyPage: React.FC = () => {
                 <p className="text-gray-400">
                   Al crear una cuenta el usuario acepta las normas de la comunidad. Cualquier persona puede reportar publicaciones desde la app u ocultar a otros usuarios para proteger la convivencia. PueblApp está dirigida a personas de <strong className="text-white">18 años o más</strong>, dado que facilita acuerdos comerciales directos e intercambio voluntario de datos de contacto entre vecinos.
                 </p>
+              </div>
+
+              <div id="estandares-seguridad" className="space-y-3 scroll-mt-8">
+                <h3 className="text-base font-bold text-white flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                  6. Estándares de Seguridad Infantil y Prevención de CSAE
+                </h3>
+                <p className="text-gray-400">
+                  <strong className="text-white">PueblApp</strong> mantiene tolerancia cero frente al abuso y la explotación sexual infantil (<strong className="text-white">CSAE</strong>) y cualquier material de abuso sexual infantil (<strong className="text-white">CSAM</strong>). Está terminantemente prohibido publicar, solicitar o compartir contenido que vulnere o explote a menores.
+                </p>
+                <ul className="list-disc list-inside space-y-1.5 pl-2 text-gray-400">
+                  <li><strong>Reporte dentro de la app:</strong> Todas las publicaciones (negocios, avisos, evidencias, encargos, lugares y reseñas) cuentan con opción directa de reporte hacia moderación e instrumento para ocultar al usuario emisor.</li>
+                  <li><strong>Acción inmediata y reporte a autoridades:</strong> Todo contenido infractor es eliminado de forma inmediata, la cuenta responsable es suspendida permanentemente y los hechos aplicables se reportan a las autoridades regionales/nacionales competentes y a organizaciones como el <strong className="text-white">NCMEC</strong> conforme a la ley.</li>
+                  <li><strong>Contacto de Seguridad Infantil (CSAE):</strong> Cualquier alerta o consulta sobre seguridad infantil puede enviarse directamente a <strong className="text-white">{SUPPORT_EMAIL}</strong>.</li>
+                </ul>
               </div>
 
             </div>
