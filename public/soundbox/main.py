@@ -20,7 +20,7 @@ except:
     except:
         uhashlib = None
 
-FW_VERSION = "2.8.12"
+FW_VERSION = "2.8.13"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -334,6 +334,40 @@ def draw_signal_bars(x, y, bars, active_col):
         by = y + 13 - h
         fill_rect(bx, by, bx + 2, y + 13, col)
 
+def draw_speaker_icon(x, y, col):
+    fill_rect(x, y + 4, x + 2, y + 8, col)
+    fill_rect(x + 3, y + 3, x + 4, y + 9, col)
+    fill_rect(x + 5, y + 1, x + 6, y + 11, col)
+    fill_rect(x + 8, y + 4, x + 9, y + 8, col)
+    fill_rect(x + 11, y + 2, x + 11, y + 10, col)
+
+def draw_battery_icon(x, y, pct, charging):
+    outline = C_YEL if charging else C_BG
+    fill_rect(x, y, x + 20, y + 1, outline)
+    fill_rect(x, y + 10, x + 20, y + 11, outline)
+    fill_rect(x, y, x + 1, y + 11, outline)
+    fill_rect(x + 19, y, x + 20, y + 11, outline)
+    fill_rect(x + 21, y + 3, x + 22, y + 8, outline)
+    fill_col = C_YEL if charging else (C_RED if pct <= 15 else C_CYAN)
+    fw = max(1, min(15, int((pct * 15) // 100)))
+    fill_rect(x + 3, y + 3, x + 2 + fw, y + 8, fill_col)
+
+def draw_m_badge(x, y, fill_col=C_TEAL, txt_col=C_BG):
+    fill_rect(x + 2, y, x + 15, y + 15, fill_col)
+    fill_rect(x, y + 2, x + 17, y + 13, fill_col)
+    draw_str(x + 5, y + 2, "M", txt_col, fill_col, scale=1)
+
+def draw_m_hint(y, prefix, suffix, txt_col=C_GRY, bg_col=C_BG):
+    pw = len(prefix) * 8
+    sw = len(suffix) * 8
+    total_w = pw + 18 + sw
+    sx = max(4, (320 - total_w) // 2)
+    if prefix:
+        draw_str(sx, y + 2, prefix, txt_col, bg_col, scale=1)
+    draw_m_badge(sx + pw, y, fill_col=C_TEAL, txt_col=C_BG)
+    if suffix:
+        draw_str(sx + pw + 18, y + 2, suffix, txt_col, bg_col, scale=1)
+
 def _update_header_locked(vol_val, vol_only=False):
     global last_hdr_state
     if is_screen_off or in_low_batt:
@@ -341,10 +375,7 @@ def _update_header_locked(vol_val, vol_only=False):
     if vol_only and last_hdr_state is not None:
         if last_hdr_state[1] == vol_val:
             return
-        vol_txt = "VOL " + str(vol_val)
-        if len(vol_txt) < 6:
-            vol_txt += " "
-        draw_str(85, 10, vol_txt, C_BG, C_BAR, scale=1)
+        draw_str(90, 10, str(vol_val) + (" " if vol_val < 10 else ""), C_BG, C_BAR, scale=1)
         last_hdr_state = (last_hdr_state[0], vol_val, last_hdr_state[2], last_hdr_state[3], last_hdr_state[4])
         return
     csq = get_signal_csq()
@@ -372,7 +403,8 @@ def _update_header_locked(vol_val, vol_only=False):
             bars = 1
     else:
         net_lbl = "SIN RED"
-    pct_text = str(get_batt_pct()) + "%"
+    pct_int = get_batt_pct()
+    pct_text = str(pct_int) + "%"
     charging = False
     try:
         if usb_mod and usb_mod.getStatus() == 1:
@@ -391,14 +423,11 @@ def _update_header_locked(vol_val, vol_only=False):
         draw_signal_bars(28, 10, bars, C_BG)
     else:
         draw_str(6, 10, net_lbl, C_RED, C_BAR, scale=1)
-    vol_txt = "VOL " + str(vol_val)
-    if len(vol_txt) < 6:
-        vol_txt += " "
-    draw_str(85, 10, vol_txt, C_BG, C_BAR, scale=1)
-    draw_str(160, 10, "SHEERIT", C_CYAN, C_BAR, scale=1)
-    if charging:
-        draw_str(248, 10, "~", C_YEL, C_BAR, scale=1)
-    draw_str(260, 10, pct_text, C_BG, C_BAR, scale=1)
+    draw_speaker_icon(74, 11, C_BG)
+    draw_str(90, 10, str(vol_val) + (" " if vol_val < 10 else ""), C_BG, C_BAR, scale=1)
+    draw_str(132, 10, "SHEERIT", C_CYAN, C_BAR, scale=1)
+    draw_battery_icon(240, 11, pct_int, charging)
+    draw_str(268, 10, pct_text, C_YEL if charging else C_BG, C_BAR, scale=1)
     last_hdr_state = hdr_state
 
 def update_header(vol_val, vol_only=False):
@@ -499,8 +528,7 @@ def _render_screen_locked(cfg):
         draw_centered_str(326, "ESCANEA CON TU CELULAR", C_INK, C_BG, scale=1)
         draw_centered_str(356, "ID: " + imei, C_INK, C_BG, scale=1)
         draw_centered_str(384, "LISTO PARA ACTIVAR", C_TEAL, C_BG, scale=1)
-    if (not wifi_connected) and get_signal_csq() <= 0:
-        draw_centered_str(416, "MANTEN M PARA WIFI", C_RED, C_BG, scale=1)
+    draw_m_hint(410, "MANTEN ", " PARA WIFI", C_GRY, C_BG)
 
 def render_screen(cfg):
     ui_lock.acquire()
@@ -1387,7 +1415,7 @@ def render_history_screen():
         if n == 0:
             draw_centered_str(80, "HISTORIAL", C_BAR, C_BG, scale=2)
             draw_centered_str(190, "SIN PAGOS AUN", C_GRY, C_BG, scale=2)
-            draw_centered_str(360, "M REPETIR  PWR SALIR", C_GRY, C_BG, scale=1)
+            draw_m_hint(356, "PRESIONA ", " PARA VOLVER", C_BAR, C_BG)
             return
         if hist_idx < 0:
             hist_idx = 0
@@ -1407,7 +1435,7 @@ def render_history_screen():
             col = C_RED if j == hist_idx else C_GRY
             draw_centered_str(y_p, lbl[:28], col, C_BG, scale=1)
             y_p += 26
-        draw_centered_str(358, "VOL+/- VER  M REPETIR", C_BAR, C_BG, scale=1)
+        draw_m_hint(356, "VOL+/- VER  ", " VOLVER", C_BAR, C_BG)
     except:
         pass
     finally:
@@ -1683,7 +1711,7 @@ def run_wifi_portal(welcome=False):
         draw_centered_str(298, "CLAVE: 12345678", C_GRY, C_BG, scale=1)
         draw_centered_str(330, "2. ABRE EN NAVEGADOR:", C_INK, C_BG, scale=1)
         draw_centered_str(354, "192.168.4.1", C_TEAL, C_BG, scale=2)
-        draw_centered_str(404, "BOTON = SALIR", C_GRY, C_BG, scale=1)
+        draw_m_hint(404, "PRESIONA ", " PARA SALIR", C_GRY, C_BG)
         fill_rect(0, 440, 319, 479, C_BAR)
         fill_rect(0, 436, 319, 439, C_CYAN)
         draw_centered_str(452, "SHEERIT.CO", C_BG, C_BAR, scale=1)
@@ -2363,7 +2391,7 @@ def run_main():
                             vol_changed = True
                     elif bp == BTN_GPIO_M:
                         if in_history:
-                            hist_repeat = True
+                            hist_exit_requested = True
                         elif utime.ticks_diff(now_b, last_play) > 1500:
                             last_play = now_b
                             history_requested = True
