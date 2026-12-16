@@ -20,13 +20,13 @@ except:
     except:
         uhashlib = None
 
-FW_VERSION = "2.8.8"
+FW_VERSION = "2.8.9"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
 C_BAR  = 0x10E5
 C_CYAN = 0x4F3D
-C_TEAL = 0x3DB7
+C_TEAL = 0x0390
 C_RED  = 0xF800
 C_GRY  = 0x8410
 C_YEL  = 0xFFE0
@@ -212,7 +212,7 @@ def fill_rect(x1, y1, x2, y2, color):
         last_hdr_state = None
     w = x2 - x1 + 1
     hi, lo = (color >> 8) & 0xFF, color & 0xFF
-    line = bytearray([hi, lo] * w)
+    line = bytearray([lo, hi] * w)
     for y in range(y1, y2 + 1):
         try:
             lcd.lcd_write(line, x1, y, x2, y)
@@ -223,8 +223,8 @@ def draw_str(x, y, text, fg, bg, scale=1):
     cx = x
     hi_f, lo_f = (fg >> 8) & 0xFF, fg & 0xFF
     hi_b, lo_b = (bg >> 8) & 0xFF, bg & 0xFF
-    on_mod = bytearray([hi_f, lo_f] * scale)
-    off_mod = bytearray([hi_b, lo_b] * scale)
+    on_mod = bytearray([lo_f, hi_f] * scale)
+    off_mod = bytearray([lo_b, hi_b] * scale)
     cw = 8 * scale
     for ch in text.upper():
         bitmap = FONT.get(ch, [0] * 12)
@@ -259,7 +259,7 @@ def draw_sheerit_logo(start_x, start_y, bg_col=C_BG):
             count = raw[i]
             c_val = color_map.get(raw[i + 1], bg_col)
             hi, lo = (c_val >> 8) & 0xFF, c_val & 0xFF
-            pix = bytearray([hi, lo])
+            pix = bytearray([lo, hi])
             for _ in range(count):
                 buf.extend(pix)
                 cur_x += 1
@@ -396,8 +396,8 @@ def update_header(vol_val, vol_only=False):
 def draw_qr(start_x, start_y, scale=6, fg=C_INK, bg=C_BG):
     hi_fg, lo_fg = (fg >> 8) & 0xFF, fg & 0xFF
     hi_bg, lo_bg = (bg >> 8) & 0xFF, bg & 0xFF
-    on_mod = bytearray([hi_fg, lo_fg] * scale)
-    off_mod = bytearray([hi_bg, lo_bg] * scale)
+    on_mod = bytearray([lo_fg, hi_fg] * scale)
+    off_mod = bytearray([lo_bg, hi_bg] * scale)
     qr_len = len(QR_ROWS)
     cur_y = start_y
     end_x = start_x + (qr_len * scale) - 1
@@ -420,8 +420,8 @@ def draw_qr_hex(rows_hex, qr_size, center_y=80):
     start_x = max(4, (320 - total_w) // 2)
     hi_fg, lo_fg = (C_INK >> 8) & 0xFF, C_INK & 0xFF
     hi_bg, lo_bg = (C_BG >> 8) & 0xFF, C_BG & 0xFF
-    on_mod = bytearray([hi_fg, lo_fg] * scale)
-    off_mod = bytearray([hi_bg, lo_bg] * scale)
+    on_mod = bytearray([lo_fg, hi_fg] * scale)
+    off_mod = bytearray([lo_bg, hi_bg] * scale)
     cur_y = center_y
     end_x = start_x + total_w - 1
     for h_row in rows_hex:
