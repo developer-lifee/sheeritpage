@@ -135,7 +135,7 @@ export function AccountingView({
   const [rows, setRows] = useState<AccountingRow[]>([]);
   const [families, setFamilies] = useState<any[]>([]);
   const [excelGrouping, setExcelGrouping] = useState<'families' | 'brands' | 'categories' | 'platforms'>('families');
-  const [categoryFilter, setCategoryFilter] = useState<'all' | 'ai' | 'claude' | 'gpt' | 'streaming' | 'edu'>('all');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | 'ai' | 'claude' | 'gpt' | 'gemini' | 'streaming' | 'edu'>('all');
   const [tableSearch, setTableSearch] = useState('');
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
@@ -513,6 +513,7 @@ export function AccountingView({
     'MICROSOFT COMPARTIDA': 'MICROSOFT (Normal + Compartida)',
     'GEMINI': 'GEMINI (Normal + Compartida)',
     'GEMINI COMPARTIDA': 'GEMINI (Normal + Compartida)',
+    'GEMINI ULTRA': 'GEMINI ULTRA',
     'CLAUDE PERSONAL': 'CLAUDE PERSONAL (Web / API)'
   };
 
@@ -544,6 +545,7 @@ export function AccountingView({
     if (categoryFilter === 'ai') return /CLAUDE|GPT|CHATGPT|GEMINI|GAMMA/.test(p);
     if (categoryFilter === 'claude') return /CLAUDE/.test(p);
     if (categoryFilter === 'gpt') return /GPT|CHATGPT/.test(p);
+    if (categoryFilter === 'gemini') return /GEMINI/.test(p);
     if (categoryFilter === 'streaming') return /NETFLIX|YOUTUBE|SPOTIFY|DISNEY|AMAZON|HBO|PARAMOUNT|CRUNCHY|VIX|APPLE|IPTV/.test(p);
     if (categoryFilter === 'edu') return /PLATZI|MICROSOFT|CANVA/.test(p);
     return true;
@@ -1279,6 +1281,7 @@ export function AccountingView({
                 { id: 'ai' as const, label: '🤖 Todas las IAs' },
                 { id: 'claude' as const, label: '🧠 Solo Claude' },
                 { id: 'gpt' as const, label: '💬 Solo ChatGPT' },
+                { id: 'gemini' as const, label: '✨ Solo Gemini' },
                 { id: 'streaming' as const, label: '🎬 Streaming' },
                 { id: 'edu' as const, label: '🎓 Platzi & Prod.' }
               ].map(f => (
