@@ -20,7 +20,7 @@ except:
     except:
         uhashlib = None
 
-FW_VERSION = "2.8.11"
+FW_VERSION = "2.8.12"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -551,15 +551,24 @@ def turn_off_screen():
         ui_lock.release()
 
 def on_power_key(st):
-    global pk_down_ms, pk_toggle_requested, last_activity_ms
+    global pk_down_ms, pk_handled, pk_toggle_requested, last_activity_ms
     try:
         now = utime.ticks_ms()
         if utime.ticks_diff(now, BOOT_MS) < GRACE_MS:
             return
-        if st == 0 and (pk_down_ms == 0 or utime.ticks_diff(now, pk_down_ms) >= 500):
+        if st == 1:
             pk_down_ms = now
-            pk_toggle_requested = True
+            pk_handled = False
             last_activity_ms = now
+        elif st == 0:
+            if pk_down_ms > 0:
+                if not pk_handled:
+                    pk_toggle_requested = True
+                pk_down_ms = 0
+                pk_handled = False
+            else:
+                pk_toggle_requested = True
+                last_activity_ms = now
     except:
         pass
 
@@ -2358,6 +2367,9 @@ def run_main():
                         elif utime.ticks_diff(now_b, last_play) > 1500:
                             last_play = now_b
                             history_requested = True
+            if pk_down_ms > 0 and (not pk_handled) and utime.ticks_diff(now_b, pk_down_ms) >= 2800:
+                pk_handled = True
+                power_off_requested = True
             if in_history and hist_expire_ms > 0 and utime.ticks_diff(now_b, hist_expire_ms) >= 0:
                 hist_exit_requested = True
             if key_down_ms:
