@@ -20,7 +20,7 @@ except:
     except:
         uhashlib = None
 
-FW_VERSION = "2.8.15"
+FW_VERSION = "2.8.16"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -103,6 +103,7 @@ lcd = None
 aud = None
 wifi_pin = None
 led_pin = None
+lcd_bl_pin = None
 led_red_pin = None
 led_green_pin = None
 led_blue_pin = None
@@ -289,9 +290,9 @@ def draw_sheerit_logo(start_x, start_y, bg_col=C_BG):
         pass
 
 def set_backlight(on):
-    if led_pin is not None:
+    if lcd_bl_pin is not None:
         try:
-            led_pin.write(1 if on else 0)
+            lcd_bl_pin.write(1 if on else 0)
         except:
             pass
 
@@ -648,6 +649,7 @@ def do_clean_power_off():
     try:
         if wifi_pin is not None: wifi_pin.write(1)
     except: pass
+    set_backlight(False)
     try:
         if led_pin is not None: led_pin.write(0)
     except: pass
@@ -664,6 +666,7 @@ def power_rails_off():
     if esp_pwr_pin is not None:
         try: esp_pwr_pin.write(0)
         except: pass
+    set_backlight(False)
     if led_pin is not None:
         try: led_pin.write(0)
         except: pass
@@ -676,6 +679,9 @@ def power_rails_on():
     except: pass
     if wifi_blk_pin is not None:
         try: wifi_blk_pin.write(0)
+        except: pass
+    if led_pin is not None:
+        try: led_pin.write(1)
         except: pass
     set_backlight(boot_bl_ready and (not is_screen_off) and (not in_low_batt))
     if esp_pwr_pin is not None:
@@ -696,6 +702,9 @@ def update_charge_led():
         vb = Power.getVbatt()
     except:
         vb = 3800
+    if led_pin is not None:
+        try: led_pin.write((1 if charging else 0) if in_low_batt else 1)
+        except: pass
     set_backlight(boot_bl_ready and (not is_screen_off) and (not in_low_batt))
     if led_blue_pin is not None:
         try: led_blue_pin.write(0)
@@ -829,7 +838,7 @@ def _ensure_esp_rails(force=False):
     if Pin_CLS is not None and (force or kp_needs_pin_reassert or wifi_blk_pin is None or led_pin is None or esp_pwr_pin is None):
         try: wifi_blk_pin = Pin_CLS(22, Pin_CLS.OUT, Pin_CLS.PULL_DISABLE, 0)
         except: pass
-        try: led_pin = Pin_CLS(21, Pin_CLS.OUT, Pin_CLS.PULL_DISABLE, 1 if (boot_bl_ready and (not is_screen_off) and (not in_low_batt)) else 0)
+        try: led_pin = Pin_CLS(21, Pin_CLS.OUT, Pin_CLS.PULL_DISABLE, 1)
         except: pass
         try: esp_pwr_pin = Pin_CLS(24, Pin_CLS.OUT, Pin_CLS.PULL_DISABLE, 1)
         except: pass
@@ -1908,6 +1917,7 @@ def run_diag_job(dj):
             except: pass
         try:
             if wifi_blk_pin is not None: wifi_blk_pin.write(0)
+            if led_pin is not None: led_pin.write(1)
             set_backlight(boot_bl_ready and (not is_screen_off) and (not in_low_batt))
             if esp_pwr_pin is not None: esp_pwr_pin.write(1)
         except:
@@ -2191,7 +2201,7 @@ def on_key(event):
         pass
 
 def run_main():
-    global POWER_PINS, lcd, aud, wifi_pin, led_pin, led_red_pin, led_green_pin, led_blue_pin, top_bl_pin, wifi_blk_pin, esp_pwr_pin, usb_mod, wifi_wl, pm_mod, UART_CLS, Pin_CLS
+    global POWER_PINS, lcd, aud, wifi_pin, led_pin, lcd_bl_pin, led_red_pin, led_green_pin, led_blue_pin, top_bl_pin, wifi_blk_pin, esp_pwr_pin, usb_mod, wifi_wl, pm_mod, UART_CLS, Pin_CLS
     global imei, vol, last_activity_ms, boot_reason_str, BOOT_MS, boot_start_ms, is_dimmed, is_screen_off, in_low_batt
     global portal_requested, portal_welcome, screen_off_requested, wake_requested, history_requested, header_dirty, maint_due, portal_cancel
     global hold_timer, maint_timer, vol_changed, key_log_dirty, kp_needs_pin_reassert, last_play
@@ -2209,7 +2219,8 @@ def run_main():
     wifi_pin = Pin(Pin.GPIO9, Pin.OUT, Pin.PULL_DISABLE, 1)
     # GPIO 22 en 1 bloquea la asociacion Wi-Fi del ESP8684 (+CWJAP:4); mantener siempre en 0
     wifi_blk_pin = Pin(22, Pin.OUT, Pin.PULL_DISABLE, 0)
-    led_pin = Pin(21, Pin.OUT, Pin.PULL_DISABLE, 0)
+    led_pin = Pin(21, Pin.OUT, Pin.PULL_DISABLE, 1)
+    lcd_bl_pin = Pin(15, Pin.OUT, Pin.PULL_DISABLE, 0)
     esp_pwr_pin = Pin(24, Pin.OUT, Pin.PULL_DISABLE, 1)
     led_red_pin = Pin(11, Pin.OUT, Pin.PULL_DISABLE, 0)
     led_green_pin = Pin(13, Pin.OUT, Pin.PULL_DISABLE, 0)
@@ -2260,7 +2271,7 @@ def run_main():
     BTN_GPIO_M = 17
     BTN_PINS_TUPLE = (BTN_GPIO_VOL_UP, BTN_GPIO_VOL_DN, BTN_GPIO_M)
     for p in range(1, 46):
-        if p in (Pin.GPIO9, 7, 11, 13, 14, 21, 22, 24, 26, 36, 37) or p in BTN_PINS_TUPLE:
+        if p in (Pin.GPIO9, 7, 11, 13, 14, 15, 21, 22, 24, 26, 36, 37) or p in BTN_PINS_TUPLE:
             continue
         try:
             POWER_PINS[p] = Pin(p, Pin.OUT, Pin.PULL_DISABLE, 1)
