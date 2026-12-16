@@ -20,7 +20,7 @@ except:
     except:
         uhashlib = None
 
-FW_VERSION = "2.8.10"
+FW_VERSION = "2.8.11"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -212,22 +212,32 @@ def fill_rect(x1, y1, x2, y2, color):
         last_hdr_state = None
     w = x2 - x1 + 1
     hi, lo = (color >> 8) & 0xFF, color & 0xFF
+    h_total = y2 - y1 + 1
+    step = 16 if h_total >= 16 else h_total
+    buf = bytearray([lo, hi] * (w * step))
     y = y1
     while y <= y2:
-        strip = min(8, y2 - y + 1)
-        buf = bytearray([hi, lo] * (w * strip))
-        try:
-            lcd.lcd_write(buf, x1, y, x2, y + strip - 1)
-        except:
-            pass
-        y += strip
+        rem = y2 - y + 1
+        if rem >= step:
+            try:
+                lcd.lcd_write(buf, x1, y, x2, y + step - 1)
+            except:
+                pass
+            y += step
+        else:
+            tail = bytearray([lo, hi] * (w * rem))
+            try:
+                lcd.lcd_write(tail, x1, y, x2, y2)
+            except:
+                pass
+            break
 
 def draw_str(x, y, text, fg, bg, scale=1):
     cx = x
     hi_f, lo_f = (fg >> 8) & 0xFF, fg & 0xFF
     hi_b, lo_b = (bg >> 8) & 0xFF, bg & 0xFF
-    on_mod = bytearray([hi_f, lo_f] * scale)
-    off_mod = bytearray([hi_b, lo_b] * scale)
+    on_mod = bytearray([lo_f, hi_f] * scale)
+    off_mod = bytearray([lo_b, hi_b] * scale)
     cw = 8 * scale
     for ch in text.upper():
         bitmap = FONT.get(ch, [0] * 12)
@@ -262,7 +272,7 @@ def draw_sheerit_logo(start_x, start_y, bg_col=C_BG):
             count = raw[i]
             c_val = color_map.get(raw[i + 1], bg_col)
             hi, lo = (c_val >> 8) & 0xFF, c_val & 0xFF
-            pix = bytearray([hi, lo])
+            pix = bytearray([lo, hi])
             for _ in range(count):
                 buf.extend(pix)
                 cur_x += 1
@@ -283,6 +293,8 @@ def show_splash():
     draw_centered_str(232, "SHEERIT", C_CYAN, C_BAR, scale=3)
     draw_centered_str(278, "SHEERIT.CO", C_BG, C_BAR, scale=1)
     draw_centered_str(308, "INICIANDO...", C_TEAL, C_BAR, scale=1)
+    try: lcd.lcd_brightness(2)
+    except: pass
     utime.sleep_ms(600)
 
 def save_config():
@@ -399,8 +411,8 @@ def update_header(vol_val, vol_only=False):
 def draw_qr(start_x, start_y, scale=6, fg=C_INK, bg=C_BG):
     hi_fg, lo_fg = (fg >> 8) & 0xFF, fg & 0xFF
     hi_bg, lo_bg = (bg >> 8) & 0xFF, bg & 0xFF
-    on_mod = bytearray([hi_fg, lo_fg] * scale)
-    off_mod = bytearray([hi_bg, lo_bg] * scale)
+    on_mod = bytearray([lo_fg, hi_fg] * scale)
+    off_mod = bytearray([lo_bg, hi_bg] * scale)
     qr_len = len(QR_ROWS)
     cur_y = start_y
     end_x = start_x + (qr_len * scale) - 1
@@ -423,8 +435,8 @@ def draw_qr_hex(rows_hex, qr_size, center_y=80):
     start_x = max(4, (320 - total_w) // 2)
     hi_fg, lo_fg = (C_INK >> 8) & 0xFF, C_INK & 0xFF
     hi_bg, lo_bg = (C_BG >> 8) & 0xFF, C_BG & 0xFF
-    on_mod = bytearray([hi_fg, lo_fg] * scale)
-    off_mod = bytearray([hi_bg, lo_bg] * scale)
+    on_mod = bytearray([lo_fg, hi_fg] * scale)
+    off_mod = bytearray([lo_bg, hi_bg] * scale)
     cur_y = center_y
     end_x = start_x + total_w - 1
     for h_row in rows_hex:
@@ -539,24 +551,15 @@ def turn_off_screen():
         ui_lock.release()
 
 def on_power_key(st):
-    global pk_down_ms, pk_handled, pk_toggle_requested, last_activity_ms
+    global pk_down_ms, pk_toggle_requested, last_activity_ms
     try:
         now = utime.ticks_ms()
         if utime.ticks_diff(now, BOOT_MS) < GRACE_MS:
             return
-        if st == 1:
+        if st == 0 and (pk_down_ms == 0 or utime.ticks_diff(now, pk_down_ms) >= 500):
             pk_down_ms = now
-            pk_handled = False
+            pk_toggle_requested = True
             last_activity_ms = now
-        elif st == 0:
-            if pk_down_ms > 0:
-                if not pk_handled:
-                    pk_toggle_requested = True
-                pk_down_ms = 0
-                pk_handled = False
-            else:
-                pk_toggle_requested = True
-                last_activity_ms = now
     except:
         pass
 
@@ -2179,7 +2182,7 @@ def run_main():
     power_rails_on()
 
     st7789_init = bytearray([
-        2, 0, 120,
+        2, 0, 20,
         0, 0, 0x11,
         2, 0, 120,
         0, 1, 0x36,
@@ -2189,7 +2192,7 @@ def run_main():
         0, 0, 0x20,
         0, 0, 0x13,
         0, 0, 0x29,
-        2, 0, 50
+        2, 0, 10
     ])
     inv = bytearray([0x2A, 0x2B, 0x2C])
     on = bytearray([0x29])
@@ -2197,7 +2200,8 @@ def run_main():
 
     lcd = LCD()
     lcd.lcd_init(st7789_init, 320, 480, 13000, 1, 4, 0, inv, on, off, None)
-    lcd.lcd_brightness(2)
+    try: lcd.lcd_brightness(0)
+    except: pass
 
     try:
         import modem
@@ -2354,9 +2358,6 @@ def run_main():
                         elif utime.ticks_diff(now_b, last_play) > 1500:
                             last_play = now_b
                             history_requested = True
-            if pk_down_ms > 0 and (not pk_handled) and utime.ticks_diff(now_b, pk_down_ms) >= 2800:
-                pk_handled = True
-                power_off_requested = True
             if in_history and hist_expire_ms > 0 and utime.ticks_diff(now_b, hist_expire_ms) >= 0:
                 hist_exit_requested = True
             if key_down_ms:
