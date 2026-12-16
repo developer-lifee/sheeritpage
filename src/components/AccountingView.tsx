@@ -513,7 +513,8 @@ export function AccountingView({
     'MICROSOFT COMPARTIDA': 'MICROSOFT (Normal + Compartida)',
     'GEMINI': 'GEMINI (Normal + Compartida)',
     'GEMINI COMPARTIDA': 'GEMINI (Normal + Compartida)',
-    'GEMINI ULTRA': 'GEMINI ULTRA',
+    'GEMINI ULTRA': 'GEMINI ULTRA (Familiar + Compartida)',
+    'GEMINI ULTRA COMPARTIDA': 'GEMINI ULTRA (Familiar + Compartida)',
     'CLAUDE PERSONAL': 'CLAUDE PERSONAL (Web / API)'
   };
 
