@@ -20,7 +20,7 @@ except:
     except:
         uhashlib = None
 
-FW_VERSION = "2.8.9"
+FW_VERSION = "2.8.10"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -212,19 +212,22 @@ def fill_rect(x1, y1, x2, y2, color):
         last_hdr_state = None
     w = x2 - x1 + 1
     hi, lo = (color >> 8) & 0xFF, color & 0xFF
-    line = bytearray([lo, hi] * w)
-    for y in range(y1, y2 + 1):
+    y = y1
+    while y <= y2:
+        strip = min(8, y2 - y + 1)
+        buf = bytearray([hi, lo] * (w * strip))
         try:
-            lcd.lcd_write(line, x1, y, x2, y)
+            lcd.lcd_write(buf, x1, y, x2, y + strip - 1)
         except:
             pass
+        y += strip
 
 def draw_str(x, y, text, fg, bg, scale=1):
     cx = x
     hi_f, lo_f = (fg >> 8) & 0xFF, fg & 0xFF
     hi_b, lo_b = (bg >> 8) & 0xFF, bg & 0xFF
-    on_mod = bytearray([lo_f, hi_f] * scale)
-    off_mod = bytearray([lo_b, hi_b] * scale)
+    on_mod = bytearray([hi_f, lo_f] * scale)
+    off_mod = bytearray([hi_b, lo_b] * scale)
     cw = 8 * scale
     for ch in text.upper():
         bitmap = FONT.get(ch, [0] * 12)
@@ -259,7 +262,7 @@ def draw_sheerit_logo(start_x, start_y, bg_col=C_BG):
             count = raw[i]
             c_val = color_map.get(raw[i + 1], bg_col)
             hi, lo = (c_val >> 8) & 0xFF, c_val & 0xFF
-            pix = bytearray([lo, hi])
+            pix = bytearray([hi, lo])
             for _ in range(count):
                 buf.extend(pix)
                 cur_x += 1
@@ -396,8 +399,8 @@ def update_header(vol_val, vol_only=False):
 def draw_qr(start_x, start_y, scale=6, fg=C_INK, bg=C_BG):
     hi_fg, lo_fg = (fg >> 8) & 0xFF, fg & 0xFF
     hi_bg, lo_bg = (bg >> 8) & 0xFF, bg & 0xFF
-    on_mod = bytearray([lo_fg, hi_fg] * scale)
-    off_mod = bytearray([lo_bg, hi_bg] * scale)
+    on_mod = bytearray([hi_fg, lo_fg] * scale)
+    off_mod = bytearray([hi_bg, lo_bg] * scale)
     qr_len = len(QR_ROWS)
     cur_y = start_y
     end_x = start_x + (qr_len * scale) - 1
@@ -415,13 +418,13 @@ def draw_qr_hex(rows_hex, qr_size, center_y=80):
     if not rows_hex or not qr_size:
         draw_qr(73, center_y, scale=6, fg=C_INK, bg=C_BG)
         return center_y + (len(QR_ROWS) * 6)
-    scale = max(2, min(6, 260 // qr_size))
+    scale = max(2, min(7, 270 // qr_size))
     total_w = qr_size * scale
     start_x = max(4, (320 - total_w) // 2)
     hi_fg, lo_fg = (C_INK >> 8) & 0xFF, C_INK & 0xFF
     hi_bg, lo_bg = (C_BG >> 8) & 0xFF, C_BG & 0xFF
-    on_mod = bytearray([lo_fg, hi_fg] * scale)
-    off_mod = bytearray([lo_bg, hi_bg] * scale)
+    on_mod = bytearray([hi_fg, lo_fg] * scale)
+    off_mod = bytearray([hi_bg, lo_bg] * scale)
     cur_y = center_y
     end_x = start_x + total_w - 1
     for h_row in rows_hex:
@@ -473,17 +476,17 @@ def _render_screen_locked(cfg):
             draw_centered_str(370, "COMERCIO VERIFICADO", C_TEAL, C_BG, scale=1)
             draw_centered_str(395, "ESCANEAME PARA PAGAR", C_INK, C_BG, scale=1)
     else:
-        draw_centered_str(50, "CONFIGURA TU SOUNDBOX", C_BAR, C_BG, scale=2)
+        draw_centered_str(50, "ACTIVA TU SOUNDBOX", C_BAR, C_BG, scale=2)
         act_rows = cfg.get("activation_qr_rows_hex", [])
         act_size = cfg.get("activation_qr_size", 0)
         if act_rows and act_size:
             draw_qr_hex(act_rows, act_size, center_y=85)
         else:
             draw_qr(73, 85, scale=6, fg=C_INK, bg=C_BG)
-        draw_centered_str(275, "VINCULA EN SHEERIT.CO", C_TEAL, C_BG, scale=1)
-        draw_centered_str(305, "ESCANEA CON TU CELULAR", C_INK, C_BG, scale=1)
-        draw_centered_str(345, "ID: " + imei, C_INK, C_BG, scale=1)
-        draw_centered_str(375, "LISTO PARA ACTIVAR", C_TEAL, C_BG, scale=1)
+        draw_centered_str(300, "VINCULA EN SHEERIT.CO", C_TEAL, C_BG, scale=1)
+        draw_centered_str(326, "ESCANEA CON TU CELULAR", C_INK, C_BG, scale=1)
+        draw_centered_str(356, "ID: " + imei, C_INK, C_BG, scale=1)
+        draw_centered_str(384, "LISTO PARA ACTIVAR", C_TEAL, C_BG, scale=1)
     if (not wifi_connected) and get_signal_csq() <= 0:
         draw_centered_str(416, "MANTEN M PARA WIFI", C_RED, C_BG, scale=1)
 
@@ -2180,7 +2183,7 @@ def run_main():
         0, 0, 0x11,
         2, 0, 120,
         0, 1, 0x36,
-        1, 1, 0x80,
+        1, 1, 0x88,
         0, 1, 0x3A,
         1, 1, 0x05,
         0, 0, 0x20,
