@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useWhatsAppContact } from '../hooks/useWhatsAppContact';
 import { WhatsAppBotSimulatorModal } from './WhatsAppBotSimulatorModal';
 import { InteractiveAppWebStudio } from './InteractiveAppWebStudio';
+import { CustomerFormModal } from './CustomerFormModal';
 import {
   BotModulesShowcase,
   BASE_PLANS,
@@ -10,7 +11,7 @@ import {
   type BasePlanId,
   type ModuleId
 } from './BotModulesLandingPage';
-import { Bot, Megaphone, Volume2, Mic, Sliders, Send } from 'lucide-react';
+import { Bot, Megaphone, Volume2, Mic, Sliders, Send, CreditCard } from 'lucide-react';
 import { Shield, Sparkles, Server, Clock, Code, Award, CheckCircle2, MessageSquare, ArrowRight, Database, Settings, Zap, ArrowLeftRight, Check, ChevronLeft, ChevronRight, Laptop, Globe, Smartphone, ExternalLink } from 'lucide-react';
 
 interface AiPlanRecommendation {
@@ -99,6 +100,7 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
   const [selectedPlanId, setSelectedPlanId] = useState<BasePlanId>('pro');
   const [selectedAddons, setSelectedAddons] = useState<ModuleId[]>(['ocr']);
   const [syncVersion, setSyncVersion] = useState(0);
+  const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState(false);
   const { getWaLink } = useWhatsAppContact();
 
   const addonModules = useMemo(() => MODULES_CATALOG.filter(m => !m.includedInBase), []);
@@ -162,6 +164,21 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
     const exists = selectedAddons.includes(id);
     const next = exists ? selectedAddons.filter(x => x !== id) : [...selectedAddons, id];
     applySelection(selectedPlanId, next);
+  };
+
+  const checkoutPlatformName = useMemo(() => {
+    const base = `Bot WhatsApp IA - ${livePricing.plan.name}`;
+    if (livePricing.picked.length === 0) return base;
+    return `${base} (${livePricing.picked.map(m => m.shortTitle).join(' + ')})`;
+  }, [livePricing]);
+
+  const handlePayOnlineConfig = () => {
+    setIsCheckoutModalOpen(true);
+  };
+
+  const handleQuickPayPlan = (planId: BasePlanId) => {
+    applySelection(planId, selectedAddons);
+    setIsCheckoutModalOpen(true);
   };
 
   const handleActivateLiveConfig = () => {
@@ -453,10 +470,17 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
                 <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
                   <button
                     type="button"
-                    onClick={handleActivateLiveConfig}
+                    onClick={handlePayOnlineConfig}
                     className="flex-1 sm:flex-initial px-5 py-3 rounded-xl bg-gradient-to-r from-teal-400 to-emerald-400 hover:from-teal-300 hover:to-emerald-300 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg cursor-pointer"
                   >
-                    <Send className="w-4 h-4" /> Activar este Plan por WhatsApp
+                    <CreditCard className="w-4 h-4" /> Pagar en Línea (Tarjeta / PSE)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleActivateLiveConfig}
+                    className="flex-1 sm:flex-initial px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Send className="w-4 h-4" /> Activar por WhatsApp
                   </button>
                   <button
                     type="button"
@@ -724,24 +748,33 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
                   </li>
                 </ul>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  applySelection('starter', selectedAddons);
-                  document.getElementById('modulos-bot')?.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className={`w-full py-3.5 px-4 font-bold rounded-2xl transition-all flex items-center justify-center gap-2 text-sm cursor-pointer ${
-                  selectedPlanId === 'starter'
-                    ? 'bg-gradient-to-r from-teal-400 to-emerald-400 text-slate-950 font-black shadow-lg'
-                    : 'bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white'
-                }`}
-              >
-                {selectedPlanId === 'starter' ? (
-                  <>✓ Plan Seleccionado (Ir a Módulos ↓)</>
-                ) : (
-                  <>Elegir Negocio Esencial ($60k)</>
-                )}
-              </button>
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    applySelection('starter', selectedAddons);
+                    document.getElementById('modulos-bot')?.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className={`w-full py-3.5 px-4 font-bold rounded-2xl transition-all flex items-center justify-center gap-2 text-sm cursor-pointer ${
+                    selectedPlanId === 'starter'
+                      ? 'bg-gradient-to-r from-teal-400 to-emerald-400 text-slate-950 font-black shadow-lg'
+                      : 'bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white'
+                  }`}
+                >
+                  {selectedPlanId === 'starter' ? (
+                    <>✓ Plan Seleccionado (Ir a Módulos ↓)</>
+                  ) : (
+                    <>Elegir Negocio Esencial ($60k)</>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleQuickPayPlan('starter')}
+                  className="w-full py-2.5 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                >
+                  <CreditCard className="w-3.5 h-3.5" /> Pagar en Línea (Tarjeta / PSE)
+                </button>
+              </div>
             </div>
 
             {/* Pro Tiendas ($90.000) — Plan Estrella */}
@@ -799,24 +832,33 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
                   </li>
                 </ul>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  applySelection('pro', selectedAddons);
-                  document.getElementById('modulos-bot')?.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className={`w-full py-3.5 px-4 font-black rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2 text-sm cursor-pointer ${
-                  selectedPlanId === 'pro'
-                    ? 'bg-gradient-to-r from-teal-400 to-emerald-400 text-slate-950 shadow-teal-950/50'
-                    : 'bg-slate-800 hover:bg-slate-700 border border-teal-500/40 text-teal-300'
-                }`}
-              >
-                {selectedPlanId === 'pro' ? (
-                  <>✓ Plan Seleccionado (Ir a Módulos ↓)</>
-                ) : (
-                  <>Elegir Pro Tiendas ($90k)</>
-                )}
-              </button>
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    applySelection('pro', selectedAddons);
+                    document.getElementById('modulos-bot')?.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className={`w-full py-3.5 px-4 font-black rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2 text-sm cursor-pointer ${
+                    selectedPlanId === 'pro'
+                      ? 'bg-gradient-to-r from-teal-400 to-emerald-400 text-slate-950 shadow-teal-950/50'
+                      : 'bg-slate-800 hover:bg-slate-700 border border-teal-500/40 text-teal-300'
+                  }`}
+                >
+                  {selectedPlanId === 'pro' ? (
+                    <>✓ Plan Seleccionado (Ir a Módulos ↓)</>
+                  ) : (
+                    <>Elegir Pro Tiendas ($90k)</>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleQuickPayPlan('pro')}
+                  className="w-full py-2.5 px-4 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 border border-teal-400/50 text-teal-200 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                >
+                  <CreditCard className="w-3.5 h-3.5" /> Pagar en Línea (Tarjeta / PSE)
+                </button>
+              </div>
             </div>
 
             {/* Scale ($140.000) */}
@@ -867,24 +909,33 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
                   </li>
                 </ul>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  applySelection('scale', selectedAddons);
-                  document.getElementById('modulos-bot')?.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className={`w-full py-3.5 px-4 font-bold rounded-2xl transition-all flex items-center justify-center gap-2 text-sm cursor-pointer ${
-                  selectedPlanId === 'scale'
-                    ? 'bg-gradient-to-r from-cyan-400 to-teal-400 text-slate-950 font-black shadow-lg'
-                    : 'bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white'
-                }`}
-              >
-                {selectedPlanId === 'scale' ? (
-                  <>✓ Plan Seleccionado (Ir a Módulos ↓)</>
-                ) : (
-                  <>Elegir Plan Scale ($140k)</>
-                )}
-              </button>
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    applySelection('scale', selectedAddons);
+                    document.getElementById('modulos-bot')?.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className={`w-full py-3.5 px-4 font-bold rounded-2xl transition-all flex items-center justify-center gap-2 text-sm cursor-pointer ${
+                    selectedPlanId === 'scale'
+                      ? 'bg-gradient-to-r from-cyan-400 to-teal-400 text-slate-950 font-black shadow-lg'
+                      : 'bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white'
+                  }`}
+                >
+                  {selectedPlanId === 'scale' ? (
+                    <>✓ Plan Seleccionado (Ir a Módulos ↓)</>
+                  ) : (
+                    <>Elegir Plan Scale ($140k)</>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleQuickPayPlan('scale')}
+                  className="w-full py-2.5 px-4 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                >
+                  <CreditCard className="w-3.5 h-3.5" /> Pagar en Línea (Tarjeta / PSE)
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1564,7 +1615,7 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
               </div>
             </div>
 
-            <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+            <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
               <div className="text-left sm:text-right">
                 <div className="text-lg sm:text-xl font-black text-teal-300 leading-none">
                   {formatCop(livePricing.totalMonthly)}
@@ -1573,11 +1624,19 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
               </div>
               <button
                 type="button"
-                onClick={handleActivateLiveConfig}
+                onClick={handlePayOnlineConfig}
                 className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-teal-400 to-emerald-400 hover:from-teal-300 hover:to-emerald-300 text-slate-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-teal-950/50 transition-all active:scale-95 cursor-pointer"
               >
-                <Send className="w-4 h-4" />
-                <span>Activar por WhatsApp</span>
+                <CreditCard className="w-4 h-4" />
+                <span>Pagar en Línea (Tarjeta / PSE)</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleActivateLiveConfig}
+                className="px-3.5 py-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-teal-500/40 text-teal-200 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>WhatsApp</span>
               </button>
             </div>
           </div>
@@ -1591,6 +1650,15 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
         mode="business"
         onSelectPlan={() => handleContactWhatsApp('Plan Negocio WhatsApp IA ($60.000 COP/mes)')}
       />
+
+      {/* Modal Checkout Bold (Tarjeta Internacional / PSE / Nequi) */}
+      {isCheckoutModalOpen && (
+        <CustomerFormModal
+          platformName={checkoutPlatformName}
+          platformPrice={livePricing.totalMonthly}
+          onClose={() => setIsCheckoutModalOpen(false)}
+        />
+      )}
     </div>
   );
 }

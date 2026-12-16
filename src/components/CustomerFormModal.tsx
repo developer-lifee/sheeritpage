@@ -46,6 +46,7 @@ export function CustomerFormModal({ platformName, platformPrice, onClose }: Cust
   // Lógica de precios
   const pseFee = calculatePSEFee(platformPrice);
   const totalPrice = platformPrice + pseFee;
+  const isSaasBotProduct = /bot\s+whatsapp\s+ia/i.test(platformName || '');
   const formatPrice = (value: number) => value.toLocaleString('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0, maximumFractionDigits: 0 });
 
   const startActivePolling = (orderId: string) => {
@@ -84,7 +85,7 @@ export function CustomerFormModal({ platformName, platformPrice, onClose }: Cust
         body: JSON.stringify({
           platform: {
             name: platformName,
-            price: totalPrice.toString().replace('.', ''),
+            price: String(Math.round(totalPrice)),
           },
           customer: customer,
           numbers: [`Suscripción a ${platformName}`],
@@ -160,7 +161,14 @@ export function CustomerFormModal({ platformName, platformPrice, onClose }: Cust
                   Hemos recibido tu pago por <strong className="text-gray-900 dark:text-white">{formatPrice(totalPrice)}</strong>.
                 </p>
                 <div className="p-4 bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-700 rounded-lg text-sm text-emerald-800 dark:text-emerald-200">
-                  <p className="font-semibold">✅ Tus claves y detalles de acceso han sido registrados y enviados directamente a tu WhatsApp:</p>
+                  {isSaasBotProduct ? (
+                    <p className="font-semibold">
+                      ✅ Tu código de activación del Bot (<code className="font-bold">SH-...</code>) ha sido generado y enviado a tu WhatsApp para registrarte en{' '}
+                      <a href="/mi-bot" className="underline font-bold">https://sheerit.co/mi-bot</a>:
+                    </p>
+                  ) : (
+                    <p className="font-semibold">✅ Tus claves y detalles de acceso han sido registrados y enviados directamente a tu WhatsApp:</p>
+                  )}
                   <p className="font-bold text-base mt-1">{customer.whatsapp}</p>
                 </div>
                 <button

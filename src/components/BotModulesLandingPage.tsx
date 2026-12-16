@@ -21,9 +21,11 @@ import {
   Clock,
   RefreshCw,
   Search,
-  Lock
+  Lock,
+  CreditCard
 } from 'lucide-react';
 import { useWhatsAppContact } from '../hooks/useWhatsAppContact';
+import { CustomerFormModal } from './CustomerFormModal';
 
 export type BasePlanId = 'starter' | 'pro' | 'scale';
 
@@ -510,6 +512,7 @@ export function BotModulesShowcase({
   const [activeModId, setActiveModId] = useState<ModuleId>('ocr');
   const [selectedPlanId, setSelectedPlanId] = useState<BasePlanId>('pro');
   const [selectedAddons, setSelectedAddons] = useState<ModuleId[]>(['ocr']);
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
 
   useEffect(() => {
     if (syncVersion && syncVersion > 0) {
@@ -1000,10 +1003,18 @@ export function BotModulesShowcase({
 
               <button
                 type="button"
-                onClick={handleRequestQuote}
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/50"
+                onClick={() => setIsCheckoutOpen(true)}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/50 cursor-pointer"
               >
-                <Send className="w-4 h-4" /> Activar esta configuración por WhatsApp
+                <CreditCard className="w-4 h-4" /> Pagar en Línea (Tarjeta / PSE)
+              </button>
+
+              <button
+                type="button"
+                onClick={handleRequestQuote}
+                className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-teal-500/40 text-teal-200 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" /> Activar esta configuración por WhatsApp
               </button>
 
               <p className="text-[11px] text-slate-500 text-center leading-relaxed">
@@ -1014,6 +1025,18 @@ export function BotModulesShowcase({
         </div>
         )}
       </div>
+
+      {!embedded && isCheckoutOpen && (
+        <CustomerFormModal
+          platformName={
+            pricing.picked.length > 0
+              ? `Bot WhatsApp IA - ${selectedPlan.name} (${pricing.picked.map(m => m.shortTitle).join(' + ')})`
+              : `Bot WhatsApp IA - ${selectedPlan.name}`
+          }
+          platformPrice={pricing.totalMonthly}
+          onClose={() => setIsCheckoutOpen(false)}
+        />
+      )}
     </section>
   );
 }
