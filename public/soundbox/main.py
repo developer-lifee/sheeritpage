@@ -20,7 +20,7 @@ except:
     except:
         uhashlib = None
 
-FW_VERSION = "2.8.14"
+FW_VERSION = "2.8.15"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -134,6 +134,7 @@ vol = 11
 last_activity_ms = 0
 is_dimmed = False
 is_screen_off = False
+boot_bl_ready = False
 is_first_sync = True
 last_net_mode = ""
 modem_4g_off = False
@@ -287,7 +288,15 @@ def draw_sheerit_logo(start_x, start_y, bg_col=C_BG):
     except:
         pass
 
+def set_backlight(on):
+    if led_pin is not None:
+        try:
+            led_pin.write(1 if on else 0)
+        except:
+            pass
+
 def show_splash():
+    global boot_bl_ready
     fill_rect(0, 0, 319, 479, C_BAR)
     fill_rect(0, 0, 319, 5, C_CYAN)
     fill_rect(0, 474, 319, 479, C_CYAN)
@@ -295,6 +304,8 @@ def show_splash():
     draw_centered_str(232, "SHEERIT", C_CYAN, C_BAR, scale=3)
     draw_centered_str(278, "SHEERIT.CO", C_BG, C_BAR, scale=1)
     draw_centered_str(308, "INICIANDO...", C_TEAL, C_BAR, scale=1)
+    boot_bl_ready = True
+    set_backlight(True)
     try: lcd.lcd_brightness(2)
     except: pass
     utime.sleep_ms(600)
@@ -553,6 +564,7 @@ def _wake_display_locked():
             lcd.lcd_brightness(2)
         except:
             pass
+        set_backlight(True)
         _render_screen_locked(CURRENT_CONFIG)
     elif is_dimmed:
         try: lcd.lcd_brightness(2)
@@ -572,6 +584,7 @@ def turn_off_screen():
     try:
         is_screen_off = True
         is_dimmed = False
+        set_backlight(False)
         try:
             lcd.lcd_brightness(0)
             lcd.lcd_display_off()
@@ -664,9 +677,7 @@ def power_rails_on():
     if wifi_blk_pin is not None:
         try: wifi_blk_pin.write(0)
         except: pass
-    if led_pin is not None:
-        try: led_pin.write(1)
-        except: pass
+    set_backlight(boot_bl_ready and (not is_screen_off) and (not in_low_batt))
     if esp_pwr_pin is not None:
         try: esp_pwr_pin.write(1)
         except: pass
@@ -685,11 +696,7 @@ def update_charge_led():
         vb = Power.getVbatt()
     except:
         vb = 3800
-    if led_pin is not None:
-        try:
-            led_pin.write((1 if charging else 0) if in_low_batt else 1)
-        except:
-            pass
+    set_backlight(boot_bl_ready and (not is_screen_off) and (not in_low_batt))
     if led_blue_pin is not None:
         try: led_blue_pin.write(0)
         except: pass
@@ -822,7 +829,7 @@ def _ensure_esp_rails(force=False):
     if Pin_CLS is not None and (force or kp_needs_pin_reassert or wifi_blk_pin is None or led_pin is None or esp_pwr_pin is None):
         try: wifi_blk_pin = Pin_CLS(22, Pin_CLS.OUT, Pin_CLS.PULL_DISABLE, 0)
         except: pass
-        try: led_pin = Pin_CLS(21, Pin_CLS.OUT, Pin_CLS.PULL_DISABLE, 1)
+        try: led_pin = Pin_CLS(21, Pin_CLS.OUT, Pin_CLS.PULL_DISABLE, 1 if (boot_bl_ready and (not is_screen_off) and (not in_low_batt)) else 0)
         except: pass
         try: esp_pwr_pin = Pin_CLS(24, Pin_CLS.OUT, Pin_CLS.PULL_DISABLE, 1)
         except: pass
@@ -1901,7 +1908,7 @@ def run_diag_job(dj):
             except: pass
         try:
             if wifi_blk_pin is not None: wifi_blk_pin.write(0)
-            if led_pin is not None: led_pin.write(1)
+            set_backlight(boot_bl_ready and (not is_screen_off) and (not in_low_batt))
             if esp_pwr_pin is not None: esp_pwr_pin.write(1)
         except:
             pass
@@ -2117,7 +2124,11 @@ def on_key(event):
                     lcd.lcd_brightness(2)
                 except:
                     pass
-                wake_requested = True
+                set_backlight(True)
+                if in_history:
+                    wake_requested = True
+                else:
+                    header_dirty = True
                 signal_ui()
                 return
             if is_dimmed:
@@ -2198,7 +2209,7 @@ def run_main():
     wifi_pin = Pin(Pin.GPIO9, Pin.OUT, Pin.PULL_DISABLE, 1)
     # GPIO 22 en 1 bloquea la asociacion Wi-Fi del ESP8684 (+CWJAP:4); mantener siempre en 0
     wifi_blk_pin = Pin(22, Pin.OUT, Pin.PULL_DISABLE, 0)
-    led_pin = Pin(21, Pin.OUT, Pin.PULL_DISABLE, 1)
+    led_pin = Pin(21, Pin.OUT, Pin.PULL_DISABLE, 0)
     esp_pwr_pin = Pin(24, Pin.OUT, Pin.PULL_DISABLE, 1)
     led_red_pin = Pin(11, Pin.OUT, Pin.PULL_DISABLE, 0)
     led_green_pin = Pin(13, Pin.OUT, Pin.PULL_DISABLE, 0)
@@ -2394,7 +2405,11 @@ def run_main():
                             lcd.lcd_brightness(2)
                         except:
                             pass
-                        wake_requested = True
+                        set_backlight(True)
+                        if in_history:
+                            wake_requested = True
+                        else:
+                            header_dirty = True
                         continue
                     if is_dimmed:
                         is_dimmed = False
@@ -2471,8 +2486,8 @@ def run_main():
                         lcd.lcd_brightness(2)
                     except:
                         pass
-                    try: render_screen(CURRENT_CONFIG)
-                    except: pass
+                    set_backlight(True)
+                    header_dirty = True
                 else:
                     turn_off_screen()
             if wake_requested:
