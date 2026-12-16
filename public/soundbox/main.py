@@ -20,7 +20,7 @@ except:
     except:
         uhashlib = None
 
-FW_VERSION = "2.8.7"
+FW_VERSION = "2.8.8"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -273,10 +273,7 @@ def draw_sheerit_logo(start_x, start_y, bg_col=C_BG):
         pass
 
 def show_splash():
-    try:
-        lcd.lcd_clear(C_BAR)
-    except:
-        fill_rect(0, 0, 319, 479, C_BAR)
+    fill_rect(0, 0, 319, 479, C_BAR)
     fill_rect(0, 0, 319, 5, C_CYAN)
     fill_rect(0, 474, 319, 479, C_CYAN)
     draw_sheerit_logo(120, 130, bg_col=C_BAR)
@@ -2192,13 +2189,11 @@ def run_main():
         2, 0, 50
     ])
     inv = bytearray([0x2A, 0x2B, 0x2C])
-    on = bytearray([0, 0, 0x29])
-    off = bytearray([0, 0, 0x28])
+    on = bytearray([0x29])
+    off = bytearray([0x28])
 
     lcd = LCD()
     lcd.lcd_init(st7789_init, 320, 480, 13000, 1, 4, 0, inv, on, off, None)
-    try: lcd.lcd_clear(C_BAR)
-    except: pass
     lcd.lcd_brightness(2)
 
     try:
