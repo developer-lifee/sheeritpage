@@ -20,7 +20,7 @@ except:
     except:
         uhashlib = None
 
-FW_VERSION = "2.8.6"
+FW_VERSION = "2.8.7"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -283,10 +283,6 @@ def show_splash():
     draw_centered_str(232, "SHEERIT", C_CYAN, C_BAR, scale=3)
     draw_centered_str(278, "SHEERIT.CO", C_BG, C_BAR, scale=1)
     draw_centered_str(308, "INICIANDO...", C_TEAL, C_BAR, scale=1)
-    try: lcd.lcd_display_on()
-    except: pass
-    try: lcd.lcd_brightness(2)
-    except: pass
     utime.sleep_ms(600)
 
 def save_config():
@@ -2192,18 +2188,18 @@ def run_main():
         1, 1, 0x05,
         0, 0, 0x20,
         0, 0, 0x13,
-        2, 0, 20
+        0, 0, 0x29,
+        2, 0, 50
     ])
     inv = bytearray([0x2A, 0x2B, 0x2C])
-    on = bytearray([0x29])
-    off = bytearray([0x28])
+    on = bytearray([0, 0, 0x29])
+    off = bytearray([0, 0, 0x28])
 
     lcd = LCD()
     lcd.lcd_init(st7789_init, 320, 480, 13000, 1, 4, 0, inv, on, off, None)
-    try: lcd.lcd_brightness(0)
+    try: lcd.lcd_clear(C_BAR)
     except: pass
-    try: lcd.lcd_display_off()
-    except: pass
+    lcd.lcd_brightness(2)
 
     try:
         import modem
