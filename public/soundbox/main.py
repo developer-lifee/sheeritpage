@@ -20,7 +20,7 @@ except:
     except:
         uhashlib = None
 
-FW_VERSION = "2.8.13"
+FW_VERSION = "2.8.14"
 
 C_BG   = 0xFFFF
 C_INK  = 0x0000
@@ -181,6 +181,8 @@ pk_handled = False
 pk_toggle_requested = False
 power_off_requested = False
 last_hdr_state = None
+btn_pins = {}
+btn_base = {}
 hold_timer = None
 maint_timer = None
 
@@ -579,10 +581,17 @@ def turn_off_screen():
         ui_lock.release()
 
 def on_power_key(st):
-    global pk_down_ms, pk_handled, pk_toggle_requested, last_activity_ms
+    global pk_down_ms, pk_handled, pk_toggle_requested, last_activity_ms, portal_cancel
     try:
         now = utime.ticks_ms()
         if utime.ticks_diff(now, BOOT_MS) < GRACE_MS:
+            return
+        if in_portal:
+            if st == 0:
+                portal_cancel = True
+                pk_down_ms = 0
+                pk_handled = False
+                last_activity_ms = now
             return
         if st == 1:
             pk_down_ms = now
@@ -1693,7 +1702,7 @@ def wifi_scan_ssids():
     return nets[:8]
 
 def run_wifi_portal(welcome=False):
-    global in_portal, in_history, portal_cancel, portal_abort_sta, wifi_connected
+    global in_portal, in_history, portal_cancel, portal_abort_sta, wifi_connected, pk_toggle_requested, last_activity_ms
     in_portal = True
     in_history = False
     portal_cancel = False
@@ -1738,6 +1747,21 @@ def run_wifi_portal(welcome=False):
             rx = bytearray()
             st = utime.ticks_ms()
             while (not portal_cancel) and utime.ticks_diff(utime.ticks_ms(), st) < 180000:
+                if pk_toggle_requested:
+                    pk_toggle_requested = False
+                    portal_cancel = True
+                    break
+                if utime.ticks_diff(utime.ticks_ms(), st) > 500:
+                    for bp, po in btn_pins.items():
+                        try:
+                            if po.read() != btn_base.get(bp, 1):
+                                portal_cancel = True
+                                last_activity_ms = utime.ticks_ms()
+                                break
+                        except:
+                            pass
+                    if portal_cancel:
+                        break
                 if u.any() > 0:
                     rx.extend(u.read(u.any()))
                     raw_s = bytes(rx).decode("utf-8", "ignore")
@@ -1802,8 +1826,23 @@ def run_wifi_portal(welcome=False):
             at_cmd(b"AT+CIPRECVMODE=1", 400)
             at_cmd(b"AT+CWMODE=1,0", 500)
 
+        if portal_cancel:
+            wt_rel = utime.ticks_ms()
+            while utime.ticks_diff(utime.ticks_ms(), wt_rel) < 400:
+                still_down = False
+                for bp, po in btn_pins.items():
+                    try:
+                        if po.read() != btn_base.get(bp, 1):
+                            still_down = True
+                            break
+                    except:
+                        pass
+                if not still_down:
+                    break
+                utime.sleep_ms(30)
         in_portal = False
         portal_cancel = False
+        pk_toggle_requested = False
         if CURRENT_CONFIG.get("wifi_ssid", ""):
             wifi_connected = False
             ui_lock.acquire()
@@ -2145,7 +2184,7 @@ def run_main():
     global imei, vol, last_activity_ms, boot_reason_str, BOOT_MS, boot_start_ms, is_dimmed, is_screen_off, in_low_batt
     global portal_requested, portal_welcome, screen_off_requested, wake_requested, history_requested, header_dirty, maint_due, portal_cancel
     global hold_timer, maint_timer, vol_changed, key_log_dirty, kp_needs_pin_reassert, last_play
-    global pk_down_ms, pk_handled, pk_toggle_requested, power_off_requested
+    global pk_down_ms, pk_handled, pk_toggle_requested, power_off_requested, btn_pins, btn_base
     global was_charging, usb_alert_due, vol_voice_due_ms, in_history, hist_idx, hist_expire_ms, hist_step, hist_repeat, hist_exit_requested
 
     _ota_check_boot_rollback()
@@ -2271,8 +2310,8 @@ def run_main():
 
     BOOT_MS = utime.ticks_ms()
     btn_col = None
-    btn_pins = {}
-    btn_base = {}
+    btn_pins.clear()
+    btn_base.clear()
     btn_down = {}
     btn_skip = {}
     try:
