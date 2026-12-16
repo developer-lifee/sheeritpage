@@ -535,7 +535,7 @@ export function AccountingView({
     if (p.includes('PLATZI')) return 'PLATZI (Full + Compartida)';
     if (p.includes('APPLE')) return 'APPLE (One + TV)';
     if (p.includes('MICROSOFT')) return 'MICROSOFT (Normal + Compartida)';
-    if (p.includes('GEMINI')) return 'GEMINI (Normal + Compartida)';
+    if (p.includes('GEMINI')) return 'GEMINI (Todos los Planes)';
     return p;
   };
 
