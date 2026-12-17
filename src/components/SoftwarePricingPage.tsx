@@ -104,6 +104,7 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
   const [selectedAddons, setSelectedAddons] = useState<ModuleId[]>(['ocr']);
   const [syncVersion, setSyncVersion] = useState(0);
   const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState(false);
+  const [customCheckout, setCustomCheckout] = useState<{ platformName: string; price: number } | null>(null);
   const { getWaLink } = useWhatsAppContact();
 
   const addonModules = useMemo(() => MODULES_CATALOG.filter(m => !m.includedInBase), []);
@@ -176,11 +177,21 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
   }, [livePricing]);
 
   const handlePayOnlineConfig = () => {
+    setCustomCheckout(null);
     setIsCheckoutModalOpen(true);
   };
 
   const handleQuickPayPlan = (planId: BasePlanId) => {
+    setCustomCheckout(null);
     applySelection(planId, selectedAddons);
+    setIsCheckoutModalOpen(true);
+  };
+
+  const handlePaySoloPortal = () => {
+    setCustomCheckout({
+      platformName: 'Portal Web Streaming (Solo Portal - Early User)',
+      price: 60000
+    });
     setIsCheckoutModalOpen(true);
   };
 
@@ -961,6 +972,60 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
         }}
       />
 
+      {/* Opción Directa Early User: Solo Portal Web Streaming (Sin Bot WhatsApp) */}
+      <section className="py-10 bg-[#050A12] border-b border-slate-800/80">
+        <div className="max-w-5xl mx-auto px-4">
+          <div className="bg-gradient-to-br from-amber-500/10 via-slate-900 to-teal-500/10 border border-amber-500/35 rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-xl">
+            <div className="space-y-2.5 max-w-2xl">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-[11px] font-mono font-bold text-amber-300">
+                <span>⚡ EARLY USER · VENDEDORES DE CUENTAS STREAMING</span>
+              </div>
+              <h3 className="text-xl sm:text-2xl font-black text-white">
+                ¿Solo necesitas la Página Web para tus clientes (sin Bot de WhatsApp)?
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Activa tu portal propio igual al nuestro bajo enlace directo (<strong className="text-white">sheerit.co/p/tu-tienda</strong> o subdominio <strong className="text-white">tu-tienda.sheerit.co</strong>, <strong className="text-emerald-300">$0 costo extra de dominio</strong>; dominio .com propio opcional aparte):
+              </p>
+              <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-slate-200 pt-1">
+                <span className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-amber-300" /> Consulta de cuentas y vencimientos</span>
+                <span className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-amber-300" /> Códigos 2FA / OTP y restablecimiento</span>
+                <span className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-amber-300" /> Panel CRM de clientes y stock</span>
+              </div>
+            </div>
+
+            <div className="shrink-0 bg-slate-950/80 border border-slate-800 rounded-2xl p-5 space-y-3 min-w-[250px]">
+              <div>
+                <div className="text-[11px] font-mono text-amber-300 font-bold uppercase">Tarifa Early User (Sin Bot)</div>
+                <div className="text-3xl font-black text-white">$60.000 <span className="text-xs font-semibold text-slate-400">COP / mes</span></div>
+              </div>
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={handlePaySoloPortal}
+                  className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-teal-400 hover:from-amber-300 hover:to-teal-300 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+                >
+                  <CreditCard className="w-4 h-4" />
+                  <span>Pagar Solo Portal ($60.000)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    window.open(
+                      getWaLink('Hola Sheerit! Soy vendedor de cuentas y me interesa el *Solo Portal Web Streaming (Early User - $60.000 COP/mes)* con subdominio/directorio en sheerit.co.'),
+                      '_blank'
+                    )
+                  }
+                  className="w-full py-2 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Consultar por WhatsApp</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Paso 3: Carrusel de Casos Reales en Operación */}
       <section id="cases" className="py-16 bg-[#050A12]">
         <div className="max-w-6xl mx-auto px-4">
@@ -1657,9 +1722,12 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
       {/* Modal Checkout Bold (Tarjeta Internacional / PSE / Nequi) */}
       {isCheckoutModalOpen && (
         <CustomerFormModal
-          platformName={checkoutPlatformName}
-          platformPrice={livePricing.totalMonthly}
-          onClose={() => setIsCheckoutModalOpen(false)}
+          platformName={customCheckout ? customCheckout.platformName : checkoutPlatformName}
+          platformPrice={customCheckout ? customCheckout.price : livePricing.totalMonthly}
+          onClose={() => {
+            setIsCheckoutModalOpen(false);
+            setCustomCheckout(null);
+          }}
         />
       )}
     </div>
