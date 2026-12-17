@@ -1442,7 +1442,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
       });
       const result = await res.json();
       if (!result.success) {
-        alert(`❌ Error: ${result.message}`);
+        alert(`❌ Error: ${result.message || result.error || 'Error desconocido al procesar la solicitud'}`);
       } else {
         logAuditAction('CLAIM_TICKET', { ticketPhone: phone, claimedBy: targetAgent || 'UNASSIGNED' });
       }
