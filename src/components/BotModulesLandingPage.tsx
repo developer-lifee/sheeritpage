@@ -22,7 +22,8 @@ import {
   RefreshCw,
   Search,
   Lock,
-  CreditCard
+  CreditCard,
+  Globe
 } from 'lucide-react';
 import { useWhatsAppContact } from '../hooks/useWhatsAppContact';
 import { CustomerFormModal } from './CustomerFormModal';
@@ -57,7 +58,8 @@ export type ModuleId =
   | 'tickets'
   | 'crm'
   | 'accounting'
-  | 'rpa';
+  | 'rpa'
+  | 'portal';
 
 export interface ModuleSpec {
   id: ModuleId;
@@ -271,6 +273,27 @@ export const MODULES_CATALOG: ModuleSpec[] = [
       'Logs de auditoría por cada ejecución automática'
     ],
     icon: Cpu
+  },
+  {
+    id: 'portal',
+    includedInBase: false,
+    shortTitle: 'Portal Clientes & Códigos',
+    title: 'Portal Web de Clientes, Códigos y Restablecimiento (Early User)',
+    subtitle: 'Tu propia página de autogestión estilo Sheerit para cuentas, códigos y hogar',
+    price: 15000,
+    tag: '+$15.000 / mes • EARLY USER',
+    accent: 'amber',
+    description:
+      'Brinda a tus clientes un portal web con tu marca para que consulten sus credenciales activas, fechas de vencimiento, extraigan códigos 2FA/OTP y soliciten restablecimiento de hogar o clave en segundos.',
+    exampleTitle: 'Ejemplo real en operación:',
+    exampleText:
+      'Tu cliente entra a tu portal con su número de WhatsApp, revisa sus cuentas vigentes y pulsa "Pedir Código" o "Restablecer Hogar" para obtener el acceso al instante sin escribirte.',
+    bullets: [
+      'Consulta de cuentas activas, perfiles y fechas de vencimiento 24/7',
+      'Entrega automática de códigos 2FA/OTP y restablecimiento de hogar en 1 clic',
+      'Tarifa especial Early User (+$15.000/mes o incluido en cupos de Pro/Scale)'
+    ],
+    icon: Globe
   }
 ];
 
@@ -493,6 +516,26 @@ function ModuleLiveHud({ moduleId }: { moduleId: ModuleId }) {
             <div><span className="text-purple-400">[15:40:05]</span> Robot inicia sesión en portal / correo</div>
             <div><span className="text-emerald-400">[15:40:09]</span> Código extraído: <strong className="text-white bg-purple-500/30 px-1.5 py-0.5 rounded">971018</strong></div>
             <div><span className="text-teal-400">[15:40:10]</span> Entregado al cliente por WhatsApp ✓</div>
+          </div>
+        </div>
+      );
+    case 'portal':
+      return (
+        <div className="bg-[#080F1D] border border-amber-500/30 rounded-2xl p-4 space-y-2.5 font-sans text-xs">
+          <div className="flex items-center justify-between text-[10px] font-mono text-amber-300 border-b border-slate-800 pb-2">
+            <span>● PORTAL CLIENTES • EARLY USER</span>
+            <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30">AUTOGESTIÓN 24/7</span>
+          </div>
+          <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-white">Cliente: 300 555 0192</span>
+              <span className="text-[10px] text-emerald-400 font-semibold">● Activo (28 días)</span>
+            </div>
+            <div className="text-[11px] text-slate-400">Credenciales visibles + botón 1 clic para códigos y restablecimiento.</div>
+            <div className="flex gap-2 pt-1">
+              <span className="px-2 py-1 rounded bg-amber-500/20 border border-amber-500/30 text-[10px] text-amber-200 font-bold">🔑 Código OTP</span>
+              <span className="px-2 py-1 rounded bg-teal-500/20 border border-teal-500/30 text-[10px] text-teal-200 font-bold">🔄 Restablecer Hogar</span>
+            </div>
           </div>
         </div>
       );

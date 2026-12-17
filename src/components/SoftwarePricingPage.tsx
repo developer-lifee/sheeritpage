@@ -48,8 +48,11 @@ function buildAiRecommendation(rawText: string): AiPlanRecommendation {
   if (hasAny(['contabilidad', 'caja', 'gasto', 'gastos', 'utilidad', 'ganancia', 'finanzas', 'balance', 'egreso', 'ingreso', 'flujo'])) {
     detectedAddons.push('accounting');
   }
-  if (hasAny(['codigo', 'codigos', 'otp', '2fa', 'portal', 'rpa', 'correo', 'gmail', 'streaming', 'netflix', 'pin'])) {
+  if (hasAny(['codigo', 'codigos', 'otp', '2fa', 'rpa', 'correo', 'gmail', 'streaming', 'netflix', 'pin'])) {
     detectedAddons.push('rpa');
+  }
+  if (hasAny(['portal', 'restablec', 'autogestion', 'vendedor de cuentas', 'codigos y clientes', 'clientes y codigos', 'streaming'])) {
+    detectedAddons.push('portal');
   }
 
   const suggestAppWeb = hasAny(['app', 'aplicacion', 'android', 'ios', 'web', 'pagina', 'landing', 'tienda online', 'sitio']);
