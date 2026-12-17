@@ -190,7 +190,7 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
   const handlePaySoloPortal = () => {
     setCustomCheckout({
       platformName: 'Portal Web Streaming (Solo Portal - Early User)',
-      price: 60000
+      price: 39000
     });
     setIsCheckoutModalOpen(true);
   };
@@ -993,10 +993,14 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
               </div>
             </div>
 
-            <div className="shrink-0 bg-slate-950/80 border border-slate-800 rounded-2xl p-5 space-y-3 min-w-[250px]">
+            <div className="shrink-0 bg-slate-950/80 border border-slate-800 rounded-2xl p-5 space-y-3 min-w-[260px]">
               <div>
-                <div className="text-[11px] font-mono text-amber-300 font-bold uppercase">Tarifa Early User (Sin Bot)</div>
-                <div className="text-3xl font-black text-white">$60.000 <span className="text-xs font-semibold text-slate-400">COP / mes</span></div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-mono text-amber-300 font-bold uppercase">Promo Early User (Sin Bot)</span>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-[10px] font-black text-emerald-300">51% OFF</span>
+                </div>
+                <div className="text-xs text-slate-500 line-through font-semibold mt-1">Regular: $80.000 COP / mes</div>
+                <div className="text-3xl font-black text-white">$39.000 <span className="text-xs font-semibold text-slate-400">COP / mes</span></div>
               </div>
               <div className="flex flex-col gap-2">
                 <button
@@ -1005,13 +1009,13 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
                   className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-teal-400 hover:from-amber-300 hover:to-teal-300 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
                 >
                   <CreditCard className="w-4 h-4" />
-                  <span>Pagar Solo Portal ($60.000)</span>
+                  <span>Pagar Solo Portal ($39.000)</span>
                 </button>
                 <button
                   type="button"
                   onClick={() =>
                     window.open(
-                      getWaLink('Hola Sheerit! Soy vendedor de cuentas y me interesa el *Solo Portal Web Streaming (Early User - $60.000 COP/mes)* con subdominio/directorio en sheerit.co.'),
+                      getWaLink('Hola Sheerit! Soy vendedor de cuentas y quiero aprovechar la promo *Early User - Solo Portal Web Streaming ($39.000 COP/mes)* con subdominio/directorio en sheerit.co.'),
                       '_blank'
                     )
                   }
