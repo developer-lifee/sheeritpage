@@ -6,6 +6,8 @@ import {
   Brain,
   Check,
   CheckCircle2,
+  Circle,
+  ListChecks,
   ChevronDown,
   ChevronRight,
   Code2,
@@ -146,6 +148,11 @@ interface ToolEventItem {
   imageDataUrl?: string | null;
 }
 
+interface TaskItem {
+  title: string;
+  status: 'pending' | 'in_progress' | 'completed';
+}
+
 interface McpServerItem {
   id: string;
   name: string;
@@ -200,6 +207,7 @@ interface ChatMessageItem {
   content: string;
   thinking?: string | null;
   toolEvents?: ToolEventItem[];
+  tasks?: TaskItem[];
   attachments?: AttachmentItem[];
   model?: string;
   created_at?: string;
@@ -1999,6 +2007,14 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                 }
                 return next;
               });
+            } else if (evt.type === 'tasks' && Array.isArray(evt.tasks)) {
+              setMessages((prev) => {
+                const next = [...prev];
+                if (next[assistantIdx]) {
+                  next[assistantIdx] = { ...next[assistantIdx], tasks: evt.tasks as TaskItem[] };
+                }
+                return next;
+              });
             } else if (evt.type === 'tool_start' && evt.toolId) {
               setMessages((prev) => {
                 const next = [...prev];
@@ -3570,9 +3586,40 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                           </div>
                         )}
 
-                        {msg.toolEvents && msg.toolEvents.length > 0 && (
+                        {msg.tasks && msg.tasks.length > 0 && (
+                          <div
+                            className={`rounded-xl border text-xs px-3 py-2 ${
+                              isDark ? 'bg-[#24231f] border-[#35332e]' : 'bg-[#efede5] border-[#dedad0]'
+                            }`}
+                          >
+                            <div className={`flex items-center justify-between gap-2 mb-1.5 font-semibold ${bgMutedText}`}>
+                              <span className="flex items-center gap-1.5">
+                                <ListChecks className="w-3.5 h-3.5" /> Tareas
+                              </span>
+                              <span>
+                                {msg.tasks.filter((t) => t.status === 'completed').length}/{msg.tasks.length}
+                              </span>
+                            </div>
+                            <ul className="space-y-1">
+                              {msg.tasks.map((t, ti) => (
+                                <li key={`${ti}-${t.title}`} className="flex items-start gap-2">
+                                  {t.status === 'completed' ? (
+                                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                                  ) : t.status === 'in_progress' ? (
+                                    <Loader2 className="w-3.5 h-3.5 text-[#d97757] animate-spin shrink-0 mt-0.5" />
+                                  ) : (
+                                    <Circle className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${bgMutedText}`} />
+                                  )}
+                                  <span className={t.status === 'completed' ? `line-through ${bgMutedText}` : ''}>{t.title}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        {msg.toolEvents && msg.toolEvents.some((te) => te.name !== 'update_task_list') && (
                           <div className="space-y-1.5">
-                            {msg.toolEvents.map((te) => {
+                            {msg.toolEvents.filter((te) => te.name !== 'update_task_list').map((te) => {
                               const isExp = Boolean(expandedTools[te.toolId]);
                               const argHint =
                                 te.input?.filePath || te.input?.dirPath || te.input?.command || '';
