@@ -2563,12 +2563,17 @@ export const ClientsView: React.FC = () => {
                                     let statusText = "";
 
                                     const obs = String(c.observaciones || c.Observaciones || '').toLowerCase();
-                                    const isCut = obs.includes('cortar') || obs.includes('corte');
+                                    const isAlreadyCut = obs.includes('cortado');
+                                    const isPendingCut = !isAlreadyCut && (obs.includes('cortar') || obs.includes('corte'));
 
-                                    if (isCut) {
+                                    if (isAlreadyCut) {
                                         badgeColor = "text-rose-700 dark:text-rose-300";
                                         badgeBg = "bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800";
                                         statusText = "✂️ Cortado";
+                                    } else if (isPendingCut) {
+                                        badgeColor = "text-amber-700 dark:text-amber-300";
+                                        badgeBg = "bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800";
+                                        statusText = "✂️ Por cortar";
                                     } else if (daysLeft < 0) {
                                         badgeColor = "text-red-700 dark:text-red-300";
                                         badgeBg = "bg-red-50 dark:bg-red-950/45 border border-red-200 dark:border-red-900/50";
