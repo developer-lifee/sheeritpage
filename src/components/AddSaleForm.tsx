@@ -672,6 +672,7 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
 
                 // Genérico (Disney, Prime, Paramount, Crunchyroll, Vix, Canva, Spotify, YouTube, etc.)
                 if (pL.includes('prime') || pL.includes('amazon')) return accS.includes('prime') || accS.includes('amazon');
+                if (pL.includes('crunchy')) return accS.includes('crunchy');
                 return accS.includes(pL) || pL.includes(accS);
               };
 
