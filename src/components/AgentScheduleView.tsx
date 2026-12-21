@@ -1718,7 +1718,7 @@ export const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({
         </div>
       )}
 
-      {activeMainTab === 'calendar' ? (
+      {(!isEsteban || activeMainTab !== 'payroll') ? (
         <>
           {/* VISTA CALENDARIO - BARRA SUPERIOR FIJA (STICKY) */}
           <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 mb-4 sticky top-0 z-30 bg-white/95 dark:bg-gray-800/95 backdrop-blur-md pb-3 pt-2 border-b dark:border-gray-700 -mx-6 px-6 transition-all shadow-xs">

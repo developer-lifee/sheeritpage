@@ -967,7 +967,7 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
             <button
               onClick={() => {
                 setActiveTab('payments');
-                setActivePaymentsSubTab('schedule');
+                setActivePaymentsSubTab('calendar');
               }}
               className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm cursor-pointer transition-colors"
             >
