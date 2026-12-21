@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Users, Search, Clock, ShieldAlert, Filter, Check, X, Send, Play, CheckCircle2, AlertTriangle, RefreshCw, HelpCircle, Calendar, Plus, CreditCard, ShoppingBag, ChevronDown, Scissors, Sparkles, Receipt, ArrowRight, Pencil, Save, Key, Mail, Copy, ExternalLink, Database } from 'lucide-react';
 import { isDemoMode } from '../utils/demoMode';
+import { getAdminAuthHeaders } from '../utils/adminAuth';
 import { AddSaleForm } from './AddSaleForm';
 import { CustomBillingCard } from './CustomBillingCard';
 
@@ -459,9 +460,8 @@ export const ClientsView: React.FC = () => {
             const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
             const res = await fetch(`${apiUrl}/api/admin/customer-credits/save`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getAdminAuthHeaders(),
                 body: JSON.stringify({
-                    password: 'admin123',
                     phone: creditModalClient.phone,
                     clientName: creditModalClient.name,
                     platformHint: creditModalClient.platform,
@@ -492,8 +492,8 @@ export const ClientsView: React.FC = () => {
             const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
             const res = await fetch(`${apiUrl}/api/admin/customer-credits/consume`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ password: 'admin123', id: creditId, cancel: true })
+                headers: getAdminAuthHeaders(),
+                body: JSON.stringify({ id: creditId, cancel: true })
             });
             const data = await res.json();
             if (data.success) {
@@ -580,14 +580,13 @@ export const ClientsView: React.FC = () => {
             const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
             const res = await fetch(`${apiUrl}/api/admin/client/update-expiration`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getAdminAuthHeaders(),
                 body: JSON.stringify({
                     rowNumber: editingDateClient.rowNumber || clientRow._rowNumber,
                     phone: editingDateClient.phone,
                     streaming: editingDateClient.streaming,
                     newDate: editingDateClient.date,
-                    ...getCurrentActor(),
-                    password: 'admin123'
+                    ...getCurrentActor()
                 })
             });
 
@@ -792,7 +791,7 @@ export const ClientsView: React.FC = () => {
             const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
             const res = await fetch(`${apiUrl}/api/admin/accounts/add`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getAdminAuthHeaders(),
                 body: JSON.stringify({
                     streaming: quickMasterForm.streaming.trim(),
                     correo: quickMasterForm.correo.trim(),
@@ -804,8 +803,7 @@ export const ClientsView: React.FC = () => {
                     vencimiento: quickMasterForm.vencimiento || null,
                     proveedor: quickMasterForm.proveedor.trim() || null,
                     costPrice: quickMasterForm.costPrice !== '' ? Number(quickMasterForm.costPrice) : null,
-                    recordExpense: quickMasterForm.recordExpense,
-                    password: 'admin123'
+                    recordExpense: quickMasterForm.recordExpense
                 })
             });
             const data = await res.json();
@@ -865,15 +863,14 @@ export const ClientsView: React.FC = () => {
             const agentEmail = localStorage.getItem('ticket_agent_email') || '';
             const res = await fetch(`${apiUrl}/api/admin/master-accounts/adjust-slots`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getAdminAuthHeaders(),
                 body: JSON.stringify({
                     platform: extraSlotModal.platform,
                     email: extraSlotModal.email,
                     delta: extraSlotDelta,
                     reason: cleanReason,
                     agentName,
-                    agentEmail,
-                    password: 'admin123'
+                    agentEmail
                 })
             });
             const data = await res.json();
@@ -960,7 +957,7 @@ export const ClientsView: React.FC = () => {
 
             const res = await fetch(`${apiUrl}/api/admin/client/update-fields`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getAdminAuthHeaders(),
                 body: JSON.stringify({
                     rowNumber: editClientModal._rowNumber,
                     phone: rawPhone,
@@ -970,7 +967,6 @@ export const ClientsView: React.FC = () => {
                     applyEmailToAccount: emailChanged && editClientForm.applyPasswordToAccount,
                     fields,
                     ...getCurrentActor(),
-                    password: 'admin123',
                 }),
             });
 
@@ -987,7 +983,7 @@ export const ClientsView: React.FC = () => {
             if (cleanNewGuest !== cleanOldGuest && effectiveOwnerPhone) {
                 const guestRes = await fetch(`${apiUrl}/api/admin/client/guest-phone`, {
                     method: cleanNewGuest ? 'POST' : 'DELETE',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: getAdminAuthHeaders(),
                     body: JSON.stringify({
                         ownerPhone: effectiveOwnerPhone,
                         guestPhone: cleanNewGuest,
@@ -1112,7 +1108,7 @@ export const ClientsView: React.FC = () => {
 
         const [totpRes, emailsRes] = await Promise.allSettled([
             fetch(`${apiUrl}/api/admin/gpt-accounts`),
-            fetch(`${apiUrl}/api/admin/gmail-inboxes/emails?email=${encodeURIComponent(targetEmail.trim())}&password=admin123`)
+            fetch(`${apiUrl}/api/admin/gmail-inboxes/emails?email=${encodeURIComponent(targetEmail.trim())}`, { headers: getAdminAuthHeaders(false) })
         ]);
 
         if (totpRes.status === 'fulfilled' && totpRes.value.ok) {
@@ -1268,15 +1264,14 @@ export const ClientsView: React.FC = () => {
         try {
             const res = await fetch(`${apiUrl}/api/admin/accounting/renewals/save`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getAdminAuthHeaders(),
                 body: JSON.stringify({
                     renewalData: {
                         ...renewalForm,
                         registered_by: currentAgent,
                         payment_method: renewalForm.payment_method.trim() || (renewalForm.provider.toLowerCase().includes('net') ? 'Transferencia Bancaria' : 'Directo / Tarjeta'),
                         amount_paid: parseFloat(renewalForm.amount_paid as any) || 0
-                    },
-                    password: 'admin123'
+                    }
                 })
             });
             const result = await res.json();
@@ -1314,7 +1309,7 @@ export const ClientsView: React.FC = () => {
             const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
             const res = await fetch(`${apiUrl}/api/admin/client/cut-services-batch`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getAdminAuthHeaders(),
                 body: JSON.stringify({
                     items: selectedRows.map(r => ({
                         rowNumber: r._rowNumber,
@@ -1326,8 +1321,7 @@ export const ClientsView: React.FC = () => {
                     resetDevices: hasAnyAi ? resetDevices : false,
                     leaveSlotVirgin: true,
                     saveOverdueDebt,
-                    ...getCurrentActor(),
-                    password: 'admin123'
+                    ...getCurrentActor()
                 })
             });
             const data = await res.json();
@@ -1374,7 +1368,7 @@ export const ClientsView: React.FC = () => {
             const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
             const res = await fetch(`${apiUrl}/api/admin/client/cut-service`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getAdminAuthHeaders(),
                 body: JSON.stringify({
                     rowNumber: cutModalClient.rowNumber || cutModalClient.clientRow?._rowNumber,
                     phone: cutModalClient.phone,
@@ -1384,8 +1378,7 @@ export const ClientsView: React.FC = () => {
                     resetDevices: isAiLimited ? resetDevices : false,
                     leaveSlotVirgin: true,
                     saveOverdueDebt,
-                    ...getCurrentActor(),
-                    password: 'admin123'
+                    ...getCurrentActor()
                 })
             });
             const data = await res.json();
@@ -1433,12 +1426,11 @@ export const ClientsView: React.FC = () => {
             const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
             const res = await fetch(`${apiUrl}/api/admin/reset-devices`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getAdminAuthHeaders(),
                 body: JSON.stringify({
                     phone: manualResetClient.phone,
                     email: manualResetClient.email,
-                    scope: 'client',
-                    password: 'admin123'
+                    scope: 'client'
                 })
             });
             const data = await res.json();
@@ -1633,7 +1625,7 @@ export const ClientsView: React.FC = () => {
 
     const sendSingle = async (phone: string, type: 'custom' | 'credentials' | 'payment', messageText?: string, platformFilter?: string) => {
         const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
-        const body: any = { phone, type, password: 'admin123' };
+        const body: any = { phone, type };
         if (type === 'custom') {
             body.message = messageText;
         }
@@ -1642,7 +1634,7 @@ export const ClientsView: React.FC = () => {
         }
         const res = await fetch(`${apiUrl}/api/admin/actions/send-info`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: getAdminAuthHeaders(),
             body: JSON.stringify(body)
         });
         return res.json();
@@ -1798,7 +1790,7 @@ export const ClientsView: React.FC = () => {
         try {
             const res = await fetch(`${apiUrl}/api/admin/client-history/save-notes`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getAdminAuthHeaders(),
                 body: JSON.stringify(editingProfile)
             });
             const data = await res.json();
@@ -1841,8 +1833,8 @@ export const ClientsView: React.FC = () => {
         try {
             const res = await fetch(`${apiUrl}/api/admin/actions/send-info`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ phone: cleanPhone, type, password: 'admin123' })
+                headers: getAdminAuthHeaders(),
+                body: JSON.stringify({ phone: cleanPhone, type })
             });
             const result = await res.json();
             if (result.success) {

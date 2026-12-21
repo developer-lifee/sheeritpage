@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Plus, Trash2, Calculator, Send, CheckCircle2, X } from 'lucide-react';
+import { getAdminAuthHeaders } from '../utils/adminAuth';
 
 interface Plan {
   name: string;
@@ -268,7 +269,7 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
     try {
       const response = await fetch(`${apiUrl}/api/admin/sales/create`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAdminAuthHeaders(),
         body: JSON.stringify({
           phone,
           name,
@@ -281,8 +282,7 @@ export const AddSaleForm: React.FC<AddSaleFormProps> = ({
           operador: operador.trim() || null,
           customerMail: customerMail.trim() || null,
           agentName: localStorage.getItem('ticket_agent_name') || localStorage.getItem('ticket_agent_email') || 'Esteban',
-          agentEmail: localStorage.getItem('ticket_agent_email') || 'estebanavila182@outlook.com',
-          password: 'admin123'
+          agentEmail: localStorage.getItem('ticket_agent_email') || 'estebanavila182@outlook.com'
         })
       });
       

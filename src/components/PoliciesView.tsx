@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { getAdminAuthHeaders } from '../utils/adminAuth';
 import { FileText, Save, Plus, Trash2, RefreshCw, CheckCircle, AlertTriangle, ArrowUp, ArrowDown } from 'lucide-react';
 
 interface PolicySection {
@@ -45,8 +46,8 @@ export const PoliciesView: React.FC = () => {
     try {
       const res = await fetch(`${apiUrl}/api/admin/policies/save`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ policies, password: 'admin123' })
+        headers: getAdminAuthHeaders(),
+        body: JSON.stringify({ policies })
       });
       const data = await res.json();
       if (data.success) {
