@@ -712,7 +712,7 @@ export const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({
       const res = await fetch(`${apiUrl}/api/admin/agents/role`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ agent_id: agentId, role: newRole, password: 'admin123' })
+        body: JSON.stringify({ agent_id: agentId, role: newRole })
       });
       const data = await res.json();
       if (data.success) {
@@ -1090,7 +1090,7 @@ export const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({
       const resSave = await fetch(`${apiUrl}/api/admin/support-schedule/save`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ config: updatedConfig, password: 'admin123' })
+        body: JSON.stringify({ config: updatedConfig })
       });
       const dataSave = await resSave.json();
       if (dataSave.success) {

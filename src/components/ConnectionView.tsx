@@ -131,8 +131,7 @@ export default function ConnectionView() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          phone: fullPhone,
-          password: 'admin123' // Stored password in SaaS
+          phone: fullPhone
         })
       });
 
@@ -168,7 +167,7 @@ export default function ConnectionView() {
       const response = await fetch(`${API_BASE}/api/whatsapp/reset-session`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: 'admin123' })
+        body: JSON.stringify({})
       });
       const data = await response.json();
       if (!response.ok || !data.success) {
@@ -194,7 +193,7 @@ export default function ConnectionView() {
       const response = await fetch(`${API_BASE}/api/whatsapp/restart`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: 'admin123' })
+        body: JSON.stringify({})
       });
       const data = await response.json();
       if (!response.ok || !data.success) {

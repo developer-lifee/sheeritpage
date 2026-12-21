@@ -141,7 +141,7 @@ export const PaymentConfigView: React.FC = () => {
       const res = await fetch(`${apiUrl}/api/admin/payment-config`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ config, password: 'admin123' })
+        body: JSON.stringify({ config })
       });
       const data = await res.json();
       if (data.success) {

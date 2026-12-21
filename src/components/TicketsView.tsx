@@ -473,8 +473,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
         message: messageText,
         emoji: advisorEmoji,
         agentName: agentName,
-        fromLine: selectedSendLine,
-        password: 'admin123'
+        fromLine: selectedSendLine
       })
     });
     return res.json();
@@ -672,8 +671,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
           assigned_agent: newHeavyAgent,
           initial_comment: newHeavyInitialComment,
           created_by_email: agentEmail || '',
-          created_by_name: agentName || '',
-          password: 'admin123'
+          created_by_name: agentName || ''
         })
       });
       const data = await res.json();
@@ -705,7 +703,6 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
       assigned_agent: activeHeavyTicket.assigned_agent,
       actor_email: agentEmail || '',
       actor_name: agentName || '',
-      password: 'admin123',
       ...updatedFields
     };
     try {
@@ -729,7 +726,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
     if (!window.confirm("¿Estás seguro de que deseas eliminar esta labor/ticket pesado?")) return;
     const apiUrl = getApiUrl();
     try {
-      const res = await fetch(`${apiUrl}/api/admin/heavy-tickets/${ticketId}?password=admin123`, {
+      const res = await fetch(`${apiUrl}/api/admin/heavy-tickets/${ticketId}`, {
         method: 'DELETE'
       });
       const data = await res.json();
@@ -755,8 +752,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
         body: JSON.stringify({
           agent_name: agentName || 'Asesor',
           agent_email: agentEmail || '',
-          comment: newHeavyCommentText,
-          password: 'admin123'
+          comment: newHeavyCommentText
         })
       });
       const data = await res.json();
@@ -1000,8 +996,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
         body: JSON.stringify({
           phone: activeChatTicket.phone,
           total: ticketTotal,
-          saldo: ticketSaldo,
-          password: 'admin123'
+          saldo: ticketSaldo
         })
       });
       if (res.ok) {
@@ -1060,8 +1055,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
           message: textToSend,
           emoji: advisorEmoji,
           agentName: agentName,
-          fromLine: selectedSendLine,
-          password: 'admin123'
+          fromLine: selectedSendLine
         })
       });
       const data = await res.json();
@@ -1107,8 +1101,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
           phone: newTicketPhone,
           name: newTicketName || undefined,
           reason: newTicketReason || undefined,
-          agentName: agentName,
-          password: 'admin123'
+          agentName: agentName
         })
       });
       const data = await res.json();
@@ -1198,8 +1191,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
                   phone: activeChatTicket.userId,
                   audio: base64Audio,
                   mimetype: 'audio/ogg',
-                  agentName: agentName,
-                  password: 'admin123'
+                  agentName: agentName
                 })
               });
               const data = await res.json();
@@ -1257,8 +1249,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
             message: failedMsg.body,
             emoji: advisorEmoji,
             agentName: agentName,
-            fromLine: selectedSendLine,
-            password: 'admin123'
+            fromLine: selectedSendLine
           })
         });
         const data = await res.json();
@@ -1281,8 +1272,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
             phone: failedMsg.phone,
             audio: failedMsg.base64Audio,
             mimetype: 'audio/ogg',
-            agentName: agentName,
-            password: 'admin123'
+            agentName: agentName
           })
         });
         const data = await res.json();
@@ -1322,8 +1312,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           recipeId,
-          variables: { CUSTOMER_EMAIL: email },
-          password: 'admin123'
+          variables: { CUSTOMER_EMAIL: email }
         })
       });
       const data = await res.json();
@@ -1453,7 +1442,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
       const res = await fetch(`${apiUrl}/api/admin/tickets/claim`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, agent: targetAgent, password: 'admin123' })
+        body: JSON.stringify({ phone, agent: targetAgent })
       });
       const result = await res.json();
       if (!result.success) {
@@ -1480,7 +1469,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
       const res = await fetch(`${apiUrl}/api/admin/tickets/update-mode`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, mode: nextMode, password: 'admin123' })
+        body: JSON.stringify({ phone, mode: nextMode })
       });
       const result = await res.json();
       if (!result.success) {
@@ -1501,7 +1490,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
       const res = await fetch(`${apiUrl}/api/admin/tickets/force-bot-reply`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, userId, password: 'admin123' })
+        body: JSON.stringify({ phone, userId })
       });
       const result = await res.json();
       if (!result.success) {
@@ -1531,7 +1520,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
       const res = await fetch(`${apiUrl}/api/admin/tickets/release`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, password: 'admin123' })
+        body: JSON.stringify({ phone })
       });
       const result = await res.json();
       if (!result.success) {
@@ -1646,14 +1635,14 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
         fetch(`${apiUrl}/api/admin/reset-devices`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phone, password: 'admin123' })
+          body: JSON.stringify({ phone })
         }).catch(e => console.warn('Error reiniciando dispositivos:', e));
       }
 
       const res = await fetch(`${apiUrl}/api/admin/tickets/resolve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, password: 'admin123', resolveAll, agentName })
+        body: JSON.stringify({ phone, resolveAll, agentName })
       });
       const result = await res.json();
       if (!result.success) {
@@ -1684,8 +1673,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
         body: JSON.stringify({
           phone: targetPhone,
           scope: 'client',
-          agentName,
-          password: 'admin123'
+          agentName
         })
       });
       const result = await res.json();
@@ -1714,7 +1702,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
       const res = await fetch(`${apiUrl}/api/admin/chat-messages/delete`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messageId, password: 'admin123' })
+        body: JSON.stringify({ messageId })
       });
       const result = await res.json();
       if (result.success) {
@@ -1742,7 +1730,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
       const res = await fetch(`${apiUrl}/api/admin/chat-messages/edit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messageId: id, newBody: body, password: 'admin123' })
+        body: JSON.stringify({ messageId: id, newBody: body })
       });
       const result = await res.json();
       if (result.success) {
@@ -1769,7 +1757,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
       const res = await fetch(`${apiUrl}/api/admin/tickets/archive`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, password: 'admin123' })
+        body: JSON.stringify({ phone })
       });
       const result = await res.json();
       if (!result.success) {
@@ -3744,7 +3732,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
             const res = await fetch(`${getApiUrl()}/api/admin/availability/save`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ config: updatedOverrides, password: 'admin123' })
+              body: JSON.stringify({ config: updatedOverrides })
             });
             const data = await res.json();
             if (data.success) {

@@ -234,7 +234,7 @@ export const ManagedEmailsView: React.FC = () => {
     setEmailsError('');
     setSelectedEmail(email);
     const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
-    fetch(`${apiUrl}/api/admin/gmail-inboxes/emails?email=${encodeURIComponent(email)}&password=admin123`)
+    fetch(`${apiUrl}/api/admin/gmail-inboxes/emails?email=${encodeURIComponent(email)}`)
       .then((res) => {
         if (!res.ok) throw new Error('Error al obtener los correos de la bandeja');
         return res.json();
@@ -270,7 +270,7 @@ export const ManagedEmailsView: React.FC = () => {
       const res = await fetch(`${apiUrl}/api/admin/gmail-inboxes/auth-url`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: newEmail, password: 'admin123' })
+        body: JSON.stringify({ email: newEmail })
       });
       const result = await res.json();
       if (result.success && result.authUrl) {
@@ -303,7 +303,7 @@ export const ManagedEmailsView: React.FC = () => {
       const res = await fetch(`${apiUrl}/api/admin/gmail-inboxes/confirm-code`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: newEmail, codeOrUrl: authCode, password: 'admin123' })
+        body: JSON.stringify({ email: newEmail, codeOrUrl: authCode })
       });
       const result = await res.json();
       if (result.success) {
@@ -340,7 +340,7 @@ export const ManagedEmailsView: React.FC = () => {
       const res = await fetch(`${apiUrl}/api/admin/gmail-inboxes/delete`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: emailToDelete, password: 'admin123' })
+        body: JSON.stringify({ email: emailToDelete })
       });
       const result = await res.json();
       if (result.success) {

@@ -115,7 +115,7 @@ export const AvailabilityView: React.FC = () => {
       const res = await fetch(`${apiUrl}/api/admin/availability/save`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ config: overrides, password: 'admin123' })
+        body: JSON.stringify({ config: overrides })
       });
       const result = await res.json();
       if (result.success) {

@@ -242,6 +242,69 @@ const VIDEO_PACKAGES: VideoPackage[] = [
   }
 ];
 
+const JINGLE_PACKAGES = [
+  {
+    id: 'jingle_express',
+    name: 'Jingle Express (10–15 s)',
+    tag: 'Negocios Locales • Pago Único',
+    priceLabel: '$45.000 COP',
+    description: 'Ideal para cafeterías, barberías, tiendas, restaurantes y estados de WhatsApp o TikTok.',
+    features: [
+      '1 jingle original (10–15 s) con el nombre real de tu negocio',
+      'Entrega en alta calidad (WAV y MP3) lista para subir',
+      '1 ajuste menor de nombre, frase o cierre',
+      'Permiso de uso comercial en redes sociales de tu marca'
+    ],
+    highlighted: false,
+    whatsappText: 'Hola Sheerit! Quiero pedir un *Jingle Express (10–15 s) por $45.000 COP* para mi negocio.'
+  },
+  {
+    id: 'jingle_comercial_pro',
+    name: 'Pack Comercial Pro (20–30 s)',
+    tag: 'Más vendido • Pauta & Ads',
+    priceLabel: '$95.000 COP',
+    description: 'Pensado para pauta en TikTok Ads, Meta Ads, YouTube y cuñas digitales que sí se quedan en la cabeza.',
+    features: [
+      '2 variaciones de estilo para probar qué gancho convierte mejor',
+      'Master final (WAV 48 kHz + MP3) + versión instrumental de fondo',
+      '1 ronda de ajustes sobre la versión elegida',
+      'Licencia comercial para redes sociales y pauta digital'
+    ],
+    highlighted: true,
+    whatsappText: 'Hola Sheerit! Quiero el *Pack Comercial Pro de Jingle (20–30 s) por $95.000 COP*.'
+  },
+  {
+    id: 'jingle_identidad_video',
+    name: 'Identidad Sonora + Video Anuncio',
+    tag: 'Audio + Visual 9:16',
+    priceLabel: '$180.000 COP',
+    description: 'Todo listo para publicar: tu jingle pegajoso, intro de marca y un video vertical para Reels y TikTok.',
+    features: [
+      'Jingle comercial (20–30 s) + audio-logo corto (5 s)',
+      '1 video anuncio vertical 9:16 sincronizado al ritmo con subtítulos',
+      'Entrega en WAV, MP3 y MP4 HD listo para pauta',
+      'Licencia comercial digital y reproducción en punto físico'
+    ],
+    highlighted: false,
+    whatsappText: 'Hola Sheerit! Me interesa *Identidad Sonora + Video Anuncio ($180.000 COP)* para mi marca.'
+  },
+  {
+    id: 'jingle_exclusivo',
+    name: 'Licencia Ampliada / Exclusiva',
+    tag: 'Marcas & Agencias',
+    priceLabel: 'Desde $350.000 COP',
+    description: 'Para campañas de mayor alcance, radio local, TV, apps o marcas que necesitan múltiples cortes y exclusividad.',
+    features: [
+      'Paquete de cortes: 5 s (logo), 15 s (Reels) y 30 s (cuña completa)',
+      'Versiones con voz y solo instrumental en calidad master',
+      '2 rondas de ajustes + entrega prioritaria',
+      'Acuerdo escrito de licencia ampliada o exclusividad'
+    ],
+    highlighted: false,
+    whatsappText: 'Hola Sheerit! Quiero cotizar una *Licencia Ampliada / Exclusiva de Jingle (desde $350.000 COP)*.'
+  }
+];
+
 function getApiUrl(): string {
   if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
     return 'http://localhost:3000';
@@ -696,6 +759,12 @@ export function VideoReelsShowcasePage({ onNavigateHome }: { onNavigateHome: () 
                 >
                   Ver ejemplos reales abajo ↓
                 </a>
+                <a
+                  href="#jingles-marcas"
+                  className="px-5 py-3 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 text-amber-100 font-bold text-sm backdrop-blur-md transition-all"
+                >
+                  Jingles para Marcas ($45k) ↓
+                </a>
                 <button
                   type="button"
                   onClick={() => {
@@ -866,6 +935,94 @@ export function VideoReelsShowcasePage({ onNavigateHome }: { onNavigateHome: () 
         </div>
       </section>
 
+      {/* Jingles & Música Comercial para Marcas */}
+      <section id="jingles-marcas" className="max-w-6xl mx-auto px-4 pt-16">
+        <div className="rounded-3xl bg-gradient-to-br from-amber-50 via-white to-indigo-50 dark:from-gray-800/90 dark:via-gray-900 dark:to-indigo-950/40 border border-amber-200/80 dark:border-amber-800/40 p-6 sm:p-8 shadow-xl">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-8">
+            <div className="space-y-2 max-w-2xl">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-extrabold">
+                <Music className="w-3.5 h-3.5" />
+                <span>NUEVO • JINGLES &amp; MÚSICA COMERCIAL (COP)</span>
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white tracking-tight">
+                Jingles y Cuñas Originales para tu Marca o Negocio
+              </h2>
+              <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+                Audio corto y pegajoso (10 a 30 segundos) con el nombre real de tu negocio para que te recuerden en TikTok, Reels, YouTube, podcasts y radio local. Pago único en pesos colombianos con Nequi, PSE o Bre-V.
+              </p>
+            </div>
+            <a
+              href="/guias/jingles-musica-comercial-colombia/"
+              className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white dark:bg-gray-800 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 hover:bg-amber-50 dark:hover:bg-gray-700 text-xs font-extrabold transition-all"
+            >
+              Ver guía de precios y licencias
+              <ArrowRight className="w-3.5 h-3.5" />
+            </a>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+            {JINGLE_PACKAGES.map((pkg) => (
+              <div
+                key={pkg.id}
+                className={`rounded-2xl p-5 bg-white dark:bg-gray-800 border flex flex-col justify-between shadow-md ${
+                  pkg.highlighted
+                    ? 'border-amber-500 ring-2 ring-amber-500/20'
+                    : 'border-gray-200 dark:border-gray-700'
+                }`}
+              >
+                <div>
+                  <span
+                    className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-extrabold mb-3 ${
+                      pkg.highlighted
+                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                        : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
+                    }`}
+                  >
+                    {pkg.tag}
+                  </span>
+                  <h3 className="text-base font-black text-gray-900 dark:text-white mb-1">{pkg.name}</h3>
+                  <div className="text-2xl font-black text-amber-600 dark:text-amber-400 mb-2">
+                    {pkg.priceLabel}
+                  </div>
+                  <p className="text-xs text-gray-600 dark:text-gray-300 mb-4 leading-relaxed">
+                    {pkg.description}
+                  </p>
+                  <ul className="space-y-2 mb-5">
+                    {pkg.features.map((feat, i) => (
+                      <li key={i} className="flex items-start gap-2 text-xs text-gray-700 dark:text-gray-200">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    trackVideoEvent(pkg.id, pkg.name, 'cta_whatsapp', 'videos_page', 0);
+                    window.open(getWaLink(pkg.whatsappText), '_blank');
+                  }}
+                  data-track-name={`Jingle Package WA: ${pkg.id}`}
+                  className={`w-full py-2.5 px-3 rounded-xl font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer ${
+                    pkg.highlighted
+                      ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white'
+                      : 'bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900'
+                  }`}
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  Cotizar por WhatsApp
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <p className="mt-5 text-[11px] text-gray-500 dark:text-gray-400 text-center">
+            ¿Quieres escuchar una prueba de 10 segundos con el nombre de tu negocio? Escríbenos por WhatsApp con el nombre y estilo de tu marca.
+          </p>
+        </div>
+      </section>
+
       {/* Constructor rápido de pedido */}
       <section className="max-w-3xl mx-auto px-4 pt-16">
         <form
@@ -898,6 +1055,7 @@ export function VideoReelsShowcasePage({ onNavigateHome }: { onNavigateHome: () 
               >
                 <option value="Serie Anime / Videojuego (TikTok / Shorts)">🎮 Serie Anime / Videojuego (TikTok / Shorts)</option>
                 <option value="Comercial / Story 3D para Marca o App">🚀 Comercial / Story 3D para Marca o App</option>
+                <option value="Jingle Comercial / Cuña para Marca o Negocio">🎵 Jingle Comercial / Cuña para Marca o Negocio</option>
                 <option value="Aniversario / Pareja / Regalo">❤️ Aniversario / Pareja / Regalo</option>
                 <option value="Videoclip Musical / Artista">🎤 Videoclip Musical / Artista</option>
                 <option value="Cinemática Gaming / Intro de Canal">🎬 Cinemática Gaming / Intro de Canal</option>

@@ -133,7 +133,7 @@ export const ProviderEmailsView: React.FC = () => {
       const res = await fetch(`${getApiUrl()}/api/admin/subscriptions/sync-excel`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: 'admin123' })
+        body: JSON.stringify({})
       });
       const result = await res.json();
       if (result.success) {
@@ -155,7 +155,7 @@ export const ProviderEmailsView: React.FC = () => {
       const res = await fetch(`${getApiUrl()}/api/admin/subscriptions/set-recipe`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, rpa_recipe_id, password: 'admin123' })
+        body: JSON.stringify({ id, rpa_recipe_id })
       });
       const result = await res.json();
       if (result.success) {
@@ -175,7 +175,7 @@ export const ProviderEmailsView: React.FC = () => {
       const res = await fetch(`${getApiUrl()}/api/admin/subscriptions/set-provider`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, provider_name, password: 'admin123' })
+        body: JSON.stringify({ id, provider_name })
       });
       const result = await res.json();
       if (result.success) {
@@ -202,8 +202,7 @@ export const ProviderEmailsView: React.FC = () => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             ids: selectedIds,
-            rpa_recipe_id: bulkRecipeId ? parseInt(bulkRecipeId) : null,
-            password: 'admin123'
+            rpa_recipe_id: bulkRecipeId ? parseInt(bulkRecipeId) : null
           })
         });
       }
@@ -214,8 +213,7 @@ export const ProviderEmailsView: React.FC = () => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             ids: selectedIds,
-            provider_name: bulkProviderName.trim(),
-            password: 'admin123'
+            provider_name: bulkProviderName.trim()
           })
         });
       }
@@ -310,8 +308,7 @@ export const ProviderEmailsView: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           recipeId: sub.rpa_recipe_id,
-          variables: { CUSTOMER_EMAIL: email },
-          password: 'admin123'
+          variables: { CUSTOMER_EMAIL: email }
         })
       });
       const result = await res.json();

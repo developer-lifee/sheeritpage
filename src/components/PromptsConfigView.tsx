@@ -134,7 +134,7 @@ export default function PromptsConfigView() {
   const [prompt, setPrompt] = useState('');
   const [blocks, setBlocks] = useState<PromptBlock[]>([]);
   const [editMode, setEditMode] = useState<'visual' | 'raw'>('visual');
-  const [password, setPassword] = useState('admin123');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -514,7 +514,7 @@ export default function PromptsConfigView() {
                 </label>
                 <input
                   type="password"
-                  placeholder="admin123"
+                  placeholder="Opcional (usa sesión JWT)"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required

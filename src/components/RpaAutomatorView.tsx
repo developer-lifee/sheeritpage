@@ -29,7 +29,7 @@ export default function RpaAutomatorView() {
   const [providers, setProviders] = useState<any[]>([]);
   const [currentRecipe, setCurrentRecipe] = useState<Partial<RpaRecipe> | null>(null);
   const [pdfFile, setPdfFile] = useState<File | null>(null);
-  const [password, setPassword] = useState('admin123');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [importing, setImporting] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -420,7 +420,7 @@ export default function RpaAutomatorView() {
                 </label>
                 <input
                   type="password"
-                  placeholder="admin123"
+                  placeholder="Opcional (usa sesión JWT)"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl py-2 px-3 text-slate-800 dark:text-white focus:outline-none focus:border-indigo-500/50 text-xs"

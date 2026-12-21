@@ -343,8 +343,7 @@ export const InventoryAccountsView: React.FC = () => {
           costPrice: createForm.costPrice !== '' ? Number(createForm.costPrice) : null,
           salePrice: createForm.salePrice !== '' ? Number(createForm.salePrice) : null,
           guideNotes: createForm.guideNotes.trim() || null,
-          recordExpense: createForm.recordExpense,
-          password: 'admin123'
+          recordExpense: createForm.recordExpense
         })
       });
       const data = await res.json();
@@ -387,8 +386,7 @@ export const InventoryAccountsView: React.FC = () => {
         body: JSON.stringify({
           platform: editTarget.rawPlatform || editTarget.platform,
           email: editTarget.email,
-          ...editForm,
-          password: 'admin123'
+          ...editForm
         })
       });
       const data = await res.json();
@@ -423,8 +421,7 @@ export const InventoryAccountsView: React.FC = () => {
           delta: slotsDelta,
           reason: slotsReason.trim(),
           agentName,
-          agentEmail,
-          password: 'admin123'
+          agentEmail
         })
       });
       const data = await res.json();
@@ -467,7 +464,6 @@ export const InventoryAccountsView: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          password: 'admin123',
           renewalData: {
             platform: renewTarget.platform,
             account_email: renewTarget.email,
@@ -508,8 +504,7 @@ export const InventoryAccountsView: React.FC = () => {
           platform: deleteTarget.rawPlatform || deleteTarget.platform,
           email: deleteTarget.email,
           clearFreeRows,
-          forceDeactivate,
-          password: 'admin123'
+          forceDeactivate
         })
       });
       const data = await res.json();

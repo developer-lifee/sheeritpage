@@ -15,7 +15,7 @@ interface StreamingViewProps {
   adminPassword?: string;
 }
 
-export const StreamingView: React.FC<StreamingViewProps> = ({ adminPassword = 'admin123' }) => {
+export const StreamingView: React.FC<StreamingViewProps> = ({ adminPassword = '' }) => {
   const [tokens, setTokens] = useState<string[]>([]);
   const [sessions, setSessions] = useState<ActiveSessions>({});
   const [newToken, setNewToken] = useState('');

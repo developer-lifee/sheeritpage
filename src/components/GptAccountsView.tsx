@@ -101,8 +101,7 @@ export const GptAccountsView: React.FC = () => {
         body: JSON.stringify({ 
           email, 
           secret, 
-          service: serviceValue, 
-          password: 'admin123',
+          service: serviceValue,
           agentEmail,
           agentName
         })
@@ -141,8 +140,7 @@ export const GptAccountsView: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
-          email: targetEmail, 
-          password: 'admin123',
+          email: targetEmail,
           agentEmail,
           agentName
         })

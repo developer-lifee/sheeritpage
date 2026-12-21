@@ -58,7 +58,7 @@ interface AdminSupportProps {
   onLogout: () => void;
 }
 
-export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123', onLogout }: AdminSupportProps) {
+export function AdminSupport({ agentEmail, agentName, adminPassword = '', onLogout }: AdminSupportProps) {
   const [data, setData] = useState<SupportPlatform[]>([]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');

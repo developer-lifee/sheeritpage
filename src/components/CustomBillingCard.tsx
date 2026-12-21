@@ -189,8 +189,7 @@ export const CustomBillingCard: React.FC<CustomBillingCardProps> = ({
           phone,
           targetDate,
           previewOnly: true,
-          clientName,
-          password: 'admin123'
+          clientName
         })
       });
       const data = await res.json();
@@ -221,8 +220,7 @@ export const CustomBillingCard: React.FC<CustomBillingCardProps> = ({
           saveFixedDay,
           clientName,
           agentName: localStorage.getItem('ticket_agent_name') || localStorage.getItem('ticket_agent_email') || 'Esteban',
-          agentEmail: localStorage.getItem('ticket_agent_email') || 'estebanavila182@outlook.com',
-          password: 'admin123'
+          agentEmail: localStorage.getItem('ticket_agent_email') || 'estebanavila182@outlook.com'
         })
       });
       const data = await res.json();

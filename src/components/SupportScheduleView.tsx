@@ -124,7 +124,7 @@ export const SupportScheduleView: React.FC = () => {
       const res = await fetch(`${apiUrl}/api/admin/support-schedule/save`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ config, password: 'admin123' })
+        body: JSON.stringify({ config })
       });
       const result = await res.json();
       if (result.success) {

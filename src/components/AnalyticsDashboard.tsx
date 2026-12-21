@@ -514,7 +514,6 @@ export const AnalyticsDashboard: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          password: 'admin123',
           email: editingFamilyAcc.email,
           platform: editingFamilyAcc.platform,
           inviteLink: editingFamilyAcc.inviteLink,

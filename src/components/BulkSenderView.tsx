@@ -275,7 +275,7 @@ export const BulkSenderView: React.FC = () => {
     const apiUrl = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
       ? 'http://localhost:3000'
       : window.location.origin;
-    const body: any = { phone, type, password: 'admin123' };
+    const body: any = { phone, type };
     if (type === 'custom') {
       body.message = messageText;
     }
