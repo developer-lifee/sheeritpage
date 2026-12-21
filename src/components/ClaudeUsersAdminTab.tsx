@@ -462,7 +462,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
         `👤 *Usuario:* \`${revealedCreds.username}\`\n` +
         `🔑 *Contraseña:* \`${revealedCreds.password}\`\n` +
         `📅 *Vigencia hasta:* ${expStr}\n\n` +
-        `💡 Si te gusta y quieres pasarlo al plan mensual ($60.000 COP con $100.000 COP en créditos + conexión a tu PC/CLI), nos avisas y activamos el mes completo en este mismo usuario sin perder tus chats.`
+        `💡 Si te gusta y quieres pasarlo al plan mensual ($60.000 COP con $120.000 COP en créditos reales + conexión a tu PC/CLI), nos avisas y activamos el mes completo en este mismo usuario sin perder tus chats.`
       : `✨ *Acceso Activado — ${revealedCreds.planName} (Sheerit)*\n\n` +
         `Hola ${revealedCreds.displayName}! 👋 Ya quedó listo tu acceso privado a *Claude Workspace*:\n\n` +
         `🔗 *Ingresa aquí:* ${revealedCreds.url}\n` +
@@ -494,7 +494,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#d97757]/20 border border-[#d97757]/40 text-[#f3a68c] text-xs font-extrabold mb-2">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>CLAUDE WORKSPACE · $60.000 COP/MES</span>
+            <span>CLAUDE WORKSPACE · $60.000 COP/MES · $120.000 EN CRÉDITOS</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-black tracking-tight">
             Gestión de Usuarios y Seguridad · sheerit.co/claude
@@ -819,7 +819,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
                                   `🎉 ${u.username} actualizado a Plan $60k ($100k créditos · +30 días · CLI ON).`
                                 )
                               }
-                              title="Convertir esta prueba gratis al Plan completo de $60.000 COP (+30 días, $100k créditos, CLI ON)"
+                              title="Convertir esta prueba gratis al Plan completo de $60.000 COP (+30 días, $120k en créditos reales, CLI ON)"
                               className="px-2 py-1 rounded-lg bg-[#d97757]/15 text-[#d97757] font-black hover:bg-[#d97757]/25 inline-flex items-center gap-1 cursor-pointer"
                             >
                               <ArrowUpCircle className="w-3.5 h-3.5" /> Activar $60k
