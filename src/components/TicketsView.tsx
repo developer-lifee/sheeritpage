@@ -198,12 +198,19 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
        owner: string;
        commitsToday: number;
        commits7d: number;
+       commits30d?: number;
        commitsMonth: number;
+       errorsBotToday?: number;
+       errorsBot7d?: number;
+       errorsBot30d?: number;
+       errorsBotMonth?: number;
        byRepo?: {
          whatbotToday?: number;
          sheeritpageToday?: number;
          whatbot7d: number;
          sheeritpage7d: number;
+         whatbot30d?: number;
+         sheeritpage30d?: number;
          whatbotMonth: number;
          sheeritpageMonth: number;
        };
@@ -3980,6 +3987,10 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
                     const featuresMonthTotal = Number(metricsData.engineeringActivity?.commitsMonth || 0);
                     const featuresTodayTotal = Number(metricsData.engineeringActivity?.commitsToday || 0);
                     const features7dTotal = Number(metricsData.engineeringActivity?.commits7d || 0);
+                    const features30dTotal = Number(metricsData.engineeringActivity?.commits30d || 0);
+                    const errorsBotTodayTotal = Number(metricsData.engineeringActivity?.errorsBotToday || 0);
+                    const errorsBot7dTotal = Number(metricsData.engineeringActivity?.errorsBot7d || 0);
+                    const errorsBot30dTotal = Number(metricsData.engineeringActivity?.errorsBot30d || 0);
                     const historicalTicketsTotal = (metricsData.summary || []).reduce((s, r) => s + Number(r.count || 0), 0);
 
                     // Weekly flow data prep
@@ -4144,12 +4155,22 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
                                 <h4 className="text-xs font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider">
                                   🚀 Features a Proyectos — {metricsData.engineeringActivity.owner || 'Esteban'}
                                 </h4>
-                                <span className="text-[10px] font-bold bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2.5 py-0.5 rounded-full">
-                                  {featuresMonthTotal} este mes
-                                </span>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {(errorsBotTodayTotal > 0 || errorsBot7dTotal > 0 || errorsBot30dTotal > 0) && (
+                                    <span
+                                      className="text-[10px] font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 px-2.5 py-0.5 rounded-full"
+                                      title={`Commits automáticos de Errors bot (aparte): ${errorsBotTodayTotal} hoy · ${errorsBot7dTotal} en 7d · ${errorsBot30dTotal} en 30d`}
+                                    >
+                                      🤖 Errors bot: {errorsBotTodayTotal} hoy · {errorsBot7dTotal} (7d)
+                                    </span>
+                                  )}
+                                  <span className="text-[10px] font-bold bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2.5 py-0.5 rounded-full">
+                                    {featuresMonthTotal} este mes
+                                  </span>
+                                </div>
                               </div>
 
-                              <div className="grid grid-cols-3 gap-2 text-xs">
+                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                                 <div className="p-2 rounded-xl bg-white/80 dark:bg-gray-900/60 border border-purple-200/60 dark:border-purple-900/40 text-center">
                                   <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">Hoy</div>
                                   <div className="font-black text-purple-700 dark:text-purple-300 text-sm">{featuresTodayTotal}</div>
@@ -4157,6 +4178,10 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
                                 <div className="p-2 rounded-xl bg-white/80 dark:bg-gray-900/60 border border-purple-200/60 dark:border-purple-900/40 text-center">
                                   <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">Últimos 7 días</div>
                                   <div className="font-black text-purple-700 dark:text-purple-300 text-sm">{features7dTotal}</div>
+                                </div>
+                                <div className="p-2 rounded-xl bg-white/80 dark:bg-gray-900/60 border border-purple-200/60 dark:border-purple-900/40 text-center">
+                                  <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">Últimos 30 días</div>
+                                  <div className="font-black text-purple-700 dark:text-purple-300 text-sm">{features30dTotal}</div>
                                 </div>
                                 <div className="p-2 rounded-xl bg-white/80 dark:bg-gray-900/60 border border-purple-200/60 dark:border-purple-900/40 text-center">
                                   <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">Este mes</div>
