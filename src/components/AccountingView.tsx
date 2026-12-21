@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Calculator, Save, Plus, Trash2, Edit2, TrendingUp, CreditCard, RefreshCcw, DollarSign, Calendar, Eye, EyeOff, Receipt, CheckCircle2, X, Users, Wallet, ChevronDown, ChevronUp, ChevronRight, UserCheck, Search } from 'lucide-react';
+import { Calculator, Save, Plus, Trash2, Edit2, TrendingUp, CreditCard, RefreshCcw, DollarSign, Calendar, Eye, EyeOff, Receipt, CheckCircle2, X, Users, Wallet, ChevronDown, ChevronUp, ChevronRight, UserCheck, Search, Lock, Copy, Check } from 'lucide-react';
 import { isDemoMode, DEMO_ACCOUNTING } from '../utils/demoMode';
 import { ValidatedPaymentsTab } from './ValidatedPaymentsTab';
 import { RefundsTab } from './RefundsTab';
@@ -106,6 +106,7 @@ interface AccountRenewal {
   account_email: string;
   provider: string | null;
   payment_method: string | null;
+  has_virtual_card_details?: boolean;
   amount_paid: number;
   renewal_date: string;
   expiration_date: string;
@@ -148,6 +149,9 @@ export function AccountingView({
   const [showRenewalModal, setShowRenewalModal] = useState(false);
   const [submittingRenewal, setSubmittingRenewal] = useState(false);
   const [renewalFilterPlat, setRenewalFilterPlat] = useState('');
+  const [revealedCardMap, setRevealedCardMap] = useState<Record<number, string>>({});
+  const [loadingCardId, setLoadingCardId] = useState<number | null>(null);
+  const [copiedCardId, setCopiedCardId] = useState<number | null>(null);
 
   // Estados para evaluación interactiva de deducción de salarios de asesores
   const [deductSalaries, setDeductSalaries] = useState<boolean>(true);
@@ -183,6 +187,7 @@ export function AccountingView({
     account_email: '',
     provider: '',
     payment_method: '',
+    virtual_card_details: '',
     amount_paid: '',
     renewal_date: new Date().toISOString().slice(0, 10),
     expiration_date: '',
@@ -325,6 +330,7 @@ export function AccountingView({
           account_email: '',
           provider: '',
           payment_method: '',
+          virtual_card_details: '',
           amount_paid: '',
           renewal_date: new Date().toISOString().slice(0, 10),
           expiration_date: '',
@@ -343,6 +349,43 @@ export function AccountingView({
     } finally {
       setSubmittingRenewal(false);
     }
+  };
+
+  const handleToggleRevealCard = async (id: number) => {
+    if (revealedCardMap[id] !== undefined) {
+      setRevealedCardMap(prev => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+      return;
+    }
+    setLoadingCardId(id);
+    const apiUrl = getApiUrl();
+    try {
+      const res = await fetch(`${apiUrl}/api/admin/accounting/renewals/card-details`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, password: adminPassword })
+      });
+      const result = await res.json();
+      if (result.success && result.card_details) {
+        setRevealedCardMap(prev => ({ ...prev, [id]: result.card_details }));
+      } else {
+        alert(result.message || result.error || 'No se pudieron obtener los datos de la tarjeta.');
+      }
+    } catch {
+      alert('Error de red al descifrar los datos de la tarjeta.');
+    } finally {
+      setLoadingCardId(null);
+    }
+  };
+
+  const handleCopyCard = (id: number, text: string) => {
+    navigator.clipboard.writeText(text).then(() => {
+      setCopiedCardId(id);
+      setTimeout(() => setCopiedCardId(prev => (prev === id ? null : prev)), 2000);
+    }).catch(() => {});
   };
 
   const handleDeleteRenewal = async (id: number) => {
@@ -2253,7 +2296,51 @@ export function AccountingView({
                         </span>
                       </td>
                       <td className="px-3.5 py-2.5 text-gray-600 dark:text-gray-300">
-                        {ren.payment_method || 'Sin detalle'}
+                        <div className="flex flex-col gap-1">
+                          <span>{ren.payment_method || 'Sin detalle'}</span>
+                          {ren.has_virtual_card_details && (
+                            revealedCardMap[ren.id] !== undefined ? (
+                              <div className="p-2 rounded-lg bg-slate-900 text-emerald-300 font-mono text-[10px] whitespace-pre-wrap break-all border border-emerald-500/30 min-w-[200px]">
+                                <div className="flex items-center justify-between gap-2 mb-1 pb-1 border-b border-slate-700 text-slate-300 font-sans">
+                                  <span className="flex items-center gap-1 font-bold text-[10px] text-emerald-400">
+                                    <Lock className="w-3 h-3" /> AES-256
+                                  </span>
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCopyCard(ren.id, revealedCardMap[ren.id])}
+                                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-white text-[9px] font-bold cursor-pointer"
+                                      title="Copiar datos"
+                                    >
+                                      {copiedCardId === ren.id ? <Check className="w-2.5 h-2.5 text-emerald-400" /> : <Copy className="w-2.5 h-2.5" />}
+                                      {copiedCardId === ren.id ? 'Copiado' : 'Copiar'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleRevealCard(ren.id)}
+                                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-[9px] font-bold cursor-pointer"
+                                      title="Ocultar datos"
+                                    >
+                                      <EyeOff className="w-2.5 h-2.5" /> Ocultar
+                                    </button>
+                                  </div>
+                                </div>
+                                {revealedCardMap[ren.id]}
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleToggleRevealCard(ren.id)}
+                                disabled={loadingCardId === ren.id}
+                                className="inline-flex items-center gap-1 w-fit px-2 py-0.5 rounded-md bg-purple-50 hover:bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:hover:bg-purple-900/50 dark:text-purple-300 border border-purple-200 dark:border-purple-700/50 text-[10px] font-bold cursor-pointer transition-colors disabled:opacity-50"
+                              >
+                                <Lock className="w-2.5 h-2.5" />
+                                <Eye className="w-2.5 h-2.5" />
+                                {loadingCardId === ren.id ? 'Descifrando...' : 'Ver tarjeta'}
+                              </button>
+                            )
+                          )}
+                        </div>
                       </td>
                       <td className="px-3.5 py-2.5 text-right font-black text-rose-500">
                         -${Math.round(ren.amount_paid).toLocaleString()}
@@ -2417,9 +2504,26 @@ export function AccountingView({
                     ))}
                   </div>
                   <span className="text-[10px] text-gray-400 mt-1 block">
-                    Aquí se guarda la tarjeta/método usado (CCV y fecha si aplica).
+                    Aquí se guarda la referencia visible (ej. franquicia y últimos 4 dígitos). Se sincroniza con Excel Online.
                   </span>
                 </div>
+              </div>
+
+              {/* Datos completos tarjeta virtual (opcional, cifrado AES-256-GCM) */}
+              <div className="bg-purple-50/40 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-800/40 rounded-xl p-3">
+                <label className="flex items-center gap-1.5 text-2xs font-bold text-purple-700 dark:text-purple-300 uppercase mb-1">
+                  <Lock className="w-3 h-3" /> Datos tarjeta virtual (cifrado AES-256) — Opcional
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Ej. Titular, número completo, vence MM/AA, CVC (solo se guarda cifrado en MariaDB para soportes; nunca va a Excel)"
+                  value={newRenewal.virtual_card_details}
+                  onChange={(e) => setNewRenewal({ ...newRenewal, virtual_card_details: e.target.value })}
+                  className="w-full px-3 py-2 border border-purple-200 dark:border-purple-800/60 rounded-xl text-xs font-mono dark:bg-gray-800 dark:text-white resize-y"
+                />
+                <span className="text-[10px] text-purple-600/80 dark:text-purple-300/70 mt-1 block">
+                  Protegido con cifrado AES-256-GCM en MariaDB. Nunca se escribe en Excel Online ni en el flujo de caja.
+                </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
