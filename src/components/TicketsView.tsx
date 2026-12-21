@@ -216,6 +216,14 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
        };
        recentCommits?: { repo: string; hash: string; subject: string; dateIso: string }[];
      };
+     coachingActivity?: {
+       owner: string;
+       messagesToday: number;
+       messages7d: number;
+       messages30d: number;
+       messagesMonth: number;
+       byGroup?: { chatId: string; label: string; today: number; last30d: number }[];
+     };
      contentActivity?: {
        owner: string;
        contentToday: number;
@@ -4213,6 +4221,50 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
                                       </div>
                                     );
                                   })}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Tarjeta Coaching & Dirección en Grupos Internos — Esteban */}
+                          {metricsData.coachingActivity && (
+                            <div className="rounded-2xl bg-gray-50/70 dark:bg-gray-800/40 border border-gray-200/80 dark:border-gray-800 p-4 space-y-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <h4 className="text-xs font-bold text-teal-600 dark:text-teal-400 uppercase tracking-wider">
+                                  🧭 Coaching & Dirección (Grupos Internos) — {metricsData.coachingActivity.owner || 'Esteban'}
+                                </h4>
+                                <span className="text-[10px] font-bold bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 px-2.5 py-0.5 rounded-full">
+                                  {metricsData.coachingActivity.messagesMonth} este mes
+                                </span>
+                              </div>
+                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                                <div className="p-2 rounded-xl bg-white/80 dark:bg-gray-900/60 border border-teal-200/60 dark:border-teal-900/40 text-center">
+                                  <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">Hoy</div>
+                                  <div className="font-black text-teal-700 dark:text-teal-300 text-sm">{metricsData.coachingActivity.messagesToday}</div>
+                                </div>
+                                <div className="p-2 rounded-xl bg-white/80 dark:bg-gray-900/60 border border-teal-200/60 dark:border-teal-900/40 text-center">
+                                  <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">Últimos 7 días</div>
+                                  <div className="font-black text-teal-700 dark:text-teal-300 text-sm">{metricsData.coachingActivity.messages7d}</div>
+                                </div>
+                                <div className="p-2 rounded-xl bg-white/80 dark:bg-gray-900/60 border border-teal-200/60 dark:border-teal-900/40 text-center">
+                                  <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">Últimos 30 días</div>
+                                  <div className="font-black text-teal-700 dark:text-teal-300 text-sm">{metricsData.coachingActivity.messages30d}</div>
+                                </div>
+                                <div className="p-2 rounded-xl bg-white/80 dark:bg-gray-900/60 border border-teal-200/60 dark:border-teal-900/40 text-center">
+                                  <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">Este mes</div>
+                                  <div className="font-black text-teal-700 dark:text-teal-300 text-sm">{metricsData.coachingActivity.messagesMonth}</div>
+                                </div>
+                              </div>
+                              {metricsData.coachingActivity.byGroup && metricsData.coachingActivity.byGroup.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 pt-1">
+                                  {metricsData.coachingActivity.byGroup.map(g => (
+                                    <span
+                                      key={g.chatId}
+                                      className="text-[10px] font-semibold bg-white/90 dark:bg-gray-900/70 border border-gray-200/70 dark:border-gray-700 text-gray-700 dark:text-gray-300 px-2 py-0.5 rounded-lg"
+                                    >
+                                      {g.label}: <span className="font-black text-teal-700 dark:text-teal-300">{g.today}</span> hoy · {g.last30d} (30d)
+                                    </span>
+                                  ))}
                                 </div>
                               )}
                             </div>
