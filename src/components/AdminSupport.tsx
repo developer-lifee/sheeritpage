@@ -865,6 +865,97 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
         )}
       </div>
 
+      {showPwdBanner && (
+        <div className="mb-4 p-3.5 rounded-2xl border border-amber-400/70 bg-amber-50/90 dark:bg-amber-950/35 text-amber-900 dark:text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-start gap-2.5">
+            <span className="text-base leading-none">🔒</span>
+            <div>
+              <div className="font-extrabold">Tu clave lleva muchos días sin cambiar — por favor cámbiala.</div>
+              <div className="text-[11px] opacity-85 mt-0.5">Es por seguridad de tu cuenta. Puedes seguir trabajando normalmente mientras la actualizas.</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => { setShowPwdModal(true); setPwdStatus(null); }}
+              className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer"
+            >
+              Cambiar clave ahora
+            </button>
+            <button
+              onClick={() => setShowPwdBanner(false)}
+              className="px-2.5 py-1.5 rounded-lg border border-amber-400/60 hover:bg-amber-100 dark:hover:bg-amber-900/40 font-semibold cursor-pointer"
+            >
+              Más tarde
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showPwdModal && (
+        <div className="fixed inset-0 z-[10000] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <form onSubmit={handleChangeOwnPassword} className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">🔒 Actualizar contraseña</h3>
+              <button type="button" onClick={() => setShowPwdModal(false)} className="text-gray-400 hover:text-gray-600 cursor-pointer text-lg leading-none">×</button>
+            </div>
+            <p className="text-[11px] text-gray-500 dark:text-gray-400">Cuenta: <strong>{agentEmail}</strong></p>
+            {pwdStatus && (
+              <div className={`px-3 py-2 rounded-lg text-[11px] font-semibold ${pwdStatus.type === 'ok' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'}`}>
+                {pwdStatus.text}
+              </div>
+            )}
+            <div>
+              <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1">Contraseña actual</label>
+              <input type="password" value={curPwd} onChange={e => setCurPwd(e.target.value)} required className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs dark:text-white" />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1">Nueva contraseña (mín. 6 caracteres)</label>
+              <input type="password" value={newPwd} onChange={e => setNewPwd(e.target.value)} required minLength={6} className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs dark:text-white" />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1">Confirmar nueva contraseña</label>
+              <input type="password" value={confirmPwd} onChange={e => setConfirmPwd(e.target.value)} required minLength={6} className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs dark:text-white" />
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={() => setShowPwdModal(false)} className="px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-bold text-gray-600 dark:text-gray-300 cursor-pointer">Cancelar</button>
+              <button type="submit" disabled={pwdSaving} className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer">
+                {pwdSaving ? 'Guardando...' : 'Guardar nueva clave'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {role === 'admin' && pendingScheduleRequests.length > 0 && (
+        <div className="mb-4 p-4 rounded-2xl border border-amber-400/60 bg-amber-50/80 dark:bg-amber-950/30 text-amber-900 dark:text-amber-100 space-y-2.5">
+          <div className="font-extrabold text-sm flex items-center gap-2">
+            <span>📅 Reprogramaciones de disponibilidad de cobertura (&lt; 24h): {pendingScheduleRequests.length}</span>
+          </div>
+          {pendingScheduleRequests.map((reqItem: any) => (
+            <div key={reqItem.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white/80 dark:bg-gray-900/50 rounded-xl p-3 border border-amber-200 dark:border-amber-800/50 text-xs">
+              <div>
+                <div className="font-bold">{reqItem.agent_name} · Semana {reqItem.week_start} (#{reqItem.id})</div>
+                <div className="text-gray-600 dark:text-gray-300 whitespace-pre-line mt-0.5">{reqItem.summary_text}</div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={() => handleDecideScheduleRequest(reqItem.id, 'approve')}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                >
+                  Confirmar cobertura
+                </button>
+                <button
+                  onClick={() => handleDecideScheduleRequest(reqItem.id, 'reject')}
+                  className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
+                >
+                  Mantener agenda
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className={activeTab === 'tickets' ? '' : 'hidden'}>
         <ErrorBoundary fallbackTitle="Centro de Tickets">
           <TicketsView agentEmail={agentEmail} agentName={agentName} onLogout={onLogout} />
@@ -966,97 +1057,6 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
             <ManagedEmailsView />
             <ProviderEmailsView />
           </ErrorBoundary>
-        </div>
-      )}
-
-      {showPwdBanner && (
-        <div className="mb-4 p-3.5 rounded-2xl border border-amber-400/70 bg-amber-50/90 dark:bg-amber-950/35 text-amber-900 dark:text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-          <div className="flex items-start gap-2.5">
-            <span className="text-base leading-none">🔒</span>
-            <div>
-              <div className="font-extrabold">Tu clave lleva muchos días sin cambiar — por favor cámbiala.</div>
-              <div className="text-[11px] opacity-85 mt-0.5">Es por seguridad de tu cuenta. Puedes seguir trabajando normalmente mientras la actualizas.</div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={() => { setShowPwdModal(true); setPwdStatus(null); }}
-              className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer"
-            >
-              Cambiar clave ahora
-            </button>
-            <button
-              onClick={() => setShowPwdBanner(false)}
-              className="px-2.5 py-1.5 rounded-lg border border-amber-400/60 hover:bg-amber-100 dark:hover:bg-amber-900/40 font-semibold cursor-pointer"
-            >
-              Más tarde
-            </button>
-          </div>
-        </div>
-      )}
-
-      {showPwdModal && (
-        <div className="fixed inset-0 z-[10000] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <form onSubmit={handleChangeOwnPassword} className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">🔒 Actualizar contraseña</h3>
-              <button type="button" onClick={() => setShowPwdModal(false)} className="text-gray-400 hover:text-gray-600 cursor-pointer text-lg leading-none">×</button>
-            </div>
-            <p className="text-[11px] text-gray-500 dark:text-gray-400">Cuenta: <strong>{agentEmail}</strong></p>
-            {pwdStatus && (
-              <div className={`px-3 py-2 rounded-lg text-[11px] font-semibold ${pwdStatus.type === 'ok' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'}`}>
-                {pwdStatus.text}
-              </div>
-            )}
-            <div>
-              <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1">Contraseña actual</label>
-              <input type="password" value={curPwd} onChange={e => setCurPwd(e.target.value)} required className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs dark:text-white" />
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1">Nueva contraseña (mín. 6 caracteres)</label>
-              <input type="password" value={newPwd} onChange={e => setNewPwd(e.target.value)} required minLength={6} className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs dark:text-white" />
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1">Confirmar nueva contraseña</label>
-              <input type="password" value={confirmPwd} onChange={e => setConfirmPwd(e.target.value)} required minLength={6} className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs dark:text-white" />
-            </div>
-            <div className="flex justify-end gap-2 pt-1">
-              <button type="button" onClick={() => setShowPwdModal(false)} className="px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-bold text-gray-600 dark:text-gray-300 cursor-pointer">Cancelar</button>
-              <button type="submit" disabled={pwdSaving} className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer">
-                {pwdSaving ? 'Guardando...' : 'Guardar nueva clave'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {role === 'admin' && pendingScheduleRequests.length > 0 && (
-        <div className="mb-4 p-4 rounded-2xl border border-amber-400/60 bg-amber-50/80 dark:bg-amber-950/30 text-amber-900 dark:text-amber-100 space-y-2.5">
-          <div className="font-extrabold text-sm flex items-center gap-2">
-            <span>📅 Reprogramaciones de disponibilidad de cobertura (&lt; 24h): {pendingScheduleRequests.length}</span>
-          </div>
-          {pendingScheduleRequests.map((reqItem: any) => (
-            <div key={reqItem.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white/80 dark:bg-gray-900/50 rounded-xl p-3 border border-amber-200 dark:border-amber-800/50 text-xs">
-              <div>
-                <div className="font-bold">{reqItem.agent_name} · Semana {reqItem.week_start} (#{reqItem.id})</div>
-                <div className="text-gray-600 dark:text-gray-300 whitespace-pre-line mt-0.5">{reqItem.summary_text}</div>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  onClick={() => handleDecideScheduleRequest(reqItem.id, 'approve')}
-                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
-                >
-                  Confirmar cobertura
-                </button>
-                <button
-                  onClick={() => handleDecideScheduleRequest(reqItem.id, 'reject')}
-                  className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
-                >
-                  Mantener agenda
-                </button>
-              </div>
-            </div>
-          ))}
         </div>
       )}
 
