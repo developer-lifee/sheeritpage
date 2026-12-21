@@ -213,6 +213,67 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
   const [botSleeping, setBotSleeping] = useState<boolean | null>(null);
   const [botToggling, setBotToggling] = useState(false);
 
+  // Regla 1 & 2 de horarios: bloqueo si falta semana actual/próxima (dom >= 18:00 COT) + solicitudes < 24h
+  const [scheduleGate, setScheduleGate] = useState<{ requiresBlock: boolean; targetWeekStart: string | null; reason: string | null }>({
+    requiresBlock: false,
+    targetWeekStart: null,
+    reason: null
+  });
+  const [pendingScheduleRequests, setPendingScheduleRequests] = useState<any[]>([]);
+
+  const checkScheduleGateAndRequests = async () => {
+    try {
+      const apiUrl = getApiUrl();
+      if (role !== 'admin' && agentEmail) {
+        const res = await fetch(`${apiUrl}/api/admin/schedules/gate-status?email=${encodeURIComponent(agentEmail)}`);
+        const json = await res.json();
+        if (json?.success) {
+          setScheduleGate({
+            requiresBlock: Boolean(json.requiresBlock),
+            targetWeekStart: json.targetWeekStart || null,
+            reason: json.reason || null
+          });
+        }
+      } else if (role === 'admin') {
+        setScheduleGate({ requiresBlock: false, targetWeekStart: null, reason: null });
+        const reqRes = await fetch(`${apiUrl}/api/admin/schedules/change-requests?status=pending`);
+        const reqJson = await reqRes.json();
+        if (reqJson?.success && Array.isArray(reqJson.requests)) {
+          setPendingScheduleRequests(reqJson.requests);
+        }
+      }
+    } catch { }
+  };
+
+  useEffect(() => {
+    checkScheduleGateAndRequests();
+    const timer = setInterval(checkScheduleGateAndRequests, 5 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, [agentEmail, role]);
+
+  const handleDecideScheduleRequest = async (id: number, action: 'approve' | 'reject') => {
+    try {
+      const apiUrl = getApiUrl();
+      const token = localStorage.getItem('ticket_agent_token') || '';
+      const res = await fetch(`${apiUrl}/api/admin/schedules/change-requests/decide`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ id, action })
+      });
+      const json = await res.json();
+      if (json?.success) {
+        setPendingScheduleRequests(prev => prev.filter(r => r.id !== id));
+      } else {
+        alert(json?.message || 'Error procesando solicitud');
+      }
+    } catch {
+      alert('Error de red procesando solicitud');
+    }
+  };
+
   useEffect(() => {
     const fetchBotStatus = async () => {
       try {
@@ -847,6 +908,60 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
             <ManagedEmailsView />
             <ProviderEmailsView />
           </ErrorBoundary>
+        </div>
+      )}
+
+      {role === 'admin' && pendingScheduleRequests.length > 0 && (
+        <div className="mb-4 p-4 rounded-2xl border border-amber-400/60 bg-amber-50/80 dark:bg-amber-950/30 text-amber-900 dark:text-amber-100 space-y-2.5">
+          <div className="font-extrabold text-sm flex items-center gap-2">
+            <span>⏰ Solicitudes pendientes de cambio de horario (&lt; 24h): {pendingScheduleRequests.length}</span>
+          </div>
+          {pendingScheduleRequests.map((reqItem: any) => (
+            <div key={reqItem.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white/80 dark:bg-gray-900/50 rounded-xl p-3 border border-amber-200 dark:border-amber-800/50 text-xs">
+              <div>
+                <div className="font-bold">{reqItem.agent_name} · Semana {reqItem.week_start} (#{reqItem.id})</div>
+                <div className="text-gray-600 dark:text-gray-300 whitespace-pre-line mt-0.5">{reqItem.summary_text}</div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={() => handleDecideScheduleRequest(reqItem.id, 'approve')}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                >
+                  Aprobar
+                </button>
+                <button
+                  onClick={() => handleDecideScheduleRequest(reqItem.id, 'reject')}
+                  className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
+                >
+                  Rechazar
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {scheduleGate.requiresBlock && activeTab !== 'payments' && (
+        <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-gray-900 border-2 border-amber-500 rounded-2xl max-w-md w-full p-6 shadow-2xl text-center space-y-4">
+            <div className="text-4xl">📅</div>
+            <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">
+              Registra tu horario antes de continuar
+            </h3>
+            <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+              No tienes turnos registrados para la semana <strong>{scheduleGate.targetWeekStart}</strong>.
+              Para operar en el panel, primero registra tu horario completo de la semana.
+            </p>
+            <button
+              onClick={() => {
+                setActiveTab('payments');
+                setActivePaymentsSubTab('schedule');
+              }}
+              className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm cursor-pointer transition-colors"
+            >
+              Ir a registrar mi horario
+            </button>
+          </div>
         </div>
       )}
 
