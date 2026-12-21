@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Receipt, Send, Trash2, RefreshCcw, CheckCircle2, AlertCircle } from 'lucide-react';
+import { getAdminAuthHeaders } from '../utils/adminAuth';
 
 interface RefundRecord {
   id: number;
@@ -43,6 +44,7 @@ export const RefundsTab: React.FC<RefundsTabProps> = ({ adminPassword, onRefundC
   const [platform, setPlatform] = useState('NETFLIX');
   const [originalAmount, setOriginalAmount] = useState('14000');
   const [ruleApplied, setRuleApplied] = useState<'proportional' | 'full' | 'manual'>('proportional');
+  const [totalDays, setTotalDays] = useState(30);
   const [daysUsed, setDaysUsed] = useState('0');
   const [manualAmount, setManualAmount] = useState('');
   const [apply4x1000, setApply4x1000] = useState(true);
@@ -70,18 +72,19 @@ export const RefundsTab: React.FC<RefundsTabProps> = ({ adminPassword, onRefundC
 
   const preview = useMemo(() => {
     const orig = Math.max(0, Number(String(originalAmount).replace(/[^\d]/g, '')) || 0);
-    const used = Math.max(0, Math.min(30, Number(daysUsed) || 0));
-    const daysRefunded = ruleApplied === 'full' ? 30 : Math.max(0, 30 - used);
+    const planDays = Math.max(1, Number(totalDays) || 30);
+    const used = Math.max(0, Math.min(planDays, Number(daysUsed) || 0));
+    const daysRefunded = ruleApplied === 'full' ? planDays : Math.max(0, planDays - used);
     const gross =
       ruleApplied === 'full'
         ? Math.round(orig)
         : ruleApplied === 'manual'
           ? Math.max(0, Math.round(Number(String(manualAmount).replace(/[^\d]/g, '')) || 0))
-          : Math.round(orig * (daysRefunded / 30));
+          : Math.round(orig * (daysRefunded / planDays));
     const fee = apply4x1000 ? Math.round(gross * 0.004) : 0;
     const net = Math.max(0, gross - fee);
-    return { orig, used, daysRefunded, gross, fee, net };
-  }, [originalAmount, daysUsed, ruleApplied, manualAmount, apply4x1000]);
+    return { orig, planDays, used, daysRefunded, gross, fee, net };
+  }, [originalAmount, totalDays, daysUsed, ruleApplied, manualAmount, apply4x1000]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,16 +98,15 @@ export const RefundsTab: React.FC<RefundsTabProps> = ({ adminPassword, onRefundC
       const agentName = localStorage.getItem('ticket_agent_name') || 'Admin';
       const res = await fetch(`${getApiUrl()}/api/admin/accounting/refunds/save`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAdminAuthHeaders(),
         body: JSON.stringify({
-          password: adminPassword,
           refundData: {
             customer_name: customerName.trim(),
             customer_phone: customerPhone.trim(),
             platform: platform.trim().toUpperCase(),
             original_amount: preview.orig,
             days_used: preview.used,
-            total_days: 30,
+            total_days: preview.planDays,
             rule_applied: ruleApplied,
             manual_amount: Number(String(manualAmount).replace(/[^\d]/g, '')) || 0,
             apply_4x1000: apply4x1000,
@@ -253,17 +255,33 @@ export const RefundsTab: React.FC<RefundsTabProps> = ({ adminPassword, onRefundC
                 />
               </div>
             ) : (
-              <div>
-                <label className="block text-[11px] font-bold text-gray-500 dark:text-gray-400 mb-1">Días usados (0–30)</label>
-                <input
-                  type="number"
-                  min={0}
-                  max={30}
-                  disabled={ruleApplied === 'full'}
-                  value={ruleApplied === 'full' ? '0' : daysUsed}
-                  onChange={e => setDaysUsed(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-xs dark:text-white font-mono disabled:opacity-50"
-                />
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-500 dark:text-gray-400 mb-1">Duración plan</label>
+                  <select
+                    value={totalDays}
+                    onChange={e => setTotalDays(Number(e.target.value) || 30)}
+                    className="w-full px-2 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-xs dark:text-white font-mono"
+                  >
+                    <option value={30}>1 mes (30d)</option>
+                    <option value={60}>2 meses (60d)</option>
+                    <option value={90}>3 meses (90d)</option>
+                    <option value={180}>6 meses (180d)</option>
+                    <option value={365}>1 año (365d)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-500 dark:text-gray-400 mb-1">Días usados (0–{totalDays})</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={totalDays}
+                    disabled={ruleApplied === 'full'}
+                    value={ruleApplied === 'full' ? '0' : daysUsed}
+                    onChange={e => setDaysUsed(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-xs dark:text-white font-mono disabled:opacity-50"
+                  />
+                </div>
               </div>
             )}
             <div>
