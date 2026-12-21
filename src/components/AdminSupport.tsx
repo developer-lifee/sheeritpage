@@ -488,7 +488,7 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
       items: [
         { id: 'accounting', label: 'Contabilidad', groupId: 'finanzas', kind: 'tab', tabId: 'accounting', icon: Calculator, keywords: ['caja', 'egresos', 'ingresos', 'costos', 'balance', 'renovaciones'] },
         { id: 'stats', label: 'Analítica', groupId: 'finanzas', kind: 'tab', tabId: 'stats', icon: TrendingUp, keywords: ['metricas', 'graficas', 'perfiles libres', 'dinamica', 'stock'] },
-        { id: 'payments', label: 'Pagos y Horarios', groupId: 'finanzas', kind: 'tab', tabId: 'payments', icon: CreditCard, keywords: ['nomina', 'calendario', 'turnos', 'nequi', 'bancolombia', 'qr'] },
+        { id: 'payments', label: 'Pagos y Agenda', groupId: 'finanzas', kind: 'tab', tabId: 'payments', icon: CreditCard, keywords: ['nomina', 'calendario', 'disponibilidad', 'agenda', 'cobertura', 'nequi', 'bancolombia', 'qr'] },
         { id: 'personal_expenses', label: 'Mis Gastos (Privado)', groupId: 'finanzas', kind: 'tab', tabId: 'personal_expenses', icon: Wallet, ownerOnly: true, accentClass: 'text-indigo-700 dark:text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30', keywords: ['gastos personales', 'arriendo', 'gmail', 'recibos', 'privado', 'esteban'] }
       ]
     },
@@ -926,7 +926,7 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
       {role === 'admin' && pendingScheduleRequests.length > 0 && (
         <div className="mb-4 p-4 rounded-2xl border border-amber-400/60 bg-amber-50/80 dark:bg-amber-950/30 text-amber-900 dark:text-amber-100 space-y-2.5">
           <div className="font-extrabold text-sm flex items-center gap-2">
-            <span>⏰ Solicitudes pendientes de cambio de horario (&lt; 24h): {pendingScheduleRequests.length}</span>
+            <span>📅 Reprogramaciones de disponibilidad de cobertura (&lt; 24h): {pendingScheduleRequests.length}</span>
           </div>
           {pendingScheduleRequests.map((reqItem: any) => (
             <div key={reqItem.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white/80 dark:bg-gray-900/50 rounded-xl p-3 border border-amber-200 dark:border-amber-800/50 text-xs">
@@ -939,13 +939,13 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
                   onClick={() => handleDecideScheduleRequest(reqItem.id, 'approve')}
                   className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
                 >
-                  Aprobar
+                  Confirmar cobertura
                 </button>
                 <button
                   onClick={() => handleDecideScheduleRequest(reqItem.id, 'reject')}
                   className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
                 >
-                  Rechazar
+                  Mantener agenda
                 </button>
               </div>
             </div>
@@ -958,11 +958,11 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
           <div className="bg-white dark:bg-gray-900 border-2 border-amber-500 rounded-2xl max-w-md w-full p-6 shadow-2xl text-center space-y-4">
             <div className="text-4xl">📅</div>
             <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">
-              Registra tu horario antes de continuar
+              Registra tu disponibilidad semanal
             </h3>
             <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-              No tienes turnos registrados para la semana <strong>{scheduleGate.targetWeekStart}</strong>.
-              Para operar en el panel, primero registra tu horario completo de la semana.
+              Aún no has propuesto tus franjas de cobertura para la semana <strong>{scheduleGate.targetWeekStart}</strong>.
+              Conforme al acuerdo de prestación de servicios (agenda con 7 días de anticipación), registra tu disponibilidad para coordinar la atención antes de continuar.
             </p>
             <button
               onClick={() => {
@@ -971,7 +971,7 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
               }}
               className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm cursor-pointer transition-colors"
             >
-              Ir a registrar mi horario
+              Ir a registrar mi disponibilidad
             </button>
           </div>
         </div>
