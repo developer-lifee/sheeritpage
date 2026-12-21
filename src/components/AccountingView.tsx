@@ -204,7 +204,14 @@ export function AccountingView({
       : window.location.origin;
   };
 
-  const adminPassword = localStorage.getItem('ticket_agent_password') || 'admin123';
+  const adminToken = typeof window !== 'undefined' ? (localStorage.getItem('ticket_agent_token') || '') : '';
+  const adminPassword = typeof window !== 'undefined' ? (localStorage.getItem('ticket_agent_password') || '') : '';
+  const getAuthHeaders = (includeJson = true): Record<string, string> => {
+    const h: Record<string, string> = {};
+    if (includeJson) h['Content-Type'] = 'application/json';
+    if (adminToken) h['Authorization'] = `Bearer ${adminToken}`;
+    return h;
+  };
 
   const handleEditCost = (cost: CostConfig) => {
     setEditingCostId(cost.id || null);
@@ -312,13 +319,12 @@ export function AccountingView({
     try {
       const res = await fetch(`${apiUrl}/api/admin/accounting/renewals/save`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           renewalData: {
             ...newRenewal,
             amount_paid: Number(String(newRenewal.amount_paid || '').replace(/[^\d]/g, '')) || 0
-          },
-          password: adminPassword
+          }
         })
       });
       const result = await res.json();
@@ -365,8 +371,8 @@ export function AccountingView({
     try {
       const res = await fetch(`${apiUrl}/api/admin/accounting/renewals/card-details`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, password: adminPassword })
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ id })
       });
       const result = await res.json();
       if (result.success && result.card_details) {
@@ -394,8 +400,8 @@ export function AccountingView({
     try {
       const res = await fetch(`${apiUrl}/api/admin/accounting/renewals/delete`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, password: adminPassword })
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ id })
       });
       const result = await res.json();
       if (result.success) {
@@ -414,8 +420,8 @@ export function AccountingView({
     try {
       const res = await fetch(`${apiUrl}/api/admin/prices/save`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ platform, price, password: adminPassword })
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ platform, price })
       });
       const result = await res.json();
       if (result.success) {
@@ -435,11 +441,10 @@ export function AccountingView({
     try {
       const res = await fetch(`${apiUrl}/api/admin/accounting/transaction`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           ...newTransaction,
-          amount: parseFloat(newTransaction.amount),
-          password: adminPassword
+          amount: parseFloat(newTransaction.amount)
         })
       });
       const result = await res.json();
@@ -467,13 +472,12 @@ export function AccountingView({
     try {
       const res = await fetch(`${apiUrl}/api/admin/costs/save`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           costData: {
             ...newCost,
             id: editingCostId || undefined
-          },
-          password: adminPassword
+          }
         })
       });
       const result = await res.json();
@@ -495,8 +499,8 @@ export function AccountingView({
     try {
       const res = await fetch(`${apiUrl}/api/admin/costs/delete`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, password: adminPassword })
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ id })
       });
       const result = await res.json();
       if (result.success) {
