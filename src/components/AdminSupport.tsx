@@ -216,6 +216,52 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
   const [botSleeping, setBotSleeping] = useState<boolean | null>(null);
   const [botToggling, setBotToggling] = useState(false);
 
+  // Aviso de cambio de clave cuando el usuario aún usa la contraseña heredada (needsPasswordSetup)
+  const [showPwdBanner, setShowPwdBanner] = useState<boolean>(() => {
+    try { return localStorage.getItem('ticket_needs_password_change') === '1'; } catch { return false; }
+  });
+  const [showPwdModal, setShowPwdModal] = useState(false);
+  const [curPwd, setCurPwd] = useState('');
+  const [newPwd, setNewPwd] = useState('');
+  const [confirmPwd, setConfirmPwd] = useState('');
+  const [pwdStatus, setPwdStatus] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [pwdSaving, setPwdSaving] = useState(false);
+
+  const handleChangeOwnPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwdStatus(null);
+    if (!curPwd.trim() || newPwd.trim().length < 6) {
+      setPwdStatus({ type: 'err', text: 'La nueva clave debe tener al menos 6 caracteres.' });
+      return;
+    }
+    if (newPwd.trim() !== confirmPwd.trim()) {
+      setPwdStatus({ type: 'err', text: 'Las nuevas contraseñas no coinciden.' });
+      return;
+    }
+    setPwdSaving(true);
+    try {
+      const res = await fetch(`${getApiUrl()}/api/admin/change-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: agentEmail, currentPassword: curPwd.trim(), newPassword: newPwd.trim() })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setPwdStatus({ type: 'err', text: json.message || 'No se pudo actualizar la contraseña.' });
+        return;
+      }
+      localStorage.removeItem('ticket_needs_password_change');
+      setShowPwdBanner(false);
+      setPwdStatus({ type: 'ok', text: '¡Contraseña actualizada exitosamente!' });
+      setCurPwd(''); setNewPwd(''); setConfirmPwd('');
+      setTimeout(() => { setShowPwdModal(false); setPwdStatus(null); }, 1200);
+    } catch {
+      setPwdStatus({ type: 'err', text: 'Error de red al actualizar la contraseña.' });
+    } finally {
+      setPwdSaving(false);
+    }
+  };
+
   // Regla 1 & 2 de horarios: bloqueo si falta semana actual/próxima (dom >= 18:00 COT) + solicitudes < 24h
   const [scheduleGate, setScheduleGate] = useState<{ requiresBlock: boolean; targetWeekStart: string | null; reason: string | null }>({
     requiresBlock: false,
@@ -920,6 +966,67 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
             <ManagedEmailsView />
             <ProviderEmailsView />
           </ErrorBoundary>
+        </div>
+      )}
+
+      {showPwdBanner && (
+        <div className="mb-4 p-3.5 rounded-2xl border border-amber-400/70 bg-amber-50/90 dark:bg-amber-950/35 text-amber-900 dark:text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-start gap-2.5">
+            <span className="text-base leading-none">🔒</span>
+            <div>
+              <div className="font-extrabold">Tu clave lleva muchos días sin cambiar — por favor cámbiala.</div>
+              <div className="text-[11px] opacity-85 mt-0.5">Es por seguridad de tu cuenta. Puedes seguir trabajando normalmente mientras la actualizas.</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => { setShowPwdModal(true); setPwdStatus(null); }}
+              className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer"
+            >
+              Cambiar clave ahora
+            </button>
+            <button
+              onClick={() => setShowPwdBanner(false)}
+              className="px-2.5 py-1.5 rounded-lg border border-amber-400/60 hover:bg-amber-100 dark:hover:bg-amber-900/40 font-semibold cursor-pointer"
+            >
+              Más tarde
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showPwdModal && (
+        <div className="fixed inset-0 z-[10000] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <form onSubmit={handleChangeOwnPassword} className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">🔒 Actualizar contraseña</h3>
+              <button type="button" onClick={() => setShowPwdModal(false)} className="text-gray-400 hover:text-gray-600 cursor-pointer text-lg leading-none">×</button>
+            </div>
+            <p className="text-[11px] text-gray-500 dark:text-gray-400">Cuenta: <strong>{agentEmail}</strong></p>
+            {pwdStatus && (
+              <div className={`px-3 py-2 rounded-lg text-[11px] font-semibold ${pwdStatus.type === 'ok' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'}`}>
+                {pwdStatus.text}
+              </div>
+            )}
+            <div>
+              <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1">Contraseña actual</label>
+              <input type="password" value={curPwd} onChange={e => setCurPwd(e.target.value)} required className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs dark:text-white" />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1">Nueva contraseña (mín. 6 caracteres)</label>
+              <input type="password" value={newPwd} onChange={e => setNewPwd(e.target.value)} required minLength={6} className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs dark:text-white" />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1">Confirmar nueva contraseña</label>
+              <input type="password" value={confirmPwd} onChange={e => setConfirmPwd(e.target.value)} required minLength={6} className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs dark:text-white" />
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={() => setShowPwdModal(false)} className="px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-bold text-gray-600 dark:text-gray-300 cursor-pointer">Cancelar</button>
+              <button type="submit" disabled={pwdSaving} className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer">
+                {pwdSaving ? 'Guardando...' : 'Guardar nueva clave'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

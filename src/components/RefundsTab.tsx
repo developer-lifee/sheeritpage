@@ -145,8 +145,8 @@ export const RefundsTab: React.FC<RefundsTabProps> = ({ adminPassword, onRefundC
     try {
       const res = await fetch(`${getApiUrl()}/api/admin/accounting/refunds/delete`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, password: adminPassword })
+        headers: getAdminAuthHeaders(),
+        body: JSON.stringify({ id })
       });
       const data = await res.json();
       if (data.success) {

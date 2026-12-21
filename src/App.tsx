@@ -112,6 +112,11 @@ function AdminLoginOnApp({ onSuccess }: { onSuccess: () => void }) {
       localStorage.setItem('ticket_agent_email', cleanEmail);
       localStorage.setItem('ticket_agent_name', agentName);
       localStorage.setItem('ticket_agent_token', data.token);
+      if (data.needsPasswordSetup) {
+        localStorage.setItem('ticket_needs_password_change', '1');
+      } else {
+        localStorage.removeItem('ticket_needs_password_change');
+      }
       localStorage.removeItem('ticket_agent_password');
       onSuccess();
     } catch (err) {
@@ -494,7 +499,7 @@ function AppContent() {
     if (path === '/verificar' || path === '/actualizar' || path === '/hogar' || path === '/codigo') return 'verificar';
     if (path === '/mis-servicios') return 'servicios';
     if (path === '/software' || path === '/modulos' || path === '/suite' || path === '/bot-modulos') return 'software';
-    if (path === '/videos' || path === '/cideos' || path === '/reels' || path === '/videos-pareja') return 'videos';
+    if (path === '/videos' || path === '/cideos' || path === '/reels' || path === '/videos-pareja' || path === '/jingles' || path === '/musica-comercial') return 'videos';
     if (path === '/claude' || path === '/claude-ai' || path === '/claude-pro' || path === '/workspace') return 'claude';
     if (path === '/portafolio' || path === '/portfolio' || path === '/proyectos' || path === '/trabajos') return 'portafolio';
     if (path === '/support/raytracinggame') return 'raytracing-support';
@@ -593,7 +598,7 @@ function AppContent() {
       setCurrentView('servicios');
     } else if (path === '/software' || path === '/modulos' || path === '/suite' || path === '/bot-modulos') {
       setCurrentView('software');
-    } else if (path === '/videos' || path === '/cideos' || path === '/reels' || path === '/videos-pareja') {
+    } else if (path === '/videos' || path === '/cideos' || path === '/reels' || path === '/videos-pareja' || path === '/jingles' || path === '/musica-comercial') {
       setCurrentView('videos');
     } else if (path === '/claude' || path === '/claude-ai' || path === '/claude-pro' || path === '/workspace') {
       setCurrentView('claude');
@@ -639,7 +644,7 @@ function AppContent() {
         setCurrentView('servicios');
       } else if (currentPath === '/software' || currentPath === '/modulos' || currentPath === '/suite' || currentPath === '/bot-modulos') {
         setCurrentView('software');
-      } else if (currentPath === '/videos' || currentPath === '/cideos' || currentPath === '/reels' || currentPath === '/videos-pareja') {
+      } else if (currentPath === '/videos' || currentPath === '/cideos' || currentPath === '/reels' || currentPath === '/videos-pareja' || currentPath === '/jingles' || currentPath === '/musica-comercial') {
         setCurrentView('videos');
       } else if (currentPath === '/claude' || currentPath === '/claude-ai' || currentPath === '/claude-pro' || currentPath === '/workspace') {
         setCurrentView('claude');
