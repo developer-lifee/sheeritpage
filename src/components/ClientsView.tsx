@@ -1404,6 +1404,20 @@ export const ClientsView: React.FC = () => {
                 }));
                 alert(`✅ ${data.message}`);
                 setCutModalClient(null);
+            } else if (res.status === 409) {
+                alert(`⚠️ ${data.message || 'La casilla ya fue liberada o reasignada a otro cliente. Se actualizará la tabla.'}`);
+                setCutModalClient(null);
+                try {
+                    const refreshRes = await fetch(`${apiUrl}/api/admin/clients`);
+                    if (refreshRes.ok) {
+                        const refreshData = await refreshRes.json();
+                        if (Array.isArray(refreshData)) {
+                            setClients(refreshData);
+                        } else if (Array.isArray(refreshData?.clients)) {
+                            setClients(refreshData.clients);
+                        }
+                    }
+                } catch (_) {}
             } else {
                 alert(`❌ Error al cortar servicio: ${data.message || data.error}`);
             }
