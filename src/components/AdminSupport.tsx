@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { Save, Plus, Trash2, LogOut, Database, Tv, LifeBuoy, TrendingUp, Calculator, MessageSquare, Key, Mail, Shield, AlertCircle, Clock, Send, CreditCard, Radio, FileText, Smartphone, Settings, Cpu, ShoppingBag, Globe, Bot, Moon, Sun, Power, Layers, Bell, Award, UserCheck, ShieldAlert, CheckCircle2, XCircle, Brain, Eye, Activity, Sparkles, Search, Command, X, ExternalLink, Archive } from 'lucide-react';
+import { Save, Plus, Trash2, LogOut, Database, Tv, LifeBuoy, TrendingUp, Calculator, MessageSquare, Key, Mail, Shield, AlertCircle, Clock, Send, CreditCard, Radio, FileText, Smartphone, Settings, Cpu, ShoppingBag, Globe, Bot, Moon, Sun, Power, Layers, Bell, Award, UserCheck, ShieldAlert, CheckCircle2, XCircle, Brain, Eye, Activity, Sparkles, Search, Command, X, ExternalLink, Archive, Wallet } from 'lucide-react';
 import { ClientsView } from './ClientsView';
 import { DataStudioView } from './DataStudioView';
 import { HistoricalRescueView } from './HistoricalRescueView';
@@ -23,6 +23,7 @@ import PromptsConfigView from './PromptsConfigView';
 import RpaAutomatorView from './RpaAutomatorView';
 import { WebSalesView } from './WebSalesView';
 import { AccountingView } from './AccountingView';
+import { PersonalExpensesView } from './PersonalExpensesView';
 import { SaasBotsAdminTab } from './SaasBotsAdminTab';
 import { ClaudeUsersAdminTab } from './ClaudeUsersAdminTab';
 import { RemindersView } from './RemindersView';
@@ -82,7 +83,7 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
       console.error("Failed to write frontend audit log:", e);
     }
   };
-  type AdminTabId = 'support' | 'db' | 'studio' | 'historical_rescue' | 'netflix' | 'stats' | 'sales' | 'tickets' | 'gpt' | 'emails' | 'inventory' | 'availability' | 'alerts' | 'schedule' | 'payments' | 'streaming' | 'policies' | 'whatsapp' | 'prompts' | 'rpa' | 'web_sales' | 'accounting' | 'reminders' | 'saas_bots' | 'claude_users';
+  type AdminTabId = 'support' | 'db' | 'studio' | 'historical_rescue' | 'netflix' | 'stats' | 'sales' | 'tickets' | 'gpt' | 'emails' | 'inventory' | 'availability' | 'alerts' | 'schedule' | 'payments' | 'streaming' | 'policies' | 'whatsapp' | 'prompts' | 'rpa' | 'web_sales' | 'accounting' | 'reminders' | 'saas_bots' | 'claude_users' | 'personal_expenses';
   type AccountingSubView = 'excel' | 'projections' | 'real' | 'payments' | 'refunds' | 'saas';
   type NavGroupId = 'operacion' | 'stock' | 'finanzas' | 'bots' | 'equipo' | 'datos';
 
@@ -93,6 +94,7 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
     keywords: string[];
     icon: any;
     adminOnly?: boolean;
+    ownerOnly?: boolean;
     kind: 'tab' | 'modal_otp' | 'modal_evals' | 'external' | 'accounting_subview';
     tabId?: AdminTabId;
     accountingView?: AccountingSubView;
@@ -193,6 +195,7 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
     return agentEmail.trim().toLowerCase() === 'estebanavila182@outlook.com' ? 'admin' : 'agent';
   });
   const isAdminOrSupervisor = role === 'admin' || role === 'supervisor';
+  const isStrictOwner = agentEmail.trim().toLowerCase() === 'estebanavila182@outlook.com';
 
   useEffect(() => {
     const fetchRole = async () => {
@@ -485,7 +488,8 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
       items: [
         { id: 'accounting', label: 'Contabilidad', groupId: 'finanzas', kind: 'tab', tabId: 'accounting', icon: Calculator, keywords: ['caja', 'egresos', 'ingresos', 'costos', 'balance', 'renovaciones'] },
         { id: 'stats', label: 'Analítica', groupId: 'finanzas', kind: 'tab', tabId: 'stats', icon: TrendingUp, keywords: ['metricas', 'graficas', 'perfiles libres', 'dinamica', 'stock'] },
-        { id: 'payments', label: 'Pagos y Horarios', groupId: 'finanzas', kind: 'tab', tabId: 'payments', icon: CreditCard, keywords: ['nomina', 'calendario', 'turnos', 'nequi', 'bancolombia', 'qr'] }
+        { id: 'payments', label: 'Pagos y Horarios', groupId: 'finanzas', kind: 'tab', tabId: 'payments', icon: CreditCard, keywords: ['nomina', 'calendario', 'turnos', 'nequi', 'bancolombia', 'qr'] },
+        { id: 'personal_expenses', label: 'Mis Gastos (Privado)', groupId: 'finanzas', kind: 'tab', tabId: 'personal_expenses', icon: Wallet, ownerOnly: true, accentClass: 'text-indigo-700 dark:text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30', keywords: ['gastos personales', 'arriendo', 'gmail', 'recibos', 'privado', 'esteban'] }
       ]
     },
     {
@@ -533,9 +537,9 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
   const visibleGroups = useMemo(
     () => NAV_GROUPS.map(g => ({
       ...g,
-      items: g.items.filter(item => !item.adminOnly || isAdminOrSupervisor)
+      items: g.items.filter(item => (!item.adminOnly || isAdminOrSupervisor) && (!item.ownerOnly || isStrictOwner))
     })).filter(g => g.items.length > 0),
-    [NAV_GROUPS, isAdminOrSupervisor]
+    [NAV_GROUPS, isAdminOrSupervisor, isStrictOwner]
   );
 
   const allQuickItems = useMemo(
@@ -881,6 +885,14 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = 'admin123'
         <div className={activeTab === 'accounting' ? '' : 'hidden'}>
           <ErrorBoundary fallbackTitle="Contabilidad y Flujo de Caja">
             <AccountingView initialViewMode={accountingTargetView} viewModeTrigger={accountingViewTrigger} />
+          </ErrorBoundary>
+        </div>
+      )}
+
+      {isStrictOwner && visitedTabs.has('personal_expenses') && (
+        <div className={activeTab === 'personal_expenses' ? '' : 'hidden'}>
+          <ErrorBoundary fallbackTitle="Mis Gastos Personales">
+            <PersonalExpensesView />
           </ErrorBoundary>
         </div>
       )}
