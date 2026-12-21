@@ -267,10 +267,18 @@ export function AccountingView({
         setRedFlags(Array.isArray(accData.red_flags) ? accData.red_flags : []);
       }
 
-      // 1b. Fetch real cash flow
+      // 1b. Fetch real cash flow & transactions
       const realRes = await fetch(`${apiUrl}/api/admin/accounting/real`);
       const realJson = await realRes.json();
-      setRealData(realJson);
+      let txList: any[] = [];
+      try {
+        const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date());
+        const monthStart = `${todayStr.slice(0, 7)}-01`;
+        const txRes = await fetch(`${apiUrl}/api/admin/accounting/transactions?startDate=${monthStart}&endDate=${todayStr}`);
+        const txJson = await txRes.json();
+        if (Array.isArray(txJson)) txList = txJson;
+      } catch (_) {}
+      setRealData({ ...realJson, transactions: txList });
 
       // 2. Fetch prices from admin prices catalog and sort A-Z
       const priceRes = await fetch(`${apiUrl}/api/admin/prices`);
@@ -432,6 +440,58 @@ export function AccountingView({
       }
     } catch (e) {
       alert('Error de red al guardar el precio');
+    }
+  };
+
+  const handleReclassifyTransaction = async (tx: any) => {
+    const currentPlat = String(tx.platform || 'OTROS').toUpperCase();
+    const targetPlat = window.prompt(
+      `Reclasificar plataforma de "${currentPlat}" (${Number(tx.amount || 0).toLocaleString()}).\nIngresa la plataforma destino (ej: DISNEY, NETFLIX, AMAZON):`,
+      currentPlat === 'AMAZON' ? 'DISNEY' : currentPlat
+    );
+    if (!targetPlat || !targetPlat.trim()) return;
+    const isNewSale = window.confirm('¿Cambiar también el tipo a "Venta confirmada" (new_sale)?\nAceptar = Venta nueva | Cancelar = Mantener tipo actual');
+    const apiUrl = getApiUrl();
+    try {
+      const res = await fetch(`${apiUrl}/api/admin/accounting/transaction/reclassify`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          id: tx.id,
+          platform: targetPlat.trim().toUpperCase(),
+          paymentType: isNewSale ? 'new_sale' : null
+        })
+      });
+      const result = await res.json();
+      if (result.success) {
+        alert(`Movimiento reclasificado: ${result.old_platform} -> ${result.new_platform}`);
+        fetchData();
+      } else {
+        alert('Error: ' + (result.error || result.message || 'No se pudo reclasificar'));
+      }
+    } catch (e) {
+      alert('Error de red al reclasificar el movimiento');
+    }
+  };
+
+  const handleDeleteTransaction = async (tx: any) => {
+    if (!window.confirm(`¿Eliminar/anular este movimiento de ${tx.platform || 'OTROS'} por ${Number(tx.amount || 0).toLocaleString()}?\nTambién limpiará su registro en pagos validados si aplica.`)) return;
+    const apiUrl = getApiUrl();
+    try {
+      const res = await fetch(`${apiUrl}/api/admin/accounting/transaction/delete`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ id: tx.id })
+      });
+      const result = await res.json();
+      if (result.success) {
+        alert('Movimiento eliminado/anulado con éxito');
+        fetchData();
+      } else {
+        alert('Error: ' + (result.error || result.message || 'No se pudo eliminar'));
+      }
+    } catch (e) {
+      alert('Error de red al eliminar el movimiento');
     }
   };
 
@@ -893,6 +953,56 @@ export function AccountingView({
       {viewMode === 'payments' && <ValidatedPaymentsTab />}
       {viewMode === 'refunds' && <RefundsTab adminPassword={adminPassword} onRefundChanged={fetchData} />}
       {viewMode === 'saas' && <SaasBotsAdminTab adminPassword={adminPassword} onBalanceChanged={fetchData} />}
+
+      {viewMode !== 'payments' && viewMode !== 'refunds' && viewMode !== 'saas' && Array.isArray((realData as any)?.transactions) && (realData as any).transactions.length > 0 && (
+        <details className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border dark:border-gray-700 p-4">
+          <summary className="cursor-pointer font-bold text-sm text-gray-800 dark:text-gray-100 flex items-center justify-between">
+            <span>Movimientos de Flujo de Caja del Mes ({(realData as any).transactions.length}) — Reclasificar / Anular</span>
+            <span className="text-xs font-normal text-gray-500">Clic para desplegar</span>
+          </summary>
+          <div className="mt-3 overflow-x-auto max-h-80">
+            <table className="w-full text-xs text-left">
+              <thead className="text-gray-500 uppercase border-b dark:border-gray-700">
+                <tr>
+                  <th className="py-2 px-2">Fecha</th>
+                  <th className="py-2 px-2">Tipo</th>
+                  <th className="py-2 px-2">Plataforma</th>
+                  <th className="py-2 px-2">Monto</th>
+                  <th className="py-2 px-2">Descripción</th>
+                  <th className="py-2 px-2 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y dark:divide-gray-700">
+                {(realData as any).transactions.map((tx: any) => (
+                  <tr key={tx.id} className="hover:bg-gray-50 dark:hover:bg-gray-750">
+                    <td className="py-2 px-2 whitespace-nowrap">{String(tx.entry_date || '').slice(0, 10)}</td>
+                    <td className="py-2 px-2 font-semibold">{tx.type === 'income' ? 'Ingreso' : 'Egreso'}</td>
+                    <td className="py-2 px-2 font-bold">{tx.platform || 'OTROS'}</td>
+                    <td className="py-2 px-2 font-mono">${Number(tx.amount || 0).toLocaleString()}</td>
+                    <td className="py-2 px-2 max-w-md truncate" title={tx.description || ''}>{tx.description}</td>
+                    <td className="py-2 px-2 text-right whitespace-nowrap space-x-2">
+                      <button
+                        type="button"
+                        onClick={() => handleReclassifyTransaction(tx)}
+                        className="px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-semibold"
+                      >
+                        Reclasificar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteTransaction(tx)}
+                        className="px-2 py-1 rounded bg-red-600 hover:bg-red-700 text-white font-semibold"
+                      >
+                        Anular
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
 
       {/* Totales Resumen - Cartera Excel (Mensual) */}
       {viewMode === 'excel' && totals && (
