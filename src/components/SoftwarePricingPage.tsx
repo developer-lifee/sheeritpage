@@ -643,10 +643,15 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button
                 onClick={() => setIsBotModalOpen(true)}
-                className="px-6 py-3 bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 text-emerald-300 font-bold rounded-2xl transition-all text-sm flex items-center gap-2 cursor-pointer"
+                data-track-name="Software: Probar Demo Gratis"
+                className="px-7 py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black rounded-2xl transition-all text-sm flex items-center gap-2 shadow-xl shadow-emerald-900/40 cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" /> <span>Probar Demo Gratis (20 Mensajes IA)</span>
               </button>
+            </div>
+            <div className="mt-4 inline-flex flex-wrap items-center justify-center gap-2 px-4 py-2 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs font-bold">
+              <span>🔥 Tarifa Early User (-33%):</span>
+              <span className="font-normal text-amber-100/90">Precio congelado por tiempo limitado para los primeros negocios que se activen.</span>
             </div>
             <div className="mt-4 inline-flex flex-wrap items-center justify-center gap-2 px-4 py-1.5 rounded-full bg-slate-900/70 border border-slate-800 text-xs text-slate-400">
               <span>¿Buscas un bot solo para uso personal (recordatorios o charlas aburridas desde $10.000/mes)?</span>
@@ -730,12 +735,18 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
                   Ideal para tiendas y negocios que arrancan con respuestas IA 24/7 en texto sobre su WhatsApp oficial.
                 </p>
                 <div className="mb-6">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-sm text-slate-400 line-through font-semibold">$90.000 COP</span>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[10px] font-black uppercase">
+                      Early User -33%
+                    </span>
+                  </div>
                   <div className="flex items-baseline gap-2">
                     <span className="text-4xl font-black text-white">$60.000 COP</span>
                     <span className="text-slate-400 text-sm">/ mes</span>
                   </div>
                   <p className="text-xs text-emerald-400 font-semibold mt-1">
-                    *Prueba previa de 20 mensajes gratis incluida
+                    *Precio congelado · 20 mensajes gratis incluidos
                   </p>
                 </div>
                 <hr className="border-slate-800 my-6" />
@@ -811,12 +822,18 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
                   Para tiendas con pauta constante que venden con audios naturales, escuchan notas de voz y suman 1 módulo gratis.
                 </p>
                 <div className="mb-6">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-sm text-slate-400 line-through font-semibold">$135.000 COP</span>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[10px] font-black uppercase">
+                      Early User -33%
+                    </span>
+                  </div>
                   <div className="flex items-baseline gap-2">
                     <span className="text-4xl font-black text-teal-300">$90.000 COP</span>
                     <span className="text-slate-400 text-sm">/ mes</span>
                   </div>
                   <p className="text-xs text-emerald-400 font-semibold mt-1">
-                    *Listo para conectar hoy con QR o código de 8 dígitos
+                    *Cupos limitados · Listo hoy con QR o código de 8 dígitos
                   </p>
                 </div>
                 <hr className="border-slate-800 my-6" />
@@ -892,12 +909,18 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
                   Para alto tráfico, 3 módulos avanzados a gusto incluidos y múltiples operadores.
                 </p>
                 <div className="mb-6">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-sm text-slate-400 line-through font-semibold">$210.000 COP</span>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[10px] font-black uppercase">
+                      Early User -33%
+                    </span>
+                  </div>
                   <div className="flex items-baseline gap-2">
                     <span className="text-4xl font-black text-white">$140.000 COP</span>
                     <span className="text-slate-400 text-sm">/ mes</span>
                   </div>
                   <p className="text-xs text-cyan-400 font-semibold mt-1">
-                    *Máxima potencia para tu operación
+                    *Tarifa fundadores · Máxima potencia para tu operación
                   </p>
                 </div>
                 <hr className="border-slate-800 my-6" />
