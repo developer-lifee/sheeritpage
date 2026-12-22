@@ -654,7 +654,7 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
               <span className="font-normal text-amber-100/90">Precio congelado por tiempo limitado para los primeros negocios que se activen.</span>
             </div>
             <div className="mt-4 inline-flex flex-wrap items-center justify-center gap-2 px-4 py-1.5 rounded-full bg-slate-900/70 border border-slate-800 text-xs text-slate-400">
-              <span>¿Buscas un bot solo para uso personal (recordatorios o charlas aburridas desde $10.000/mes)?</span>
+              <span>¿Buscas un bot personal (recordatorios, desvío de número viejo o modo reunión desde $10.000/mes · ≈ $3 USD)?</span>
               <button
                 type="button"
                 onClick={() => (onNavigate ? onNavigate('home') : (window.location.href = '/'))}
@@ -741,9 +741,10 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
                       Early User -33%
                     </span>
                   </div>
-                  <div className="flex items-baseline gap-2">
+                  <div className="flex items-baseline gap-2 flex-wrap">
                     <span className="text-4xl font-black text-white">$60.000 COP</span>
                     <span className="text-slate-400 text-sm">/ mes</span>
+                    <span className="text-xs text-slate-400 font-semibold">(≈ $17 USD)</span>
                   </div>
                   <p className="text-xs text-emerald-400 font-semibold mt-1">
                     *Precio congelado · 20 mensajes gratis incluidos
@@ -828,9 +829,10 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
                       Early User -33%
                     </span>
                   </div>
-                  <div className="flex items-baseline gap-2">
+                  <div className="flex items-baseline gap-2 flex-wrap">
                     <span className="text-4xl font-black text-teal-300">$90.000 COP</span>
                     <span className="text-slate-400 text-sm">/ mes</span>
+                    <span className="text-xs text-slate-400 font-semibold">(≈ $26 USD)</span>
                   </div>
                   <p className="text-xs text-emerald-400 font-semibold mt-1">
                     *Cupos limitados · Listo hoy con QR o código de 8 dígitos
@@ -915,9 +917,10 @@ export function SoftwarePricingPage({ onNavigate }: { onNavigate?: (view: any) =
                       Early User -33%
                     </span>
                   </div>
-                  <div className="flex items-baseline gap-2">
+                  <div className="flex items-baseline gap-2 flex-wrap">
                     <span className="text-4xl font-black text-white">$140.000 COP</span>
                     <span className="text-slate-400 text-sm">/ mes</span>
+                    <span className="text-xs text-slate-400 font-semibold">(≈ $40 USD)</span>
                   </div>
                   <p className="text-xs text-cyan-400 font-semibold mt-1">
                     *Tarifa fundadores · Máxima potencia para tu operación

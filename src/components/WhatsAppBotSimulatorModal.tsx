@@ -88,6 +88,7 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [remainingMessages, setRemainingMessages] = useState<number>(20);
+  const [chatExportInfo, setChatExportInfo] = useState<string | null>(null);
   const [phoneMessageSent, setPhoneMessageSent] = useState(false);
   const chatBottomRef = useRef<HTMLDivElement>(null);
 
@@ -186,37 +187,86 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
     }
   };
 
-  // Iniciar la simulación de chat
-  const startChatSimulation = async () => {
+  // Analizador local (100% en navegador) de exportación de chat de WhatsApp (.txt)
+  const handleChatExportUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const lines = text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l.length > 0 && !/omitió multimedia|media omitted|cifrado de extremo a extremo|end-to-end encrypted/i.test(l));
+
+      // Extraer mensajes reales "Autor: mensaje"
+      const parsed: string[] = [];
+      for (const l of lines) {
+        const match = l.match(/^\[?\d{1,2}\/\d{1,2}\/\d{2,4}[^\]]*\]?\s*[-–]?\s*[^:]+:\s*(.+)$/);
+        const body = match ? match[1].trim() : '';
+        if (body && body.length >= 4 && body.length <= 160 && !/^https?:\/\//i.test(body)) {
+          parsed.push(body);
+        }
+      }
+      if (parsed.length === 0) {
+        setChatExportInfo('No se detectaron mensajes válidos en el archivo .txt.');
+        return;
+      }
+      const recent = parsed.slice(-80);
+      const avgLen = Math.round(recent.reduce((acc, m) => acc + m.length, 0) / recent.length);
+      const usesEmojis = recent.some((m) => /[\u{1F300}-\u{1FAFF}]/u.test(m));
+      const samples = recent
+        .filter((m) => m.length >= 12 && m.length <= 95)
+        .slice(-5)
+        .map((s) => `"${s}"`)
+        .join(' | ');
+      const styleBlock = `\n[Estilo real extraído de chat exportado: ~${avgLen} caracteres por msj, ${usesEmojis ? 'usa emojis moderados' : 'tono sobrio sin emojis'}. Imita este ritmo y naturalidad. Ejemplos reales: ${samples}]`;
+      setPersona((prev) => ({
+        ...prev,
+        instructions: `${prev.instructions.trim()}${styleBlock}`.trim()
+      }));
+      setChatExportInfo(`✅ Estilo aprendido desde ${parsed.length} mensajes (procesado solo en tu navegador).`);
+    } catch {
+      setChatExportInfo('No se pudo leer el archivo .txt.');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  // Iniciar la simulación de chat (skipPhone = prueba rápida de 3 mensajes sin dejar número)
+  const startChatSimulation = async (skipPhone = false) => {
     const finalName = persona.name.trim();
     if (!finalName) return;
 
-    const fullPhone = getFullPhone();
+    const fullPhone = skipPhone ? '' : getFullPhone();
+    const initialRemaining = skipPhone ? 3 : 20;
+    setRemainingMessages(initialRemaining);
 
-    // Guardar lead y enviar mensaje de WhatsApp en vivo a su número
-    try {
-      const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
-      fetch(`${apiUrl}/api/public/bot-demo/save-lead`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          phone: fullPhone,
-          countryCode,
-          name: finalName,
-          type: persona.type,
-          instructions: persona.instructions || 'Sin instrucciones adicionales',
-          remaining: 20
+    // Guardar lead y enviar mensaje de WhatsApp en vivo solo si dejó teléfono
+    if (!skipPhone && fullPhone) {
+      try {
+        const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
+        fetch(`${apiUrl}/api/public/bot-demo/save-lead`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            phone: fullPhone,
+            countryCode,
+            name: finalName,
+            type: persona.type,
+            instructions: persona.instructions || 'Sin instrucciones adicionales',
+            remaining: 20
+          })
         })
-      })
-      .then(r => r.json())
-      .then(data => {
-        if (data.whatsappSent) {
-          setPhoneMessageSent(true);
-        }
-      })
-      .catch(err => console.warn('Lead save background note:', err));
-    } catch (e) {
-      // Ignorar fallo no bloqueante
+        .then(r => r.json())
+        .then(data => {
+          if (data.whatsappSent) {
+            setPhoneMessageSent(true);
+          }
+        })
+        .catch(err => console.warn('Lead save background note:', err));
+      } catch (e) {
+        // Ignorar fallo no bloqueante
+      }
     }
 
     const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -580,6 +630,56 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                 </div>
 
                 <div className="space-y-3">
+                  {/* Plantillas rápidas en 1 clic */}
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 block">
+                      Plantillas rápidas en 1 clic (edítalas a tu gusto):
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        {
+                          label: '👕 Tienda ropa',
+                          type: 'negocio',
+                          text: 'Vendemos ropa y accesorios con envío nacional y pago contra entrega o Nequi. Precios desde $50.000 COP. Pide talla, ciudad y color para cerrar el pedido.'
+                        },
+                        {
+                          label: '💪 Suplementos',
+                          type: 'negocio',
+                          text: 'Vendemos suplementos deportivos originales con envío rápido. Aceptamos Nequi, Bancolombia y contra entrega. Pregunta objetivo del cliente y recomienda producto.'
+                        },
+                        {
+                          label: '🔒 Seguridad / Servicios',
+                          type: 'negocio',
+                          text: 'Ofrecemos cámaras, alarmas y control de acceso con instalación profesional. Pide ciudad y cantidad de puntos para cotizar de inmediato.'
+                        },
+                        {
+                          label: '⏰ Recordatorios',
+                          type: 'recordatorios',
+                          text: 'Ayúdame a recordar pagos, citas médicas, tareas y llamadas. Confirma siempre fecha y hora exacta en tono claro y corto.'
+                        },
+                        {
+                          label: '📲 Desvío de número',
+                          type: 'negocio',
+                          text: 'Informa amablemente que este número de WhatsApp está fuera de servicio temporalmente y que nos escriban al nuevo número principal para atención inmediata.'
+                        },
+                        {
+                          label: '🤫 Modo reunión',
+                          type: 'pareja',
+                          text: 'Di que estoy en reunión en este momento pero que apenas salga respondo con calma. Si es urgente, pide que dejen un audio corto.'
+                        }
+                      ].map((tpl) => (
+                        <button
+                          key={tpl.label}
+                          type="button"
+                          onClick={() => setPersona((p) => ({ ...p, type: tpl.type as PersonaConfig['type'], instructions: tpl.text }))}
+                          className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 transition cursor-pointer"
+                        >
+                          {tpl.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   <textarea
                     rows={4}
                     value={persona.instructions}
@@ -632,6 +732,22 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                         <><Mic className="w-3.5 h-3.5" /> Grabar Nota de Voz</>
                       )}
                     </button>
+                  </div>
+
+                  {/* Exportación de chat de WhatsApp (.txt) para imitar tono real */}
+                  <div className="p-3 bg-indigo-50/70 dark:bg-indigo-950/30 rounded-2xl border border-indigo-200 dark:border-indigo-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="text-xs">
+                      <span className="font-bold text-indigo-800 dark:text-indigo-200 block">
+                        ¿Quieres que suene exactamente como tú?
+                      </span>
+                      <span className="text-[11px] text-indigo-700/80 dark:text-indigo-300/80">
+                        {chatExportInfo || 'Sube una exportación de chat (.txt de WhatsApp). Se analiza solo en tu navegador.'}
+                      </span>
+                    </div>
+                    <label className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer text-center shrink-0">
+                      Subir chat .txt
+                      <input type="file" accept=".txt,text/plain" className="hidden" onChange={handleChatExportUpload} />
+                    </label>
                   </div>
 
                   {/* Reglas de Estilo y Comportamiento (NO se escriben en el texto de arriba) */}
@@ -746,7 +862,7 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-4">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-4">
                   <button
                     type="button"
                     onClick={() => setCurrentQuestion(3)}
@@ -755,14 +871,23 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                     <ArrowLeft className="w-4 h-4" /> Atrás
                   </button>
 
-                  <button
-                    type="button"
-                    disabled={cleanPhoneDigits.length < 7}
-                    onClick={startChatSimulation}
-                    className="px-6 py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black rounded-2xl text-xs sm:text-sm transition-all shadow-lg flex items-center gap-2 cursor-pointer transform hover:-translate-y-0.5 active:scale-95"
-                  >
-                    <Sparkles className="w-4 h-4" /> Iniciar Prueba (20 Mensajes Gratis) →
-                  </button>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <button
+                      type="button"
+                      onClick={() => startChatSimulation(true)}
+                      className="px-4 py-3 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-bold rounded-2xl text-xs transition-all cursor-pointer"
+                    >
+                      Probar 3 msjs sin número
+                    </button>
+                    <button
+                      type="button"
+                      disabled={cleanPhoneDigits.length < 7}
+                      onClick={() => startChatSimulation(false)}
+                      className="px-6 py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black rounded-2xl text-xs sm:text-sm transition-all shadow-lg flex items-center justify-center gap-2 cursor-pointer transform hover:-translate-y-0.5 active:scale-95"
+                    >
+                      <Sparkles className="w-4 h-4" /> Iniciar Prueba (20 Mensajes Gratis) →
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
@@ -828,6 +953,27 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
 
               <div ref={chatBottomRef} />
             </div>
+
+            {/* Preguntas rápidas sugeridas al iniciar */}
+            {messages.length <= 1 && !isTyping && (
+              <div className="px-3 py-2 bg-[#f0f2f5]/90 dark:bg-[#1a252b] border-t border-gray-200 dark:border-gray-800 flex flex-wrap gap-1.5 relative z-10">
+                {(persona.type === 'recordatorios'
+                  ? ['Recuérdame pagar arriendo mañana 9 AM', 'Anota cita médica el viernes 3 PM', '¿Qué tareas tengo pendientes?']
+                  : persona.type === 'pareja'
+                  ? ['Amor ¿dónde estás?', '¿A qué hora sales hoy?', 'Llámame apenas te desocupes']
+                  : ['Hola, ¿qué precios manejan?', '¿Hacen envíos y cómo pago?', 'Quiero hacer un pedido hoy']
+                ).map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    onClick={() => setInputText(q)}
+                    className="px-2.5 py-1 rounded-full bg-white dark:bg-[#202c33] border border-emerald-500/30 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer"
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* Input Bar Estilo WhatsApp */}
             <form 
