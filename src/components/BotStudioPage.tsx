@@ -403,6 +403,12 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
     setCfgSystemPrompt(t.system_prompt || '');
     setCfgKnowledgeBase(t.knowledge_base || '');
     setCfgBotActive(Boolean(t.is_bot_active));
+    try {
+      localStorage.setItem(
+        'sheerit_saas_bot_active_sync',
+        JSON.stringify({ tenantId: t.id, active: Boolean(t.is_bot_active), ts: Date.now() })
+      );
+    } catch {}
     setCfgPauseMinutes(t.human_pause_minutes !== undefined ? Number(t.human_pause_minutes) : 30);
     setElEnabled(Boolean(t.elevenlabs_enabled));
     setElVoiceId(t.elevenlabs_voice_id || '');
@@ -411,6 +417,39 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
     setFavoriteAudioIds(Array.isArray(t.dashboard_prefs?.favoriteAudioIds) ? t.dashboard_prefs.favoriteAudioIds : []);
     setDataModuleEnabled(Array.isArray(t.enabled_modules) && t.enabled_modules.includes('crm_sheets'));
   };
+
+  // Sincroniza estado Bot Activo / Pausado entre pestañas abiertas (Fix Bug #32)
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== 'sheerit_saas_bot_active_sync' || !e.newValue) return;
+      try {
+        const parsed = JSON.parse(e.newValue);
+        if (tenant?.id && parsed.tenantId === tenant.id && typeof parsed.active === 'boolean') {
+          setCfgBotActive(parsed.active);
+          setTenant((prev) => (prev ? { ...prev, is_bot_active: parsed.active } : prev));
+        }
+      } catch {}
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible' && token) {
+        fetch(`${apiBase}/api/saas-bot/me`, { headers: { Authorization: `Bearer ${token}` } })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => {
+            if (d?.success && d.tenant) {
+              setCfgBotActive(Boolean(d.tenant.is_bot_active));
+              setTenant((prev) => (prev ? { ...prev, is_bot_active: d.tenant.is_bot_active } : d.tenant));
+            }
+          })
+          .catch(() => {});
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [tenant?.id, token]);
 
   const fetchDataSources = async (activeToken = token) => {
     if (!activeToken) return;
