@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Bot, RefreshCcw, Send, CalendarPlus, CheckCircle2, AlertCircle, Database, Bug, Save } from 'lucide-react';
+import { DemoLeadsPanel } from './DemoLeadsPanel';
 
 interface SaasBugTicketAdminItem {
   id: number;
@@ -552,6 +553,9 @@ export const SaasBotsAdminTab: React.FC<SaasBotsAdminTabProps> = ({ adminPasswor
           </div>
         )}
       </div>
+
+      {/* CRM: Leads del Demo del Bot */}
+      <DemoLeadsPanel />
     </div>
   );
 };
