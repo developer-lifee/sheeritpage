@@ -15,12 +15,25 @@ interface DeepMinesData {
   daysWindow: number;
   supportHeatmap: {
     totalIncomingMessages: number;
+    excludedGroupMessages?: number;
     totalResolvedTickets: number;
+    totalCoveredMessages?: number;
+    totalUncoveredMessages?: number;
+    coveragePct?: number;
+    coverageWeekStart?: string | null;
+    uncoveredPeakSlots?: Array<{ day: string; hour: string; messages: number; tickets: number }>;
     peakDay: string;
     peakHour: string;
     maxCellValue: number;
-    heatmapMatrix: Array<{ day: string; hours: number[]; total: number }>;
-    hourlyComparison: Array<{ hour: string; messages: number; tickets: number }>;
+    heatmapMatrix: Array<{
+      day: string;
+      hours: number[];
+      coverage?: number[];
+      tickets?: number[];
+      avgDurationMin?: Array<number | null>;
+      total: number;
+    }>;
+    hourlyComparison: Array<{ hour: string; messages: number; tickets: number; coveredDays?: number }>;
   };
   botAutomation: {
     twoFa: {
@@ -246,10 +259,20 @@ export const DeepAnalyticsMinesSection: React.FC = () => {
                   1. Mapa de Calor de Mensajes y Turnos de Soporte ({data.daysWindow} días)
                 </h4>
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                  Volumen de mensajes entrantes vs tickets resueltos por día y hora para ajustar turnos a picos reales.
+                  Chats 1:1 reales (excluye grupos) vs turnos agendados{data.supportHeatmap.coverageWeekStart ? ` (agenda ${data.supportHeatmap.coverageWeekStart})` : ''} y hora de toma del ticket.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2 text-xs">
+                {typeof data.supportHeatmap.coveragePct === 'number' && (
+                  <span className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 font-bold">
+                    Cobertura agenda: {data.supportHeatmap.coveragePct}%
+                  </span>
+                )}
+                {Boolean(data.supportHeatmap.excludedGroupMessages) && (
+                  <span className="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 font-bold">
+                    {data.supportHeatmap.excludedGroupMessages} msjs de grupos excluidos
+                  </span>
+                )}
                 <span className="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 font-bold">
                   Día pico: {data.supportHeatmap.peakDay}
                 </span>
@@ -303,18 +326,28 @@ export const DeepAnalyticsMinesSection: React.FC = () => {
                 {data.supportHeatmap.heatmapMatrix.map((row) => (
                   <div key={row.day} className="grid grid-cols-[52px_repeat(24,minmax(0,1fr))_58px] gap-1 items-center">
                     <div className="text-xs font-bold text-gray-600 dark:text-gray-300">{row.day}</div>
-                    {row.hours.map((cnt, hr) => (
-                      <div
-                        key={hr}
-                        title={`${row.day} ${String(hr).padStart(2, '0')}:00 → ${cnt} mensajes entrantes`}
-                        className={`h-7 rounded flex items-center justify-center text-[10px] transition-transform hover:scale-105 cursor-default ${getHeatCellClass(
-                          cnt,
-                          data.supportHeatmap.maxCellValue
-                        )}`}
-                      >
-                        {cnt > 0 ? cnt : ''}
-                      </div>
-                    ))}
+                    {row.hours.map((cnt, hr) => {
+                      const cov = row.coverage ? row.coverage[hr] : undefined;
+                      const tkt = row.tickets ? row.tickets[hr] : undefined;
+                      const avgMin = row.avgDurationMin ? row.avgDurationMin[hr] : null;
+                      const isUncoveredDemand = typeof cov === 'number' && cov === 0 && cnt > 0;
+                      const tooltipParts = [`${row.day} ${String(hr).padStart(2, '0')}:00 → ${cnt} msjs 1:1`];
+                      if (typeof tkt === 'number') tooltipParts.push(`${tkt} tickets`);
+                      if (typeof cov === 'number') tooltipParts.push(cov > 0 ? `${cov} asesor(es) en turno` : 'SIN COBERTURA');
+                      if (avgMin !== null && avgMin !== undefined) tooltipParts.push(`duración prom. ${avgMin} min`);
+                      return (
+                        <div
+                          key={hr}
+                          title={tooltipParts.join(' | ')}
+                          className={`h-7 rounded flex items-center justify-center text-[10px] transition-transform hover:scale-105 cursor-default ${getHeatCellClass(
+                            cnt,
+                            data.supportHeatmap.maxCellValue
+                          )} ${isUncoveredDemand ? 'ring-1 ring-dashed ring-rose-500/80' : ''}`}
+                        >
+                          {cnt > 0 ? cnt : ''}
+                        </div>
+                      );
+                    })}
                     <div className="text-xs font-extrabold text-right text-gray-700 dark:text-gray-200 pr-1">
                       {row.total.toLocaleString()}
                     </div>
@@ -322,6 +355,30 @@ export const DeepAnalyticsMinesSection: React.FC = () => {
                 ))}
               </div>
             </div>
+
+            {data.supportHeatmap.uncoveredPeakSlots && data.supportHeatmap.uncoveredPeakSlots.length > 0 && (
+              <div className="p-3.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/25 border border-rose-200 dark:border-rose-900/60 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-extrabold text-rose-700 dark:text-rose-300 flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    Franjas con mayor demanda SIN cobertura en agenda (borde punteado rojo)
+                  </span>
+                  <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                    {(data.supportHeatmap.totalUncoveredMessages || 0).toLocaleString()} msjs fuera de turno
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {data.supportHeatmap.uncoveredPeakSlots.map((slot) => (
+                    <span
+                      key={`${slot.day}-${slot.hour}`}
+                      className="px-2.5 py-1 rounded-lg bg-white dark:bg-gray-900 border border-rose-200 dark:border-rose-800 text-[11px] font-bold text-gray-700 dark:text-gray-200"
+                    >
+                      {slot.day} {slot.hour} · <span className="text-rose-600 dark:text-rose-400">{slot.messages} msjs</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Hourly Demand vs Tickets BarChart */}
             <div className="h-60 pt-2">

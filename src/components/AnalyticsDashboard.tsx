@@ -224,6 +224,13 @@ export const AnalyticsDashboard: React.FC = () => {
   const [selectedHeatmapPage, setSelectedHeatmapPage] = useState<string>('/');
   const [selectedDeviceFilter, setSelectedDeviceFilter] = useState<'all' | 'mobile' | 'desktop'>('all');
   const [heatmapClicks, setHeatmapClicks] = useState<ClickPoint[]>([]);
+  const [heatmapMeta, setHeatmapMeta] = useState<{
+    totalClicksInPeriod: number;
+    deviceBreakdown: { mobile: number; desktop: number };
+    topElements: Array<{ element: string; total_clicks: number; mobile_clicks: number; desktop_clicks: number; is_dead_target: boolean; rage_bursts: number }>;
+    rageClicks: Array<{ element: string; bursts: number }>;
+    deadClickPct: number;
+  } | null>(null);
   const [loadingHeatmap, setLoadingHeatmap] = useState(false);
   const [elementClicks, setElementClicks] = useState<Array<{ element: string; total_clicks: number; mobile_clicks: number; desktop_clicks: number }>>([]);
   const [funnelData, setFunnelData] = useState<{ funnel: Array<{ step: string; count: number; pct: number }>; conversionRate: string } | null>(null);
@@ -382,6 +389,17 @@ export const AnalyticsDashboard: React.FC = () => {
       const res = await fetch(`${apiUrl}/api/admin/click-heatmap?page=${encodeURIComponent(page)}&device=${device}&timeframe=${tf}`);
       const data = await res.json();
       setHeatmapClicks(data.clicks || []);
+      if (typeof data.totalClicksInPeriod === 'number') {
+        setHeatmapMeta({
+          totalClicksInPeriod: data.totalClicksInPeriod,
+          deviceBreakdown: data.deviceBreakdown || { mobile: 0, desktop: 0 },
+          topElements: data.topElements || [],
+          rageClicks: data.rageClicks || [],
+          deadClickPct: Number(data.deadClickPct || 0)
+        });
+      } else {
+        setHeatmapMeta(null);
+      }
     } catch (err) {
       console.error("Error fetching heatmap clicks:", err);
     } finally {
@@ -2445,10 +2463,13 @@ export const AnalyticsDashboard: React.FC = () => {
                         className="px-2.5 py-1.5 border rounded-xl dark:bg-gray-700 dark:border-gray-600 dark:text-white text-xs font-semibold"
                       >
                         <option value="/">Página de Inicio (Home)</option>
-                        <option value="/aiuda">Página de Soporte (/aiuda)</option>
-                        <option value="/verificar">Verificación de Cuentas</option>
                         <option value="/mis-servicios">Mis Servicios</option>
-                        <option value="/software">Planes SaaS</option>
+                        <option value="/verificar">Verificación de Cuentas</option>
+                        <option value="/mi-bot">Mi Bot (/mi-bot)</option>
+                        <option value="/claude">Claude (/claude)</option>
+                        <option value="/software">Planes SaaS (/software)</option>
+                        <option value="/portafolio">Portafolio (/portafolio)</option>
+                        <option value="/aiuda">Página de Soporte (/aiuda)</option>
                       </select>
                     </div>
                   </div>
@@ -2471,7 +2492,69 @@ export const AnalyticsDashboard: React.FC = () => {
                         <div className="absolute bottom-4 left-4 bg-slate-900/90 text-white border border-gray-750 px-3 py-1.5 rounded-xl z-30 flex items-center gap-2 text-[10px] shadow-lg">
                           <div className="flex gap-1 items-center">
                             <span className="w-2.5 h-2.5 bg-red-500 rounded-full animate-ping"></span>
-                            <span>{heatmapClicks.length} clics graficados ({selectedDeviceFilter})</span>
+                            <span>
+                              {heatmapClicks.length} graficados
+                              {heatmapMeta ? ` de ${heatmapMeta.totalClicksInPeriod.toLocaleString()} totales` : ''} ({selectedDeviceFilter})
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {heatmapMeta && (
+                    <div className="pt-3 border-t dark:border-gray-700 space-y-3">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/50 border dark:border-gray-700">
+                          <span className="text-[10px] font-bold text-gray-500 uppercase">Clics reales</span>
+                          <div className="font-black text-gray-800 dark:text-white">{heatmapMeta.totalClicksInPeriod.toLocaleString()}</div>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/50 border dark:border-gray-700">
+                          <span className="text-[10px] font-bold text-gray-500 uppercase">Móvil / Escritorio</span>
+                          <div className="font-black text-gray-800 dark:text-white">
+                            {heatmapMeta.deviceBreakdown.mobile.toLocaleString()} / {heatmapMeta.deviceBreakdown.desktop.toLocaleString()}
+                          </div>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800">
+                          <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 uppercase">Clics muertos</span>
+                          <div className="font-black text-amber-700 dark:text-amber-300">{heatmapMeta.deadClickPct}%</div>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800">
+                          <span className="text-[10px] font-bold text-rose-700 dark:text-rose-300 uppercase">Rage clicks (≥3/2s)</span>
+                          <div className="font-black text-rose-700 dark:text-rose-300">
+                            {heatmapMeta.rageClicks.reduce((acc, r) => acc + r.bursts, 0)}
+                          </div>
+                        </div>
+                      </div>
+
+                      {heatmapMeta.topElements.length > 0 && (
+                        <div className="space-y-1.5">
+                          <div className="text-[11px] font-extrabold text-gray-600 dark:text-gray-300">
+                            Top elementos en <span className="font-mono text-indigo-500">{selectedHeatmapPage}</span>
+                          </div>
+                          <div className="max-h-52 overflow-y-auto divide-y dark:divide-gray-700 rounded-xl border dark:border-gray-700">
+                            {heatmapMeta.topElements.map((el) => (
+                              <div key={el.element} className="flex items-center justify-between gap-2 px-3 py-2 text-[11px] bg-white dark:bg-gray-800">
+                                <div className="min-w-0 flex items-center gap-1.5">
+                                  <span className="truncate font-mono text-gray-700 dark:text-gray-200" title={el.element}>
+                                    {el.element}
+                                  </span>
+                                  {el.is_dead_target && (
+                                    <span className="shrink-0 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-[9px] font-bold">
+                                      sin CTA
+                                    </span>
+                                  )}
+                                  {el.rage_bursts > 0 && (
+                                    <span className="shrink-0 px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 text-[9px] font-bold">
+                                      {el.rage_bursts} rage
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="shrink-0 font-black text-indigo-600 dark:text-indigo-400">
+                                  {el.total_clicks.toLocaleString()}
+                                </span>
+                              </div>
+                            ))}
                           </div>
                         </div>
                       )}
