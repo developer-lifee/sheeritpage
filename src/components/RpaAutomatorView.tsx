@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Play, Upload, Code, HelpCircle, Save, CheckCircle, AlertTriangle, FileText, Settings2, Trash2, RefreshCw, Key, Plus } from 'lucide-react';
+import { Play, Upload, Code, HelpCircle, Save, CheckCircle, AlertTriangle, FileText, Settings2, Trash2, RefreshCw, Key, Plus, Crosshair, Copy, X } from 'lucide-react';
 import { isDemoMode, DEMO_RPA_BOTS } from '../utils/demoMode';
 
 interface RpaStep {
@@ -45,6 +45,27 @@ export default function RpaAutomatorView() {
   // Dynamic inputs for running the recipe
   const [testEmail, setTestEmail] = useState('cliente_prueba@gmail.com');
   const [runResult, setRunResult] = useState<any>(null);
+  const [runProgress, setRunProgress] = useState<string>('');
+
+  // Selector inspection modal state
+  const [inspectShot, setInspectShot] = useState<any>(null);
+  const [selectedElIdx, setSelectedElIdx] = useState<number | null>(null);
+  const [hoveredElIdx, setHoveredElIdx] = useState<number | null>(null);
+  const [customSelector, setCustomSelector] = useState<string>('');
+  const [targetStepIdx, setTargetStepIdx] = useState<number>(0);
+  const [showOverlayBoxes, setShowOverlayBoxes] = useState<boolean>(true);
+  const [elementFilter, setElementFilter] = useState<string>('');
+
+  const openInspector = (shot: any) => {
+    setInspectShot(shot);
+    setSelectedElIdx(null);
+    setHoveredElIdx(null);
+    setCustomSelector(shot?.selector || '');
+    setElementFilter('');
+    setShowOverlayBoxes(true);
+    const defaultStep = typeof shot?.step === 'number' && shot.step > 0 ? shot.step - 1 : 0;
+    setTargetStepIdx(defaultStep);
+  };
 
   const handleStepChange = (stepIdx: number, field: keyof RpaStep, value: string) => {
     if (!currentRecipe || !currentRecipe.recipeJson) return;
@@ -319,6 +340,7 @@ export default function RpaAutomatorView() {
     setError(null);
     setSuccess(null);
     setRunResult(null);
+    setRunProgress('Iniciando navegador...');
 
     try {
       const response = await fetch(`${API_BASE}/api/admin/rpa/run`, {
@@ -335,19 +357,66 @@ export default function RpaAutomatorView() {
 
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.error || 'Error en la ejecución del navegador');
+        throw new Error(data.error || data.message || 'Error en la ejecución del navegador');
       }
 
-      setRunResult(data);
-      if (data.success) {
-        setSuccess('Ejecución finalizada con éxito. Datos extraídos.');
+      // Async job polling
+      if (data.jobId) {
+        let finished = false;
+        let attempts = 0;
+        const maxAttempts = 120; // ~3 min max
+        while (!finished && attempts < maxAttempts) {
+          attempts++;
+          await new Promise((r) => setTimeout(r, 1500));
+          const statusRes = await fetch(`${API_BASE}/api/admin/rpa/job-status/${encodeURIComponent(data.jobId)}`);
+          const statusData = await statusRes.json();
+          if (!statusRes.ok || !statusData.success || !statusData.job) {
+            throw new Error(statusData.message || 'No se pudo consultar el estado de la tarea RPA');
+          }
+          const job = statusData.job;
+          setRunProgress(job.progress || 'Ejecutando pasos...');
+
+          const mappedResult = {
+            success: job.status === 'success',
+            running: job.status === 'running',
+            data: job.result,
+            error: job.error,
+            screenshots: job.screenshots || [],
+            failureScreenshot: job.failureScreenshot || null,
+            failedStep: job.failedStep || null,
+            failedAction: job.failedAction || null,
+            failedSelector: job.failedSelector || null,
+            failedDescription: job.failedDescription || null,
+            currentUrl: job.currentUrl || null,
+            viewport: job.viewport || null,
+            elements: job.elements || []
+          };
+          setRunResult(mappedResult);
+
+          if (job.status === 'success') {
+            finished = true;
+            setSuccess('Ejecución finalizada con éxito. Datos extraídos.');
+          } else if (job.status === 'failed') {
+            finished = true;
+            setError(`La receta falló durante la navegación: ${job.error || 'Error desconocido'}`);
+          }
+        }
+        if (!finished) {
+          throw new Error('Tiempo de espera agotado esperando la respuesta del navegador');
+        }
       } else {
-        setError(`La receta falló durante la navegación: ${data.error}`);
+        setRunResult(data);
+        if (data.success) {
+          setSuccess('Ejecución finalizada con éxito. Datos extraídos.');
+        } else {
+          setError(`La receta falló durante la navegación: ${data.error}`);
+        }
       }
     } catch (err: any) {
       setError(err.message || 'Error de ejecución');
     } finally {
       setRunning(false);
+      setRunProgress('');
     }
   };
 
@@ -691,13 +760,43 @@ export default function RpaAutomatorView() {
                 </button>
               </div>
               
-              {!runResult.success && (
-                <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-650 dark:text-rose-300 text-xs font-semibold">
-                  Error: {runResult.error || 'Falla de navegación o carga en la receta'}
+              {runResult.running && (
+                <div className="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs flex items-center gap-2">
+                  <RefreshCw size={14} className="animate-spin shrink-0" />
+                  <span>{runProgress || 'Ejecutando pasos en el navegador...'}</span>
                 </div>
               )}
 
-              {runResult.success && runResult.data && (
+              {!runResult.running && !runResult.success && (
+                <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-650 dark:text-rose-300 text-xs space-y-1.5">
+                  <div className="font-semibold">
+                    Error: {runResult.error || 'Falla de navegación o carga en la receta'}
+                  </div>
+                  {(runResult.failedStep || runResult.failedSelector || runResult.currentUrl) && (
+                    <div className="grid gap-1 pt-1 text-[11px] text-rose-700/90 dark:text-rose-200/90 font-mono">
+                      {runResult.failedStep && (
+                        <div>
+                          <span className="font-sans font-bold">Paso fallido:</span> #{runResult.failedStep}
+                          {runResult.failedAction ? ` (${runResult.failedAction})` : ''}
+                          {runResult.failedDescription ? ` — ${runResult.failedDescription}` : ''}
+                        </div>
+                      )}
+                      {runResult.failedSelector && (
+                        <div className="break-all">
+                          <span className="font-sans font-bold">Selector:</span> {runResult.failedSelector}
+                        </div>
+                      )}
+                      {runResult.currentUrl && (
+                        <div className="break-all">
+                          <span className="font-sans font-bold">URL actual:</span> {runResult.currentUrl}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {!runResult.running && runResult.success && runResult.data && (
                 <pre className="bg-slate-50 dark:bg-slate-950 p-4 rounded-xl text-xs text-slate-850 dark:text-slate-300 font-mono overflow-x-auto border border-slate-200 dark:border-slate-800">
                   {JSON.stringify(runResult.data, null, 2)}
                 </pre>
@@ -706,14 +805,45 @@ export default function RpaAutomatorView() {
               {/* Failure Screenshot */}
               {runResult.failureScreenshot && (
                 <div className="space-y-2">
-                  <span className="text-[10px] text-rose-550 dark:text-rose-400 font-bold uppercase tracking-wider flex items-center gap-1">
-                    🚨 Pantalla del Fallo (Último estado del navegador):
-                  </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 max-w-2xl">
+                    <span className="text-[10px] text-rose-550 dark:text-rose-400 font-bold uppercase tracking-wider flex items-center gap-1">
+                      🚨 Pantalla del Fallo (Último estado del navegador):
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openInspector({
+                        step: runResult.failedStep || 1,
+                        action: runResult.failedAction || 'failure_capture',
+                        selector: runResult.failedSelector || '',
+                        description: runResult.failedDescription || 'Captura del fallo',
+                        url: runResult.currentUrl || '',
+                        viewport: runResult.viewport || { width: 1280, height: 800 },
+                        elements: runResult.elements || [],
+                        img: runResult.failureScreenshot,
+                        isFailure: true
+                      })}
+                      className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white transition-colors"
+                    >
+                      <Crosshair size={13} />
+                      Inspeccionar selectores ({(runResult.elements || []).length})
+                    </button>
+                  </div>
                   <div className="overflow-hidden rounded-xl border border-rose-200 dark:border-rose-500/30 max-w-2xl bg-slate-950">
                     <img 
                       src={runResult.failureScreenshot} 
                       alt="Captura del Fallo" 
-                      className="w-full h-auto max-h-96 object-contain"
+                      className="w-full h-auto max-h-96 object-contain cursor-pointer"
+                      onClick={() => openInspector({
+                        step: runResult.failedStep || 1,
+                        action: runResult.failedAction || 'failure_capture',
+                        selector: runResult.failedSelector || '',
+                        description: runResult.failedDescription || 'Captura del fallo',
+                        url: runResult.currentUrl || '',
+                        viewport: runResult.viewport || { width: 1280, height: 800 },
+                        elements: runResult.elements || [],
+                        img: runResult.failureScreenshot,
+                        isFailure: true
+                      })}
                     />
                   </div>
                 </div>
@@ -727,19 +857,24 @@ export default function RpaAutomatorView() {
                   </span>
                   <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-850">
                     {runResult.screenshots.map((shot: any, sIdx: number) => (
-                      <div key={sIdx} className="flex-shrink-0 w-64 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-850 p-2.5 space-y-2">
+                      <div key={sIdx} className={`flex-shrink-0 w-64 bg-slate-50 dark:bg-slate-950 rounded-xl border p-2.5 space-y-2 ${shot.isFailure ? 'border-rose-300 dark:border-rose-500/40' : 'border-slate-200 dark:border-slate-850'}`}>
                         <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 dark:text-slate-450">
                           <span>Paso {shot.step} ({shot.action})</span>
+                          <button
+                            type="button"
+                            onClick={() => openInspector(shot)}
+                            className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hover:underline"
+                          >
+                            <Crosshair size={11} />
+                            Inspeccionar
+                          </button>
                         </div>
                         <div className="relative aspect-video bg-slate-200 dark:bg-slate-900 rounded-lg overflow-hidden border border-slate-300 dark:border-slate-800">
                           <img 
                             src={shot.img} 
                             alt={`Paso ${shot.step}`}
                             className="w-full h-full object-contain cursor-pointer hover:scale-105 transition-transform"
-                            onClick={() => {
-                              const w = window.open();
-                              if (w) w.document.write(`<img src="${shot.img}" style="max-width:100%; height:auto;" />`);
-                            }}
+                            onClick={() => openInspector(shot)}
                           />
                         </div>
                         <p className="text-[10px] text-slate-500 truncate" title={shot.description}>
@@ -950,6 +1085,228 @@ export default function RpaAutomatorView() {
         </div>
 
       </div>
+
+      {/* Interactive Selector Inspection Modal */}
+      {inspectShot && (() => {
+        const vpW = inspectShot.viewport?.width || 1280;
+        const vpH = inspectShot.viewport?.height || 800;
+        const allElements: any[] = Array.isArray(inspectShot.elements) ? inspectShot.elements : [];
+        const filterQ = elementFilter.trim().toLowerCase();
+        const filteredElements = allElements
+          .map((el, idx) => ({ el, idx }))
+          .filter(({ el }) => {
+            if (!filterQ) return true;
+            return [el.selector, el.text, el.placeholder, el.name, el.id, el.ariaLabel, el.tag]
+              .some((v) => String(v || '').toLowerCase().includes(filterQ));
+          });
+        const selectedEl = selectedElIdx !== null ? allElements[selectedElIdx] : null;
+        const recipeSteps = getRecipeSteps();
+
+        return (
+          <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+              {/* Header */}
+              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4 bg-slate-50 dark:bg-slate-900/90">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <Crosshair size={16} className="text-indigo-500" />
+                    Inspección de Selectores — Paso {inspectShot.step} ({inspectShot.action})
+                  </h3>
+                  {inspectShot.url && (
+                    <p className="text-[11px] font-mono text-slate-500 truncate mt-0.5">{inspectShot.url}</p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={showOverlayBoxes}
+                      onChange={(e) => setShowOverlayBoxes(e.target.checked)}
+                      className="rounded border-slate-300 text-indigo-600"
+                    />
+                    Mostrar cajas ({allElements.length})
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setInspectShot(null)}
+                    className="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-300"
+                    title="Cerrar inspector"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Body */}
+              <div className="flex-1 overflow-auto grid grid-cols-1 lg:grid-cols-12 min-h-0">
+                {/* Screenshot with clickable overlay */}
+                <div className="lg:col-span-8 bg-slate-950 p-4 flex items-center justify-center overflow-auto">
+                  <div className="relative inline-block w-full max-w-full" style={{ aspectRatio: `${vpW} / ${vpH}` }}>
+                    <img
+                      src={inspectShot.img}
+                      alt={`Inspección paso ${inspectShot.step}`}
+                      className="w-full h-full block select-none rounded-lg border border-slate-700"
+                    />
+                    {showOverlayBoxes && allElements.map((el, idx) => {
+                      const isSelected = selectedElIdx === idx;
+                      const isHovered = hoveredElIdx === idx;
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onMouseEnter={() => setHoveredElIdx(idx)}
+                          onMouseLeave={() => setHoveredElIdx(null)}
+                          onClick={() => {
+                            setSelectedElIdx(idx);
+                            setCustomSelector(el.selector || '');
+                          }}
+                          style={{
+                            left: `${(el.rect.x / vpW) * 100}%`,
+                            top: `${(el.rect.y / vpH) * 100}%`,
+                            width: `${Math.max((el.rect.width / vpW) * 100, 0.8)}%`,
+                            height: `${Math.max((el.rect.height / vpH) * 100, 1.2)}%`
+                          }}
+                          className={`absolute rounded-[2px] transition-all cursor-pointer ${
+                            isSelected
+                              ? 'border-2 border-emerald-400 bg-emerald-400/25 z-20 shadow-[0_0_0_2px_rgba(16,185,129,0.35)]'
+                              : isHovered
+                              ? 'border-2 border-indigo-400 bg-indigo-400/25 z-10'
+                              : 'border border-indigo-400/55 bg-indigo-500/5 hover:bg-indigo-400/20'
+                          }`}
+                          title={`${el.tag}: ${el.selector}${el.text ? ` (${el.text})` : ''}`}
+                        />
+                      );
+                    })}
+                    {hoveredElIdx !== null && allElements[hoveredElIdx] && (
+                      <div className="pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] max-w-lg px-3 py-1.5 rounded-lg bg-slate-900/95 border border-indigo-400/50 text-white text-[11px] font-mono shadow-xl truncate">
+                        &lt;{allElements[hoveredElIdx].tag}&gt; {allElements[hoveredElIdx].selector}
+                        {allElements[hoveredElIdx].text ? ` · "${allElements[hoveredElIdx].text}"` : ''}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Right panel: selected element & list */}
+                <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800 p-4 flex flex-col gap-3 overflow-y-auto max-h-[78vh]">
+                  <div className="space-y-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Selector seleccionado
+                    </div>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={customSelector}
+                        onChange={(e) => setCustomSelector(e.target.value)}
+                        placeholder="Haz clic en un elemento de la imagen..."
+                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg text-xs font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                      />
+                      <button
+                        type="button"
+                        disabled={!customSelector}
+                        onClick={() => {
+                          if (!customSelector) return;
+                          navigator.clipboard?.writeText(customSelector).catch(() => {});
+                          setSuccess(`Selector copiado: ${customSelector}`);
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40"
+                        title="Copiar selector"
+                      >
+                        <Copy size={13} />
+                      </button>
+                    </div>
+
+                    {selectedEl && (
+                      <div className="text-[11px] text-slate-600 dark:text-slate-300 space-y-0.5 pt-1">
+                        <div><span className="font-semibold">Tag:</span> <code className="font-mono">&lt;{selectedEl.tag}&gt;</code>{selectedEl.type ? ` (${selectedEl.type})` : ''}</div>
+                        {selectedEl.text && <div className="truncate"><span className="font-semibold">Texto:</span> {selectedEl.text}</div>}
+                        {selectedEl.placeholder && <div><span className="font-semibold">Placeholder:</span> {selectedEl.placeholder}</div>}
+                        {selectedEl.id && <div><span className="font-semibold">ID:</span> <code className="font-mono">{selectedEl.id}</code></div>}
+                        {selectedEl.name && <div><span className="font-semibold">Name:</span> <code className="font-mono">{selectedEl.name}</code></div>}
+                      </div>
+                    )}
+
+                    {recipeSteps.length > 0 && (
+                      <div className="pt-2 space-y-2 border-t border-slate-200 dark:border-slate-800">
+                        <label className="block text-[10px] font-bold uppercase text-slate-500">Aplicar al paso</label>
+                        <select
+                          value={targetStepIdx}
+                          onChange={(e) => setTargetStepIdx(Number(e.target.value))}
+                          className="w-full px-2.5 py-1.5 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                        >
+                          {recipeSteps.map((st, idx) => (
+                            <option key={idx} value={idx}>
+                              Paso {idx + 1} ({st.action}){st.description ? ` — ${st.description}` : ''}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={!customSelector.trim()}
+                          onClick={() => {
+                            if (!customSelector.trim()) return;
+                            handleStepChange(targetStepIdx, 'selector', customSelector.trim());
+                            setSuccess(`Selector aplicado al paso ${targetStepIdx + 1}: ${customSelector.trim()}. Recuerda guardar la receta.`);
+                            setInspectShot(null);
+                          }}
+                          className="w-full py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-40 transition-colors"
+                        >
+                          Aplicar selector al paso {targetStepIdx + 1}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Searchable elements list */}
+                  <div className="space-y-2 flex-1 min-h-0 flex flex-col">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        Elementos detectados ({filteredElements.length})
+                      </span>
+                    </div>
+                    <input
+                      type="text"
+                      value={elementFilter}
+                      onChange={(e) => setElementFilter(e.target.value)}
+                      placeholder="Filtrar por texto, id, name..."
+                      className="px-2.5 py-1.5 rounded-lg text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                    />
+                    <div className="space-y-1.5 overflow-y-auto max-h-64 pr-1">
+                      {filteredElements.length === 0 ? (
+                        <p className="text-[11px] text-slate-500 p-2">
+                          No se detectaron elementos interactivos DOM normales en esta pantalla (por ejemplo, si la página está bloqueada por una verificación externa o aún estaba cargando).
+                        </p>
+                      ) : (
+                        filteredElements.map(({ el, idx }) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onMouseEnter={() => setHoveredElIdx(idx)}
+                            onMouseLeave={() => setHoveredElIdx(null)}
+                            onClick={() => {
+                              setSelectedElIdx(idx);
+                              setCustomSelector(el.selector || '');
+                            }}
+                            className={`w-full text-left p-2 rounded-lg border text-[11px] transition-colors ${
+                              selectedElIdx === idx
+                                ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10'
+                                : 'border-slate-200 dark:border-slate-800 hover:border-indigo-400 bg-white dark:bg-slate-950'
+                            }`}
+                          >
+                            <div className="font-mono text-indigo-600 dark:text-indigo-400 truncate">{el.selector}</div>
+                            <div className="text-slate-500 dark:text-slate-400 truncate">
+                              &lt;{el.tag}&gt;{el.type ? `[${el.type}]` : ''}{el.text ? ` · ${el.text}` : el.placeholder ? ` · ${el.placeholder}` : ''}
+                            </div>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
