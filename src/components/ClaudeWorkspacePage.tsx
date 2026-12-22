@@ -803,7 +803,8 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamElapsedSec, setStreamElapsedSec] = useState(0);
-  const [selectedModel, setSelectedModel] = useState('claude-sonnet-5-5');
+  const [selectedModel, setSelectedModel] = useState('claude-sonnet-5-6');
+  const [showClaude56Modal, setShowClaude56Modal] = useState(false);
   const [thinkingLevel, setThinkingLevel] = useState<'off' | 'low' | 'medium' | 'high'>('off');
   const [verbosity, setVerbosity] = useState<'concise' | 'balanced' | 'detailed'>('balanced');
   const [customSystemPrompt, setCustomSystemPrompt] = useState('');
@@ -1139,7 +1140,11 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
           setLoginError('');
           setUser(d.user);
           setApiConfigured(d.apiConfigured !== false);
-          setSelectedModel(d.user.defaultModel || d.user.allowedModels?.[0]?.id || 'claude-sonnet-5-5');
+          setSelectedModel(d.user.defaultModel || d.user.allowedModels?.[0]?.id || 'claude-sonnet-5-6');
+          try {
+            const seenKey = `sheerit_claude_56_announced_v1:${d.user.id || d.user.username}`;
+            if (!localStorage.getItem(seenKey)) setShowClaude56Modal(true);
+          } catch {}
           loadConversations(token);
           loadFolders(token);
           loadSkills(token);
@@ -1206,7 +1211,11 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
       localStorage.setItem(TOKEN_STORAGE_KEY, data.token);
       setToken(data.token);
       setUser(data.user);
-      setSelectedModel(data.user.defaultModel || 'claude-sonnet-5-5');
+      setSelectedModel(data.user.defaultModel || 'claude-sonnet-5-6');
+      try {
+        const seenKey = `sheerit_claude_56_announced_v1:${data.user.id || data.user.username}`;
+        if (!localStorage.getItem(seenKey)) setShowClaude56Modal(true);
+      } catch {}
       setLoginPassword('');
       loadConversations(data.token);
       loadFolders(data.token);
@@ -5098,6 +5107,90 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
                   ))}
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+      {showClaude56Modal && user && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+          <div className={`relative w-full max-w-lg overflow-hidden rounded-3xl border shadow-2xl ${isDark ? 'bg-[#1f1e1b] border-[#3a3731] text-white' : 'bg-white border-stone-200 text-stone-900'}`}>
+            <div className="bg-gradient-to-r from-[#d97757] via-[#c96245] to-[#9b4dca] px-6 py-5 text-white">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/20 backdrop-blur">
+                    <Sparkles className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <span className="inline-block rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+                      Nueva actualización
+                    </span>
+                    <h2 className="mt-1 text-xl font-black leading-tight">¡Llegó Claude 5.6 a tu Workspace!</h2>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    try { localStorage.setItem(`sheerit_claude_56_announced_v1:${user.id || user.username}`, '1'); } catch {}
+                    setShowClaude56Modal(false);
+                  }}
+                  className="rounded-xl p-1.5 text-white/80 hover:bg-white/15 hover:text-white cursor-pointer"
+                  aria-label="Cerrar anuncio"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-4 px-6 py-5">
+              <p className={`text-sm leading-relaxed ${isDark ? 'text-stone-300' : 'text-stone-600'}`}>
+                Actualizamos tus modelos a la generación <strong>5.6</strong> sin costo adicional. Más inteligencia, mejor código y mayor rendimiento de tu saldo.
+              </p>
+
+              <div className="space-y-2.5">
+                <div className={`rounded-2xl border p-3.5 ${isDark ? 'border-[#d97757]/40 bg-[#d97757]/10' : 'border-orange-200 bg-orange-50/70'}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-extrabold">Claude Sonnet 5.6</span>
+                    <span className="rounded-full bg-[#d97757] px-2 py-0.5 text-[10px] font-bold text-white">Por defecto</span>
+                  </div>
+                  <p className={`mt-1 text-xs leading-relaxed ${isDark ? 'text-stone-300' : 'text-stone-600'}`}>
+                    Supera al antiguo <strong>Opus 5.5</strong> en código y razonamiento consumiendo <strong>la mitad de crédito por token</strong>.
+                  </p>
+                </div>
+
+                <div className={`rounded-2xl border p-3.5 ${isDark ? 'border-purple-500/35 bg-purple-500/10' : 'border-purple-200 bg-purple-50/70'}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-extrabold">Claude Opus 5.6</span>
+                    <span className="rounded-full bg-purple-600 px-2 py-0.5 text-[10px] font-bold text-white">Máxima potencia</span>
+                  </div>
+                  <p className={`mt-1 text-xs leading-relaxed ${isDark ? 'text-stone-300' : 'text-stone-600'}`}>
+                    Disponible en tu selector al <strong>mismo precio de antes</strong> para proyectos complejos, arquitectura y análisis profundo.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    try { localStorage.setItem(`sheerit_claude_56_announced_v1:${user.id || user.username}`, '1'); } catch {}
+                    setShowClaude56Modal(false);
+                  }}
+                  className={`rounded-xl px-4 py-2.5 text-xs font-bold cursor-pointer ${isDark ? 'bg-[#2c2a26] text-stone-300 hover:bg-[#36332d]' : 'bg-stone-100 text-stone-700 hover:bg-stone-200'}`}
+                >
+                  Entendido
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedModel('claude-sonnet-5-6');
+                    try { localStorage.setItem(`sheerit_claude_56_announced_v1:${user.id || user.username}`, '1'); } catch {}
+                    setShowClaude56Modal(false);
+                  }}
+                  className="rounded-xl bg-[#d97757] px-5 py-2.5 text-xs font-extrabold text-white shadow-lg shadow-[#d97757]/25 hover:bg-[#c86748] cursor-pointer"
+                >
+                  Probar Sonnet 5.6 ahora
+                </button>
+              </div>
             </div>
           </div>
         </div>
