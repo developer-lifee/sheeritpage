@@ -223,10 +223,13 @@ export const AnalyticsDashboard: React.FC = () => {
   const [loadingTraffic, setLoadingTraffic] = useState(false);
   const [selectedHeatmapPage, setSelectedHeatmapPage] = useState<string>('/');
   const [selectedDeviceFilter, setSelectedDeviceFilter] = useState<'all' | 'mobile' | 'desktop'>('all');
+  const [selectedVisitorFilter, setSelectedVisitorFilter] = useState<'all' | 'anonymous' | 'logged_in'>('all');
   const [heatmapClicks, setHeatmapClicks] = useState<ClickPoint[]>([]);
   const [heatmapMeta, setHeatmapMeta] = useState<{
     totalClicksInPeriod: number;
     deviceBreakdown: { mobile: number; desktop: number };
+    visitorBreakdown?: { anonymous: number; logged_in: number };
+    buyPlanClicks?: number;
     topElements: Array<{ element: string; total_clicks: number; mobile_clicks: number; desktop_clicks: number; is_dead_target: boolean; rage_bursts: number }>;
     rageClicks: Array<{ element: string; bursts: number }>;
     deadClickPct: number;
@@ -382,17 +385,19 @@ export const AnalyticsDashboard: React.FC = () => {
     }
   };
 
-  const fetchHeatmapClicks = async (page: string, device: string = 'all', tf = trafficTimeframe) => {
+  const fetchHeatmapClicks = async (page: string, device: string = 'all', tf = trafficTimeframe, visitor: string = selectedVisitorFilter) => {
     setLoadingHeatmap(true);
     const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
     try {
-      const res = await fetch(`${apiUrl}/api/admin/click-heatmap?page=${encodeURIComponent(page)}&device=${device}&timeframe=${tf}`);
+      const res = await fetch(`${apiUrl}/api/admin/click-heatmap?page=${encodeURIComponent(page)}&device=${device}&timeframe=${tf}&visitor=${visitor}`);
       const data = await res.json();
       setHeatmapClicks(data.clicks || []);
       if (typeof data.totalClicksInPeriod === 'number') {
         setHeatmapMeta({
           totalClicksInPeriod: data.totalClicksInPeriod,
           deviceBreakdown: data.deviceBreakdown || { mobile: 0, desktop: 0 },
+          visitorBreakdown: data.visitorBreakdown || { anonymous: 0, logged_in: 0 },
+          buyPlanClicks: Number(data.buyPlanClicks || 0),
           topElements: data.topElements || [],
           rageClicks: data.rageClicks || [],
           deadClickPct: Number(data.deadClickPct || 0)
@@ -657,12 +662,12 @@ export const AnalyticsDashboard: React.FC = () => {
   useEffect(() => {
     if (subTab === 'traffic') {
       fetchTrafficStats();
-      fetchHeatmapClicks(selectedHeatmapPage, selectedDeviceFilter);
+      fetchHeatmapClicks(selectedHeatmapPage, selectedDeviceFilter, trafficTimeframe, selectedVisitorFilter);
       fetchElementClicks();
       fetchPurchaseFunnel();
       fetchVideoExamplesStats();
     }
-  }, [subTab, selectedHeatmapPage, selectedDeviceFilter]);
+  }, [subTab, selectedHeatmapPage, selectedDeviceFilter, selectedVisitorFilter]);
 
   // Heatmap rendering logic
   useEffect(() => {
@@ -2249,7 +2254,7 @@ export const AnalyticsDashboard: React.FC = () => {
                         fetchElementClicks(newTf);
                         fetchPurchaseFunnel(newTf);
                         fetchVideoExamplesStats(newTf);
-                        fetchHeatmapClicks(selectedHeatmapPage, selectedDeviceFilter, newTf);
+                        fetchHeatmapClicks(selectedHeatmapPage, selectedDeviceFilter, newTf, selectedVisitorFilter);
                       }}
                       className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all ${
                         trafficTimeframe === t.id
@@ -2457,6 +2462,40 @@ export const AnalyticsDashboard: React.FC = () => {
                         </button>
                       </div>
 
+                      {/* Visitor Type Filter Buttons */}
+                      <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-750 p-1 rounded-xl">
+                        <button
+                          onClick={() => setSelectedVisitorFilter('all')}
+                          className={`px-2 py-1 text-[10px] font-bold rounded-lg transition-all ${
+                            selectedVisitorFilter === 'all'
+                              ? 'bg-slate-700 text-white shadow-sm'
+                              : 'text-gray-500 dark:text-gray-300 hover:text-gray-700'
+                          }`}
+                        >
+                          Todos
+                        </button>
+                        <button
+                          onClick={() => setSelectedVisitorFilter('anonymous')}
+                          className={`px-2 py-1 text-[10px] font-bold rounded-lg transition-all ${
+                            selectedVisitorFilter === 'anonymous'
+                              ? 'bg-emerald-600 text-white shadow-sm'
+                              : 'text-gray-500 dark:text-gray-300 hover:text-gray-700'
+                          }`}
+                        >
+                          Sin login
+                        </button>
+                        <button
+                          onClick={() => setSelectedVisitorFilter('logged_in')}
+                          className={`px-2 py-1 text-[10px] font-bold rounded-lg transition-all ${
+                            selectedVisitorFilter === 'logged_in'
+                              ? 'bg-indigo-600 text-white shadow-sm'
+                              : 'text-gray-500 dark:text-gray-300 hover:text-gray-700'
+                          }`}
+                        >
+                          Logueados
+                        </button>
+                      </div>
+
                       <select
                         value={selectedHeatmapPage}
                         onChange={(e) => setSelectedHeatmapPage(e.target.value)}
@@ -2504,13 +2543,17 @@ export const AnalyticsDashboard: React.FC = () => {
 
                   {heatmapMeta && (
                     <div className="pt-3 border-t dark:border-gray-700 space-y-3">
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
                         <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/50 border dark:border-gray-700">
                           <span className="text-[10px] font-bold text-gray-500 uppercase">Clics reales</span>
                           <div className="font-black text-gray-800 dark:text-white">{heatmapMeta.totalClicksInPeriod.toLocaleString()}</div>
                         </div>
+                        <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800">
+                          <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase">Comprar Plan</span>
+                          <div className="font-black text-emerald-700 dark:text-emerald-300">{(heatmapMeta.buyPlanClicks || 0).toLocaleString()}</div>
+                        </div>
                         <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/50 border dark:border-gray-700">
-                          <span className="text-[10px] font-bold text-gray-500 uppercase">Móvil / Escritorio</span>
+                          <span className="text-[10px] font-bold text-gray-500 uppercase">Móvil / PC</span>
                           <div className="font-black text-gray-800 dark:text-white">
                             {heatmapMeta.deviceBreakdown.mobile.toLocaleString()} / {heatmapMeta.deviceBreakdown.desktop.toLocaleString()}
                           </div>

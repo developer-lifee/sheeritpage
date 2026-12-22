@@ -802,6 +802,21 @@ function AppContent() {
         }
       }
 
+      const isAuthenticated = Boolean(
+        localStorage.getItem('ticket_agent_token') ||
+        localStorage.getItem('sheerit_claude_token_v1') ||
+        localStorage.getItem('sheerit_saas_bot_token') ||
+        localStorage.getItem('client_session_phone') ||
+        localStorage.getItem('sheerit_client_phone')
+      );
+
+      const explicitTrackEvent = interactiveEl.getAttribute('data-track-event');
+      const isBuyCta = explicitTrackEvent === 'click_buy_plan' || (
+        (tagName === 'button' || tagName === 'a' || interactiveEl.getAttribute('role') === 'button') &&
+        /\b(comprar|adquirir|suscribir|pagar|elegir plan|activar plan|quiero este plan|contratar)\b/i.test(text)
+      );
+      const eventType = isBuyCta ? 'click_buy_plan' : 'click';
+
       fetch(`${apiUrl}/api/public/track-click`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -811,7 +826,9 @@ function AppContent() {
           yPct,
           elementSelector: selector.substring(0, 100),
           screenWidth: window.innerWidth,
-          screenHeight: window.innerHeight
+          screenHeight: window.innerHeight,
+          isAuthenticated,
+          eventType
         })
       }).catch(err => console.warn('Failed to track click:', err));
     };
