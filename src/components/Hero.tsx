@@ -37,7 +37,8 @@ export function Hero({ onRandomCombo }: HeroProps) {
           <div className="mt-10 space-y-4 sm:space-y-0 sm:space-x-4 sm:flex sm:justify-center">
             <button 
               onClick={scrollToPlatforms}
-              className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-brand-primary bg-white hover:bg-gray-50 dark:bg-gray-900 dark:hover:bg-gray-800 transition-colors"
+              data-track-name="Hero: Explorar plataformas"
+              className="inline-flex items-center justify-center px-7 py-3.5 border border-transparent text-base font-bold rounded-xl text-brand-primary bg-white hover:bg-gray-50 dark:bg-gray-900 dark:hover:bg-gray-800 transition-all shadow-xl hover:scale-[1.02]"
             >
               <Play className="h-5 w-5 mr-2" />
               Explorar plataformas
@@ -46,12 +47,17 @@ export function Hero({ onRandomCombo }: HeroProps) {
             {/* Generate recommended combo based on high stock */}
             <button
               onClick={onRandomCombo}
-              className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-white bg-emerald-500 hover:bg-emerald-600 transition-colors shadow-lg gap-2"
+              data-track-name="Hero: Ver Combo Recomendado"
+              data-track-event="click_buy_plan"
+              className="inline-flex items-center justify-center px-7 py-3.5 border border-transparent text-base font-extrabold rounded-xl text-white bg-emerald-500 hover:bg-emerald-600 transition-all shadow-xl shadow-emerald-900/30 hover:scale-[1.02] gap-2"
             >
               <Sparkles className="h-5 w-5" />
               Ver Combo Recomendado 🔥
             </button>
           </div>
+          <p className="mt-4 text-xs sm:text-sm text-white/80">
+            Entrega inmediata por WhatsApp · Garantía total · Sin contratos
+          </p>
         </div>
       </div>
     </div>
