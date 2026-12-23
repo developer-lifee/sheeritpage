@@ -108,6 +108,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
   const [maskedKey, setMaskedKey] = useState<string | null>(null);
   const [keySource, setKeySource] = useState<string>('none');
   const [defaultModel, setDefaultModel] = useState('claude-sonnet-5-6');
+  const [usdToCop, setUsdToCop] = useState(3475);
   const [newApiKeyInput, setNewApiKeyInput] = useState('');
   const [showApiKeyInput, setShowApiKeyInput] = useState(false);
   const [savingKey, setSavingKey] = useState(false);
@@ -168,12 +169,12 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
     setCUsername('');
     setCPhone('');
     setCPassword(generateClientRandomPass(12));
-    setCPlanName('Prueba 48h ($8k créditos)');
+    setCPlanName('Prueba 48h ($7.3k créditos)');
     setCPrice(4000);
     setCDays(2);
     setCDailyLimit(120);
     setCMonthlyTokens(600000);
-    setCMonthlyBudgetUsd(1.90);
+    setCMonthlyBudgetUsd(2.10);
     setCMaxSessions(1);
     setCAllowedModels(
       models.length > 0
@@ -181,7 +182,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
         : ['claude-sonnet-5-6', 'claude-haiku-5-5', 'claude-opus-5-6', 'claude-fable-5-2']
     );
     setCCliEnabled(false);
-    setCNotes('Prueba 48h (pagó $4.000 · $8.000 COP en créditos, todos los modelos)');
+    setCNotes('Prueba 48h (pagó $4.000 · ~$7.300 COP en créditos, todos los modelos)');
     setCreateOpen(true);
   };
 
@@ -232,6 +233,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
         setMaskedKey(cfgData.maskedKey || null);
         setKeySource(cfgData.source || 'none');
         setDefaultModel(cfgData.defaultModel || 'claude-sonnet-5-6');
+        if (Number(cfgData.usdToCop) > 0) setUsdToCop(Math.round(Number(cfgData.usdToCop)));
         if (Array.isArray(cfgData.models)) setModels(cfgData.models);
       }
 
@@ -402,7 +404,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
     const resolvedMonth =
       u.monthly_budget_usd && u.monthly_budget_usd > 0
         ? u.monthly_budget_usd
-        : (u.monthly_price <= 60000 ? 24 : Number((u.monthly_price / 4200).toFixed(2)));
+        : (u.monthly_price <= 60000 ? 24 : Number((u.monthly_price / usdToCop).toFixed(2)));
     setEMonthlyBudgetUsd(resolvedMonth);
     setEWindow5hUsd(
       u.window_5h_budget_usd && u.window_5h_budget_usd > 0
@@ -906,7 +908,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
             <div className="flex items-center justify-between">
               <h3 className="text-base font-black text-gray-900 dark:text-white">
                 {createMode === 'trial'
-                  ? '🎁 Crear Prueba 48h ($8.000 COP en créditos)'
+                  ? '🎁 Crear Prueba 48h (~$7.300 COP en créditos)'
                   : 'Crear Usuario Claude Workspace'}
               </h3>
               <button type="button" onClick={() => setCreateOpen(false)} className={modalCloseBtnClass}>
@@ -973,7 +975,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
             <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 text-[11px] text-gray-600 dark:text-gray-300">
               <span>
                 {createMode === 'trial'
-                  ? `Preset: ${cDays} días · $${Math.round(cMonthlyBudgetUsd * 4200).toLocaleString('es-CO')} COP · ${cAllowedModels.length} modelos · CLI OFF`
+                  ? `Preset: ${cDays} días · $${Math.round(cMonthlyBudgetUsd * usdToCop).toLocaleString('es-CO')} COP · ${cAllowedModels.length} modelos · CLI OFF`
                   : `Preset: ${cDays} días · $${cPrice.toLocaleString('es-CO')} COP · ${cAllowedModels.length} modelos`}
               </span>
               <button
@@ -1007,7 +1009,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
                     const nextPrice = Math.max(0, parseInt(e.target.value, 10) || 0);
                     setCPrice(nextPrice);
                     if (nextPrice > 0) {
-                      setCMonthlyBudgetUsd(nextPrice <= 60000 ? 24 : Number((nextPrice / 4200).toFixed(2)));
+                      setCMonthlyBudgetUsd(nextPrice <= 60000 ? 24 : Number((nextPrice / usdToCop).toFixed(2)));
                     }
                   }}
                   className={modalInputClass}
@@ -1015,7 +1017,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
               </div>
               <div>
                 <label className={modalLabelClass}>
-                  Saldo (USD · ~${Math.round(cMonthlyBudgetUsd * 4200).toLocaleString('es-CO')} COP)
+                  Saldo (USD · ~${Math.round(cMonthlyBudgetUsd * usdToCop).toLocaleString('es-CO')} COP)
                 </label>
                 <input
                   type="number"
@@ -1138,7 +1140,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
                 {submittingCreate
                   ? 'Creando...'
                   : createMode === 'trial'
-                    ? 'Crear Prueba (48h · $8k)'
+                    ? 'Crear Prueba (48h · $7.3k)'
                     : 'Crear y Generar Acceso'}
               </button>
             </div>
@@ -1171,7 +1173,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
               </div>
               <div>
                 <label className={modalLabelClass}>
-                  Saldo (USD · ~${Math.round(eMonthlyBudgetUsd * 4200).toLocaleString('es-CO')} COP)
+                  Saldo (USD · ~${Math.round(eMonthlyBudgetUsd * usdToCop).toLocaleString('es-CO')} COP)
                 </label>
                 <input
                   type="number"
@@ -1203,7 +1205,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
                     const nextPrice = Math.max(0, parseInt(e.target.value, 10) || 0);
                     setEPrice(nextPrice);
                     if (nextPrice > 0) {
-                      setEMonthlyBudgetUsd(nextPrice <= 60000 ? 24 : Number((nextPrice / 4200).toFixed(2)));
+                      setEMonthlyBudgetUsd(nextPrice <= 60000 ? 24 : Number((nextPrice / usdToCop).toFixed(2)));
                     }
                   }}
                   className={modalInputClass}
@@ -1211,7 +1213,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
               </div>
               <div>
                 <label className={modalLabelClass}>
-                  Ventana 5h (USD · ~${Math.round(eWindow5hUsd * 4200).toLocaleString('es-CO')})
+                  Ventana 5h (USD · ~${Math.round(eWindow5hUsd * usdToCop).toLocaleString('es-CO')})
                 </label>
                 <input
                   type="number"
@@ -1224,7 +1226,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
               </div>
               <div>
                 <label className={modalLabelClass}>
-                  Ventana 7d (USD · ~${Math.round(eWindow7dUsd * 4200).toLocaleString('es-CO')})
+                  Ventana 7d (USD · ~${Math.round(eWindow7dUsd * usdToCop).toLocaleString('es-CO')})
                 </label>
                 <input
                   type="number"

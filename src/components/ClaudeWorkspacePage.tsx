@@ -2281,7 +2281,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   const dailyPct = user.quota.dailyLimit > 0
     ? Math.min(100, Math.round((user.quota.messagesToday / user.quota.dailyLimit) * 100))
     : 0;
-  const usdToCop = user.quota.usdToCop ?? 4200;
+  const usdToCop = user.quota.usdToCop ?? 3475;
   const monthlyBudgetUsd = user.quota.monthlyBudgetUsd ?? 24;
   const monthlyBudgetCop = user.quota.monthlyBudgetCop ?? 100800;
   const costMonthUsd = user.quota.costMonthUsd ?? 0;
