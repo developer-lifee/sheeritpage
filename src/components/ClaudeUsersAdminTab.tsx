@@ -159,22 +159,29 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
     setCreateOpen(true);
   };
 
+  const [showCreateAdvanced, setShowCreateAdvanced] = useState(false);
+
   const openCreateTrialModal = () => {
     setCreateMode('trial');
+    setShowCreateAdvanced(false);
     setCDisplayName('');
     setCUsername('');
     setCPhone('');
     setCPassword(generateClientRandomPass(12));
-    setCPlanName('Prueba Gratis 48h ($4k)');
-    setCPrice(0);
+    setCPlanName('Prueba 48h ($8k créditos)');
+    setCPrice(4000);
     setCDays(2);
-    setCDailyLimit(80);
-    setCMonthlyTokens(300000);
-    setCMonthlyBudgetUsd(0.95);
+    setCDailyLimit(120);
+    setCMonthlyTokens(600000);
+    setCMonthlyBudgetUsd(1.90);
     setCMaxSessions(1);
-    setCAllowedModels(['claude-sonnet-5-6', 'claude-haiku-5-5']);
+    setCAllowedModels(
+      models.length > 0
+        ? models.map((m) => m.id)
+        : ['claude-sonnet-5-6', 'claude-haiku-5-5', 'claude-opus-5-6', 'claude-fable-5-2']
+    );
     setCCliEnabled(false);
-    setCNotes('Prueba gratis 48h ($4.000 COP en créditos)');
+    setCNotes('Prueba 48h (pagó $4.000 · $8.000 COP en créditos, todos los modelos)');
     setCreateOpen(true);
   };
 
@@ -899,7 +906,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
             <div className="flex items-center justify-between">
               <h3 className="text-base font-black text-gray-900 dark:text-white">
                 {createMode === 'trial'
-                  ? '🎁 Crear Prueba Gratis ($4.000 COP · 48h)'
+                  ? '🎁 Crear Prueba 48h ($8.000 COP en créditos)'
                   : 'Crear Usuario Claude Workspace'}
               </h3>
               <button type="button" onClick={() => setCreateOpen(false)} className={modalCloseBtnClass}>
@@ -961,6 +968,26 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
                   </button>
                 </div>
               </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 text-[11px] text-gray-600 dark:text-gray-300">
+              <span>
+                {createMode === 'trial'
+                  ? `Preset: ${cDays} días · $${Math.round(cMonthlyBudgetUsd * 4200).toLocaleString('es-CO')} COP · ${cAllowedModels.length} modelos · CLI OFF`
+                  : `Preset: ${cDays} días · $${cPrice.toLocaleString('es-CO')} COP · ${cAllowedModels.length} modelos`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowCreateAdvanced((v) => !v)}
+                className="font-bold text-[#d97757] hover:underline whitespace-nowrap cursor-pointer"
+              >
+                {showCreateAdvanced ? 'Ocultar avanzadas ▲' : '⚙️ Opciones avanzadas ▼'}
+              </button>
+            </div>
+
+            {showCreateAdvanced && (
+            <div className="space-y-3 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
                 <label className={modalLabelClass}>Plan</label>
                 <input
@@ -1088,6 +1115,8 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
                 className={modalInputClass}
               />
             </div>
+            </div>
+            )}
 
             <div className="flex justify-end gap-2 pt-2">
               <button
@@ -1109,7 +1138,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
                 {submittingCreate
                   ? 'Creando...'
                   : createMode === 'trial'
-                    ? 'Crear Prueba ($4k · 48h)'
+                    ? 'Crear Prueba (48h · $8k)'
                     : 'Crear y Generar Acceso'}
               </button>
             </div>
