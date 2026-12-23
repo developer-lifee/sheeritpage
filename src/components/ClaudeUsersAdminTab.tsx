@@ -107,7 +107,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
   const [apiConfigured, setApiConfigured] = useState(false);
   const [maskedKey, setMaskedKey] = useState<string | null>(null);
   const [keySource, setKeySource] = useState<string>('none');
-  const [defaultModel, setDefaultModel] = useState('claude-sonnet-5-5');
+  const [defaultModel, setDefaultModel] = useState('claude-sonnet-5-6');
   const [newApiKeyInput, setNewApiKeyInput] = useState('');
   const [showApiKeyInput, setShowApiKeyInput] = useState(false);
   const [savingKey, setSavingKey] = useState(false);
@@ -133,7 +133,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
   const [cMonthlyBudgetUsd, setCMonthlyBudgetUsd] = useState(24);
   const [cMaxSessions, setCMaxSessions] = useState(2);
   const [cAllowedModels, setCAllowedModels] = useState<string[]>([
-    'claude-sonnet-5-5',
+    'claude-sonnet-5-6',
     'claude-haiku-5-5'
   ]);
   const [cCliEnabled, setCCliEnabled] = useState(true);
@@ -153,7 +153,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
     setCMonthlyTokens(2000000);
     setCMonthlyBudgetUsd(24);
     setCMaxSessions(2);
-    setCAllowedModels(['claude-sonnet-5-5', 'claude-haiku-5-5']);
+    setCAllowedModels(['claude-sonnet-5-6', 'claude-haiku-5-5']);
     setCCliEnabled(true);
     setCNotes('');
     setCreateOpen(true);
@@ -172,7 +172,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
     setCMonthlyTokens(300000);
     setCMonthlyBudgetUsd(0.95);
     setCMaxSessions(1);
-    setCAllowedModels(['claude-sonnet-5-5', 'claude-haiku-5-5']);
+    setCAllowedModels(['claude-sonnet-5-6', 'claude-haiku-5-5']);
     setCCliEnabled(false);
     setCNotes('Prueba gratis 48h ($4.000 COP en créditos)');
     setCreateOpen(true);
@@ -224,7 +224,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
         setApiConfigured(Boolean(cfgData.configured));
         setMaskedKey(cfgData.maskedKey || null);
         setKeySource(cfgData.source || 'none');
-        setDefaultModel(cfgData.defaultModel || 'claude-sonnet-5-5');
+        setDefaultModel(cfgData.defaultModel || 'claude-sonnet-5-6');
         if (Array.isArray(cfgData.models)) setModels(cfgData.models);
       }
 
@@ -631,7 +631,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
                 className="w-full px-3 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#d97757] [color-scheme:light] dark:[color-scheme:dark]"
               >
                 {(models.length > 0 ? models : [
-                  { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' },
+                  { id: 'claude-sonnet-5-6', name: 'Claude Sonnet 5.6' },
                   { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' },
                   { id: 'claude-opus-5-5', name: 'Claude Opus 5.5' },
                   { id: 'claude-fable-5-2', name: 'Claude Fable 5.2' }
