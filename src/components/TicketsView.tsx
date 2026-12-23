@@ -61,6 +61,12 @@ interface TicketsViewProps {
   onLogout: () => void;
 }
 
+interface ChatReaction {
+  emoji: string;
+  count: number;
+  fromMe?: boolean;
+}
+
 interface ChatMessage {
   id: string | null;
   body: string;
@@ -70,7 +76,10 @@ interface ChatMessage {
   hasMedia: boolean;
   mediaPath?: string | null;
   mediaMime?: string | null;
+  reactions?: ChatReaction[];
 }
+
+const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
 const COMMON_EMOJIS = ['🦈', '🟦', '🍃'];
 
@@ -1692,6 +1701,44 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
     }
   };
 
+  const handleReactMessage = async (messageId: string, emoji: string) => {
+    if (!messageId || String(messageId).startsWith('optimistic_') || String(messageId).startsWith('msg_')) return;
+    const apiUrl = getApiUrl();
+    // Si ya reaccionamos con el mismo emoji, lo quitamos (toggle)
+    const targetMsg = chatMessages.find(m => m.id === messageId);
+    const existingMy = (targetMsg?.reactions || []).find(r => r.fromMe);
+    const nextEmoji = existingMy?.emoji === emoji ? '' : emoji;
+
+    // Actualización optimista
+    setChatMessages(prev => prev.map(m => {
+      if (m.id !== messageId) return m;
+      const base = (m.reactions || []).map(r => r.fromMe ? { ...r, count: Math.max(0, r.count - 1), fromMe: false } : r).filter(r => r.count > 0);
+      if (nextEmoji) {
+        const idx = base.findIndex(r => r.emoji === nextEmoji);
+        if (idx >= 0) {
+          base[idx] = { ...base[idx], count: base[idx].count + 1, fromMe: true };
+        } else {
+          base.push({ emoji: nextEmoji, count: 1, fromMe: true });
+        }
+      }
+      return { ...m, reactions: base };
+    }));
+
+    try {
+      const res = await fetch(`${apiUrl}/api/admin/chat-messages/react`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messageId, emoji: nextEmoji })
+      });
+      const result = await res.json().catch(() => null);
+      if (!result || !result.success) {
+        fetchChatMessages(true);
+      }
+    } catch {
+      fetchChatMessages(true);
+    }
+  };
+
   const handleDeleteMessage = async (messageId: string) => {
     if (!window.confirm('¿Estás seguro de que deseas eliminar este mensaje de WhatsApp (para todos) y de la base de datos?')) return;
     const apiUrl = getApiUrl();
@@ -3056,7 +3103,42 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
                                 </button>
                               </div>
                             )}
+                            {Array.isArray(msg.reactions) && msg.reactions.length > 0 && (
+                              <div className={`mt-1 flex flex-wrap gap-1 ${isMe ? 'justify-end' : 'justify-start'}`}>
+                                {msg.reactions.map((r: ChatReaction) => (
+                                  <button
+                                    key={r.emoji}
+                                    type="button"
+                                    onClick={() => msg.id && handleReactMessage(msg.id, r.emoji)}
+                                    title={r.fromMe ? 'Quitar tu reacción' : 'Reaccionar igual'}
+                                    className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[11px] leading-none border transition-colors ${
+                                      r.fromMe
+                                        ? 'bg-emerald-50 dark:bg-emerald-900/40 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 font-bold'
+                                        : 'bg-white/80 dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200'
+                                    }`}
+                                  >
+                                    <span>{r.emoji}</span>
+                                    {r.count > 1 && <span className="text-[10px]">{r.count}</span>}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
                             <div className="flex items-center justify-end gap-2 mt-0.5 ml-auto">
+                              {!msg.failed && !msg.sending && msg.id && !String(msg.id).startsWith('optimistic_') && !String(msg.id).startsWith('msg_') && (
+                                <div className="flex items-center gap-0.5 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                                  {QUICK_REACTIONS.slice(0, 4).map(em => (
+                                    <button
+                                      key={em}
+                                      type="button"
+                                      onClick={() => handleReactMessage(msg.id!, em)}
+                                      title={`Reaccionar con ${em}`}
+                                      className="text-[11px] leading-none px-0.5 hover:scale-125 transition-transform cursor-pointer"
+                                    >
+                                      {em}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
                               {isMe && !msg.failed && !msg.sending && !String(msg.id || '').startsWith('optimistic_') && (
                                 <>
                                   <button
@@ -4632,10 +4714,26 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
       {/* Context Menu Overlay */}
       {contextMenu && (
         <div
-          className="fixed bg-white dark:bg-gray-800 border dark:border-gray-750 shadow-xl rounded-xl py-1 z-50 text-xs w-44"
+          className="fixed bg-white dark:bg-gray-800 border dark:border-gray-750 shadow-xl rounded-xl py-1 z-50 text-xs w-48"
           style={{ top: contextMenu.y, left: contextMenu.x }}
           onClick={(e) => e.stopPropagation()}
         >
+          <div className="flex items-center justify-between px-2 py-1.5 border-b dark:border-gray-750">
+            {QUICK_REACTIONS.map(em => (
+              <button
+                key={em}
+                type="button"
+                onClick={() => {
+                  handleReactMessage(contextMenu.messageId, em);
+                  setContextMenu(null);
+                }}
+                className="text-base leading-none p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700 hover:scale-125 transition-transform"
+                title={`Reaccionar con ${em}`}
+              >
+                {em}
+              </button>
+            ))}
+          </div>
           <button
             onClick={() => {
               handleDeleteMessage(contextMenu.messageId);
