@@ -544,7 +544,7 @@ export function AdminSupport({ agentEmail, agentName, adminPassword = '', onLogo
       icon: Bot,
       items: [
         { id: 'saas_bots', label: 'Bots SaaS (/mi-bot)', groupId: 'bots', kind: 'tab', tabId: 'saas_bots', icon: Bot, accentClass: 'text-teal-700 dark:text-teal-300 bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/30', keywords: ['saas', 'kromex', 'mi-bot', 'tickets saas', 'bugs', 'clientes saas', 'bot studio'] },
-        { id: 'claude_users', label: 'Claude Workspace ($60k)', groupId: 'bots', kind: 'tab', tabId: 'claude_users', icon: Sparkles, adminOnly: true, accentClass: 'text-[#d97757] bg-[#d97757]/10 hover:bg-[#d97757]/20 border border-[#d97757]/30', keywords: ['claude', 'workspace', '60k', 'usuarios', 'anthropic', 'api key'] },
+        { id: 'claude_users', label: 'Claude Workspace ($60k)', groupId: 'bots', kind: 'tab', tabId: 'claude_users', icon: Sparkles, accentClass: 'text-[#d97757] bg-[#d97757]/10 hover:bg-[#d97757]/20 border border-[#d97757]/30', keywords: ['claude', 'workspace', '60k', 'usuarios', 'anthropic', 'api key'] },
         { id: 'whatsapp', label: 'Conexión WhatsApp', groupId: 'bots', kind: 'tab', tabId: 'whatsapp', icon: Smartphone, adminOnly: true, keywords: ['qr', 'sesion', 'wwebjs', 'reconectar'] },
         { id: 'prompts', label: 'Prompts IA', groupId: 'bots', kind: 'tab', tabId: 'prompts', icon: Settings, adminOnly: true, keywords: ['ia', 'system prompt', 'gemini', 'deepseek', 'reglas'] },
         { id: 'rpa', label: 'RPA Automator', groupId: 'bots', kind: 'tab', tabId: 'rpa', icon: Cpu, keywords: ['scribe', 'puppeteer', 'recetas', 'automatizacion'] },
