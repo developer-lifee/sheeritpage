@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Manual Interactivo de Casos Borde — Sheerit 2027</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #111827;
+    --card: #1e293b;
+    --border: rgba(148,163,184,0.18);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #6366f1;
+    --accent-2: #14b8a6;
+    --danger: #ef4444;
+    --warn: #f59e0b;
+    --ok: #10b981;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: radial-gradient(circle at 15% 0%, #1e1b4b 0%, #0f172a 45%, #090e1a 100%);
+    color: var(--text);
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  .container { max-width: 1120px; margin: 0 auto; padding: 28px 18px 64px; }
+
+  /* Animations */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulseGlow {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(99,102,241,0.35); }
+    50% { box-shadow: 0 0 24px 2px rgba(20,184,166,0.28); }
+  }
+  .animate-in { animation: fadeUp 0.5s ease both; }
+
+  /* Hero */
+  .hero {
+    background: linear-gradient(135deg, rgba(49,46,129,0.92), rgba(15,23,42,0.94));
+    border: 1px solid rgba(129,140,248,0.3);
+    border-radius: 22px;
+    padding: 28px;
+    margin-bottom: 22px;
+    position: relative;
+    overflow: hidden;
+    animation: pulseGlow 6s ease-in-out infinite;
+  }
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(20,184,166,0.16); color: #5eead4;
+    border: 1px solid rgba(94,234,212,0.35);
+    padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  }
+  .hero h1 { font-size: clamp(24px, 3.6vw, 34px); margin: 12px 0 8px; letter-spacing: -0.5px; }
+  .hero p { color: #cbd5e1; margin: 0; max-width: 780px; font-size: 14.5px; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  .btn {
+    border: 1px solid var(--border); background: rgba(255,255,255,0.06); color: var(--text);
+    padding: 9px 15px; border-radius: 12px; font-size: 13px; font-weight: 700;
+    cursor: pointer; transition: all 0.2s ease; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { transform: translateY(-1px); background: rgba(255,255,255,0.12); }
+  .btn-primary { background: linear-gradient(135deg, #6366f1, #4f46e5); border-color: transparent; }
+  .btn-teal { background: linear-gradient(135deg, #0d9488, #14b8a6); border-color: transparent; }
+
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px; margin-top: 20px;
+  }
+  .kpi {
+    background: rgba(15,23,42,0.62); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px;
+  }
+  .kpi .num { font-size: 26px; font-weight: 900; color: #fff; }
+  .kpi .lbl { font-size: 11.5px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+
+  /* Note Carol */
+  .note-carol {
+    background: rgba(13,148,136,0.12); border: 1px solid rgba(94,234,212,0.3);
+    border-left: 5px solid #14b8a6; border-radius: 14px;
+    padding: 15px 18px; margin-bottom: 24px; font-size: 13.5px; color: #ccfbf1;
+  }
+
+  /* Nav Pills */
+  .nav {
+    position: sticky; top: 10px; z-index: 20;
+    display: flex; flex-wrap: wrap; gap: 8px;
+    background: rgba(15,23,42,0.88); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 14px;
+    padding: 8px; margin-bottom: 26px;
+  }
+  .nav a {
+    color: #cbd5e1; text-decoration: none; font-size: 12.5px; font-weight: 700;
+    padding: 7px 12px; border-radius: 10px; transition: background 0.18s;
+  }
+  .nav a:hover { background: rgba(99,102,241,0.22); color: #fff; }
+
+  section { margin-bottom: 34px; }
+  h2 { font-size: 20px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  .sub { color: var(--muted); font-size: 13px; margin: -6px 0 14px; }
+
+  /* Interactive Widgets Row */
+  .widgets { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; }
+  .widget {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 18px; padding: 18px;
+  }
+  .widget h3 { margin: 0 0 6px; font-size: 15px; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  label { display: block; font-size: 11px; color: var(--muted); font-weight: 700; margin-bottom: 4px; }
+  input, select, textarea {
+    width: 100%; background: #0f172a; color: #fff; border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 10px; font-size: 13px; font-family: inherit;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: #6366f1; }
+  .sim-result {
+    margin-top: 12px; background: #0f172a; border: 1px solid rgba(99,102,241,0.35);
+    border-radius: 12px; padding: 12px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .sim-result .big { font-size: 20px; font-weight: 900; color: #34d399; }
+
+  /* TOTP Live Widget */
+  .totp-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 30px; font-weight: 900; letter-spacing: 6px; color: #a5b4fc;
+    text-align: center; padding: 14px; background: #0f172a; border-radius: 12px;
+    border: 1px dashed rgba(129,140,248,0.45); margin: 12px 0 10px;
+  }
+  .totp-bar-bg { height: 10px; background: #0f172a; border-radius: 999px; overflow: hidden; }
+  .totp-bar { height: 100%; background: linear-gradient(90deg, #10b981, #f59e0b, #ef4444); transition: width 0.25s linear; }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; border-radius: 16px; border: 1px solid var(--border); background: var(--card); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 11px 12px; background: rgba(15,23,42,0.7); color: #cbd5e1; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.4px; }
+  td { padding: 10px 12px; border-top: 1px solid var(--border); vertical-align: top; }
+  tr:hover td { background: rgba(255,255,255,0.025); }
+
+  /* Badges */
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.3px; }
+  .b-red { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.35); }
+  .b-amber { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.35); }
+  .b-green { background: rgba(16,185,129,0.18); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.35); }
+  .b-indigo { background: rgba(99,102,241,0.2); color: #c7d2fe; border: 1px solid rgba(99,102,241,0.35); }
+
+  /* Bar Chart */
+  .chart { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 18px; display: grid; gap: 10px; }
+  .bar-row { display: grid; grid-template-columns: 230px 1fr 48px; align-items: center; gap: 12px; cursor: pointer; padding: 4px 6px; border-radius: 10px; transition: background 0.15s; }
+  .bar-row:hover { background: rgba(255,255,255,0.04); }
+  .bar-lbl { font-size: 12.5px; font-weight: 600; color: #e2e8f0; }
+  .bar-track { height: 14px; background: #0f172a; border-radius: 999px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; transition: width 1s cubic-bezier(0.22, 1, 0.36, 1); width: 0; }
+  .bar-val { font-size: 12.5px; font-weight: 800; text-align: right; color: #cbd5e1; }
+
+  /* Filter Bar */
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: center; }
+  .chip {
+    padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    border: 1px solid var(--border); background: var(--card); color: var(--muted); cursor: pointer; transition: 0.18s;
+  }
+  .chip.active, .chip:hover { background: #4f46e5; color: #fff; border-color: transparent; }
+  .search-input { max-width: 280px; }
+
+  /* Cards Grid */
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-top: 4px solid var(--accent); border-radius: 18px; padding: 18px;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+  }
+  .card:hover { transform: translateY(-3px); border-color: rgba(129,140,248,0.45); }
+  .card.risk-crit { border-top-color: var(--danger); }
+  .card.risk-high { border-top-color: var(--warn); }
+  .card.risk-ok { border-top-color: var(--ok); }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+  .card-title { font-size: 15px; font-weight: 800; margin: 0; }
+  .rule { font-size: 12.8px; margin: 7px 0; color: #dbeafe; }
+  .rule strong { color: #fff; }
+  .shot-slot {
+    margin-top: 12px; border: 1.5px dashed rgba(148,163,184,0.35); border-radius: 12px;
+    padding: 10px; text-align: center; font-size: 11.5px; color: var(--muted); cursor: pointer;
+    background: rgba(15,23,42,0.5); transition: 0.18s;
+  }
+  .shot-slot:hover { border-color: #14b8a6; color: #5eead4; }
+  .shot-slot img { max-width: 100%; border-radius: 8px; margin-top: 8px; display: block; }
+  .card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center; }
+  .btn-xs { padding: 4px 10px; font-size: 11.5px; border-radius: 8px; }
+  .edited-pill { background: rgba(20,184,166,0.18); color: #5eead4; border: 1px solid rgba(94,234,212,0.35); padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 800; }
+  .edit-form { display: grid; gap: 8px; margin-top: 8px; }
+  .edit-form textarea { resize: vertical; min-height: 54px; font-size: 12.5px; }
+
+  /* Checklists */
+  .checks-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+  .check-card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 18px; }
+  .check-item {
+    display: flex; align-items: flex-start; gap: 10px; padding: 8px 6px;
+    border-radius: 10px; cursor: pointer; font-size: 13px; color: #e2e8f0; transition: 0.15s;
+  }
+  .check-item:hover { background: rgba(255,255,255,0.04); }
+  .check-item input { width: 17px; height: 17px; margin-top: 2px; accent-color: #10b981; flex-shrink: 0; }
+  .check-item.done span { text-decoration: line-through; color: var(--muted); }
+  .prog-bg { height: 7px; background: #0f172a; border-radius: 999px; overflow: hidden; margin: 8px 0 12px; }
+  .prog-fill { height: 100%; background: linear-gradient(90deg, #14b8a6, #10b981); transition: width 0.3s ease; }
+
+  /* Notes */
+  .notes-box { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 18px; }
+  .note-item { background: #0f172a; border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-top: 10px; display: flex; justify-content: space-between; gap: 12px; }
+
+  @media (max-width: 680px) {
+    .bar-row { grid-template-columns: 140px 1fr 40px; }
+    .field-row { grid-template-columns: 1fr; }
+  }
+  @media print {
+    body { background: #fff; color: #111; }
+    .nav, .hero-actions, .filters, .shot-slot, .btn { display: none !important; }
+    .card, .widget, .check-card, .table-wrap, .chart, .notes-box { background: #fff; color: #111; border: 1px solid #ccc; break-inside: avoid; }
+    .rule, .check-item, td, th, .bar-lbl, .kpi .lbl, .sub { color: #222 !important; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header class="hero animate-in">
+    <span class="hero-badge">✨ Playbook Visual Interactivo · Sheerit 2027</span>
+    <h1>Manual de Casos Borde, Pantallazos y Checklists</h1>
+    <p>Complemento visual para unificar con <strong>wiki_sheerit_completa.docx</strong> — construido a partir de los <strong>180 casos reales</strong> resueltos (octubre – diciembre 2026). Incluye simuladores en vivo, espacio para pegar capturas de referencia y checklists interactivos.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="#tarjetas">🃏 Ver 22 tarjetas</a>
+      <a class="btn btn-teal" href="#simuladores">🧪 Probar simuladores</a>
+      <button class="btn" onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi"><div class="num" data-count="180">0</div><div class="lbl">Casos reales minados</div></div>
+      <div class="kpi"><div class="num" data-count="21">0</div><div class="lbl">Brechas vs Word anterior</div></div>
+      <div class="kpi"><div class="num" data-count="22">0</div><div class="lbl">Tarjetas editables</div></div>
+      <div class="kpi"><div class="num" data-count="3">0</div><div class="lbl">Checklists diarios</div></div>
+    </div>
+  </header>
+
+  <div class="note-carol animate-in">
+    <strong>Hola Carol 👋</strong> — En vez de un texto largo y plano, aquí tienes todo organizado en <strong>22 tarjetas editables</strong>, gráficas y dos simuladores rápidos.
+    Puedes <strong>editar cualquier tarjeta con tus palabras</strong>, agregar pantallazos reales (se guardan en tu navegador) y exportar todo junto (ediciones + notas) para dejarlo en el <strong>Heavy Ticket #27</strong> y unificarlo en el manual final y en el <strong>RAG interno</strong>.
+  </div>
+
+  <nav class="nav">
+    <a href="#brechas">📋 Qué falta vs Word anterior</a>
+    <a href="#mapa">📊 Mapa de 180 casos</a>
+    <a href="#simuladores">🧪 Simuladores</a>
+    <a href="#tarjetas">🃏 Tarjetas + Pantallazos</a>
+    <a href="#checklists">✅ Checklists diarios</a>
+    <a href="#notas">📝 Notas de Carol</a>
+  </nav>
+
+  <!-- BRECHAS -->
+  <section id="brechas">
+    <h2>📋 Qué falta en el Word anterior (<em>wiki_sheerit_completa.docx</em>)</h2>
+    <p class="sub">Comparación contra las 904 líneas y 22 secciones base del Word existente.</p>
+    <div class="filters">
+      <button class="chip active" onclick="filterGaps('all', this)">Todos (21)</button>
+      <button class="chip" onclick="filterGaps('NO ESTÁ', this)">No está (19)</button>
+      <button class="chip" onclick="filterGaps('PARCIAL', this)">Parcial (2)</button>
+    </div>
+    <div class="table-wrap">
+      <table id="gapsTable">
+        <thead>
+          <tr><th>Proceso / Tema</th><th>Estado</th><th>Qué agregar para unificar</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- MAPA VISUAL -->
+  <section id="mapa">
+    <h2>📊 Mapa visual de los 180 casos reales</h2>
+    <p class="sub">Haz clic en cualquier barra para filtrar la tarjeta correspondiente abajo.</p>
+    <div class="chart" id="chartContainer"></div>
+  </section>
+
+  <!-- SIMULADORES -->
+  <section id="simuladores">
+    <h2>🧪 Simuladores rápidos (para aprender viéndolo)</h2>
+    <div class="widgets">
+      <div class="widget">
+        <h3>💸 Simulador de Reembolso Multi-Mes</h3>
+        <p class="sub" style="margin:0 0 8px;">Escribe siempre los <strong>días USADOS</strong>, nunca los restantes.</p>
+        <div class="field-row">
+          <div>
+            <label>Valor pagado (COP)</label>
+            <input type="number" id="simVal" value="45000" min="0" oninput="calcRefund()" />
+          </div>
+          <div>
+            <label>Duración del plan</label>
+            <select id="simTotal" onchange="calcRefund()">
+              <option value="30">1 mes (30 días)</option>
+              <option value="60">2 meses (60 días)</option>
+              <option value="90" selected>3 meses (90 días)</option>
+              <option value="180">6 meses (180 días)</option>
+              <option value="365">12 meses (365 días)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-row">
+          <div>
+            <label>Días USADOS por el cliente</label>
+            <input type="number" id="simUsed" value="75" min="0" oninput="calcRefund()" />
+          </div>
+          <div style="display:flex;align-items:end;padding-bottom:6px;">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0;color:#e2e8f0;font-size:12.5px;">
+              <input type="checkbox" id="simFee" checked onchange="calcRefund()" style="width:16px;height:16px;accent-color:#10b981;" />
+              Descontar 4×1000 (0.4%)
+            </label>
+          </div>
+        </div>
+        <div class="sim-result">
+          <div>
+            <div style="font-size:11.5px;color:#94a3b8;">Días a devolver: <strong id="simLeft" style="color:#fff;">15 d</strong></div>
+            <div style="font-size:11px;color:#94a3b8;">Bruto: <span id="simGross">$7.500</span> · 4×1000: <span id="sim4x1000">-$30</span></div>
+          </div>
+          <div class="big" id="simNet">$7.470</div>
+        </div>
+      </div>
+
+      <div class="widget">
+        <h3>⏱️ Así funciona un código TOTP (30 seg)</h3>
+        <p class="sub" style="margin:0;">Cuando el cliente tarda mucho o copia el código de Gmail por error, vence al instante.</p>
+        <div class="totp-code" id="totpCode">482 910</div>
+        <div class="totp-bar-bg"><div class="totp-bar" id="totpBar" style="width:100%"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:#94a3b8;margin-top:8px;">
+          <span>Tiempo restante: <strong id="totpSec" style="color:#fff;">30s</strong></span>
+          <span id="totpHint" style="color:#34d399;font-weight:700;">Válido — copiar ya</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TARJETAS -->
+  <section id="tarjetas">
+    <h2>🃏 22 Tarjetas de Casos Borde (editables y con pantallazos)</h2>
+    <p class="sub">Haz clic en <strong>✏️ Editar</strong> en cualquier tarjeta para redactar el paso a paso a tu estilo. Tus cambios se guardan localmente y se incluyen al exportar para el Ticket #27.</p>
+    <div class="filters">
+      <input type="text" id="cardSearch" class="search-input" placeholder="🔍 Buscar caso (ej. E116, Bold, Claude, DIAN...)" oninput="renderCards()" />
+      <button class="chip active" onclick="filterRisk('all', this)">Todos</button>
+      <button class="chip" onclick="filterRisk('crit', this)">Crítico</button>
+      <button class="chip" onclick="filterRisk('high', this)">Alto</button>
+      <button class="chip" onclick="filterRisk('med', this)">Medio</button>
+      <button class="chip" onclick="filterRisk('ok', this)">Regla fija</button>
+      <button class="btn btn-xs btn-teal" onclick="copyAllForTicket(this)">📋 Copiar todo para Ticket #27</button>
+      <button class="btn btn-xs" onclick="exportAllForTicket()">📦 Exportar ediciones + notas (.txt)</button>
+    </div>
+    <div class="cards" id="cardsGrid"></div>
+  </section>
+
+  <!-- CHECKLISTS -->
+  <section id="checklists">
+    <h2>✅ 3 Checklists diarios interactivos</h2>
+    <p class="sub">Tu progreso se guarda automáticamente en el navegador. <button class="btn" style="padding:4px 10px;font-size:11.5px;margin-left:8px;" onclick="resetChecks()">Reiniciar checks</button></p>
+    <div class="checks-grid" id="checksGrid"></div>
+  </section>
+
+  <!-- NOTAS DE CAROL -->
+  <section id="notas">
+    <h2>📝 Notas y casos nuevos (Carol)</h2>
+    <p class="sub">Anota aquí cualquier truco con proveedores o caso que falte antes de unificar el manual final.</p>
+    <div class="notes-box">
+      <div class="field-row">
+        <div>
+          <label>Plataforma / Tema</label>
+          <input id="noteTopic" placeholder="Ej. Netflix Extra, Proveedor net, Disney..." />
+        </div>
+        <div>
+          <label>Cuándo ocurre</label>
+          <input id="noteWhen" placeholder="Ej. Cuando el cliente cambia de TV..." />
+        </div>
+      </div>
+      <div style="margin-top:10px;">
+        <label>Cómo se resuelve hoy (paso a paso)</label>
+        <textarea id="noteHow" rows="2" placeholder="Escribe los pasos claros..."></textarea>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+        <button class="btn btn-teal" onclick="addNote()">➕ Guardar nota</button>
+        <button class="btn" onclick="exportNotes()">📥 Descargar solo notas (.txt)</button>
+        <button class="btn btn-primary" onclick="exportAllForTicket()">📦 Exportar ediciones + notas (.txt)</button>
+        <button class="btn" onclick="copyAllForTicket(this)">📋 Copiar todo para Ticket #27</button>
+      </div>
+      <div id="notesList"></div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+const GAPS = [
+  ['Reembolsos multi-mes y 4×1000', 'NO ESTÁ', 'Selector de duración (30/60/90/180/365 días), escribir días USADOS (no restantes), 4×1000 y confirmación previa.'],
+  ['Ventas Web / Bold (LNK_*)', 'NO ESTÁ', 'Conciliar pagos de la web, links LNK_* >3 días y cuándo aprobar si Bold dice PAID.'],
+  ['Cortes voluntarios (Por cortar vs Cortado)', 'NO ESTÁ', 'Diferenciar aviso de no renovación vs corte ejecutado. Casilla virgen (""), nunca escribir "libre".'],
+  ['Canal Errors bot + prueba obligatoria', 'NO ESTÁ', 'Reportar bugs solo en Errors bot con captura y teléfono. Tras un fix, hacer Ctrl+Shift+R y probar el flujo.'],
+  ['Comprobantes Bre-B, modo oscuro y abonos', 'NO ESTÁ', 'Validar en Gmail Match si el OCR rechaza pagos reales y sumar abonos parciales (saldo faltante).'],
+  ['Códigos TOTP (30 seg) vs Gmail', 'PARCIAL', 'El Word habla de semillas, pero falta explicar que el código TOTP vence cada 30 s y cómo distinguir pantalla de Gmail.'],
+  ['Tiers exactos Claude / ChatGPT / precios', 'PARCIAL', 'Falta tabla de precios y regla crítica de no cruzar ChatGPT normal con Plus (4x/6x), Apple One 6m ($123k), YouTube ($15k), Spotify ($10k).'],
+  ['Renovaciones múltiples y envíos por #fila', 'NO ESTÁ', 'Verificar cada #fila si el cliente tiene varias cuentas iguales y usar selección exacta en masivos.'],
+  ['Checklists diarios (Apertura / Cierre)', 'NO ESTÁ', 'Rutina rápida de inicio, antes de cerrar un pago/reembolso y cierre de jornada.'],
+  ['Agenda semanal (7 días) y cambios < 24 h', 'NO ESTÁ', 'Registro autónomo de franjas con 7 días de anticipación y notificación de reprogramaciones < 24 h.'],
+  ['Bloqueo antifraude Netflix Extra y Pines PSE/Nequi', 'NO ESTÁ', 'No quemar 3–4 tarjetas seguidas (bloquea 24h), guión de soporte, uso de pines $20k/$50k por PSE/Nequi, cuenta temporal o reembolso 24h.'],
+  ['Bloqueos masivos en Spotify (plan familiar)', 'NO ESTÁ', 'Protocolo cuando Spotify bloquea ingresos: cuándo tercerizar con NET, ofrecer saldo a favor sin 4×1.000 o reembolsar.'],
+  ['Baneo matriz YouTube y límite de 1 cambio/año', 'NO ESTÁ', 'Reembolso proporcional si agotó el único cambio de grupo familiar; devolución total menos 4×1.000 si rechaza formulario recién activado.'],
+  ['Claude Workspace ($60k) y Prueba 48h ($4k)', 'NO ESTÁ', 'Creación en panel ($2.10 USD / ~$7.300 COP, 4 modelos + CLI ON), seguimiento si lleva 0 mensajes y tope de 8–9 usuarios por cuenta.'],
+  ['Apple One: corte inmediato vs Usuarios Apple', 'NO ESTÁ', 'Cortar de inmediato en el panel para no regalar/descontar días y dejar aviso en el grupo Usuarios Apple o concesión.'],
+  ['Deudores vs Cliente que vuelve semanas después', 'NO ESTÁ', '2–4 días tras vencimiento: cobrar días de gracia; semanas después: tratar como compra nueva sin arrastrar deuda vieja.'],
+  ['Facturación Electrónica (DIAN — PDF + XML)', 'NO ESTÁ', 'Datos fiscales requeridos, guía del portal DIAN y envío de archivos PDF + XML (escalar emisión a Esteban).'],
+  ['Reglas de cobro personalizadas (custom_billing_rules)', 'NO ESTÁ', 'Clientes con fecha fija unificada o tarifa especial; validar siempre en el panel antes de cobrar o cortar.'],
+  ['Proveedores, renovaciones y reclasificación', 'NO ESTÁ', 'Reclasificar plataforma en Contabilidad sin perder Gmail Match, promos escalonadas (ej. Disney) y no usar tarjeta personal sin OK.'],
+  ['Reglas internas: fallos de pago y alianzas', 'NO ESTÁ', 'Primero reportar fallo en Errors bot con captura antes de ajustar fecha si urge; escalar reuniones de agencias/SaaS a Meet con Esteban.'],
+  ['Plataformas nuevas y limpieza de seguridad', 'NO ESTÁ', 'Faltan secciones para VIX, Gemini Ultra, Claude x2/Max/Ultra, ChatGPT Plus 4x/6x y Apple Owner. Censurar credenciales en texto plano.']
+];
+
+const CHART = [
+  { label: 'Códigos OTP / 2FA / TOTP / Hogar', val: 39, color: '#6366f1', q: 'OTP' },
+  { label: 'Otros casos borde (E116, IPTV, etc.)', val: 46, color: '#8b5cf6', q: 'E116' },
+  { label: 'Renovaciones / #fila / Precios', val: 27, color: '#f59e0b', q: 'fila' },
+  { label: 'IA (Claude/GPT/Gemini) y especiales', val: 20, color: '#ec4899', q: 'Claude' },
+  { label: 'Comprobantes OCR / Bre-B', val: 18, color: '#ef4444', q: 'OCR' },
+  { label: 'Bot en silencio / Ciphertext', val: 15, color: '#14b8a6', q: 'silencio' },
+  { label: 'Panel Tickets / Historial', val: 6, color: '#3b82f6', q: 'Tickets' },
+  { label: 'Cortes / No renueva', val: 4, color: '#f97316', q: 'cortar' },
+  { label: 'Envío masivo / Ventas Web Bold', val: 4, color: '#eab308', q: 'Bold' },
+  { label: 'Reembolsos multi-mes', val: 1, color: '#dc2626', q: 'Reembolso' }
+];
+
+const CARDS = [
+  { id: 'c1', risk: 'crit', badge: 'CRÍTICO', title: '1. Reembolsos multi-mes y garantías', when: 'Cliente pagó 2, 3, 6 o 12 meses y pide devolución proporcional, o hubo error al registrar el monto.', doTxt: 'En Contabilidad → Reembolsos, validar contra validated_payments_log, elegir duración total (30/60/90/180/365d) y escribir días USADOS. Regla fija: cobrar SIEMPRE 4×1.000 en transferencia bancaria y ofrecer al cliente dejar el dinero como saldo a favor para no perder ese costo. Si se digitó mal un monto, usar el botón Editar.', noTxt: 'No calcularlo a mano en el grupo, no asumir siempre 30 días, no omitir el 4×1.000 ni crear un reembolso duplicado.', esc: 'Siempre confirmar el monto final con Esteban antes de transferir.' },
+  { id: 'c2', risk: 'high', badge: '18 casos', title: '2. Comprobantes OCR, modo oscuro, Bre-B y abonos', when: 'Bot rechaza Bancolombia oscuro / DaviPlata / Nequi Bre-B, confunde correo con pago o no suma saldo faltante.', doTxt: 'Confirmar en Gmail Match / Bre-B fecha y valor real. Si es abono faltante, sumar ambos y renovar 1 sola vez.', noTxt: 'No aprobar comprobantes vencidos ni duplicar registros manuales en flujo de caja.', esc: 'No aparece en Gmail Match, duda de referencia repetida o monto atípico.' },
+  { id: 'c3', risk: 'med', badge: '39 casos', title: '3. Códigos OTP / 2FA / TOTP (30 s) y Hogar', when: 'Cliente dice que el código no sirve o el bot confunde captura de credenciales con código.', doTxt: 'Confirmar si pide Gmail o app de autenticación. Recordar que el TOTP dura 30 s: refrescar y copiar al instante.', noTxt: 'No enviar códigos de IPTV (no usa OTP) ni responder código ante foto de pago.', esc: 'Semilla TOTP falla 2+ veces seguidas o se perdió acceso 2FA maestro.' },
+  { id: 'c4', risk: 'high', badge: '27 casos', title: '4. Renovaciones múltiples, #fila y Crunchyroll', when: 'Cliente tiene 2–3 cuentas iguales y solo se actualiza una, o no aparecen correos de CRUNCHY ROLL.', doTxt: 'Confirmar por #fila exacta en Base de Datos que todas las filas pagadas tengan fecha nueva.', noTxt: 'No dar por hecha una renovación sin revisar la tabla.', esc: 'Se renovó fila equivocada o quedó egreso duplicado.' },
+  { id: 'c5', risk: 'crit', badge: '20 casos', title: '5. Tiers de IA (Claude / ChatGPT), Apple TV y precios', when: 'Cruce entre ChatGPT normal y Plus 4x/6x, precios de Claude desfasados o cobro errado.', doTxt: 'Claude: Pro $20k · x2 $35k · Personal $60k ($120k créditos) · Max $130k · Ultra $200k. Spotify $10k · YT $15k · Apple One 6m $123k.', noTxt: 'Prohibido asignar ChatGPT Plus 4x/6x a compra normal. Verificar Platzi compartida vs personal.', esc: 'Sin stock en tiers altos o límite en Claude Workspace.' },
+  { id: 'c6', risk: 'med', badge: '4 casos', title: '6. Cortes voluntarios: Por cortar vs Cortado', when: 'Cliente avisa que no renovará una o varias plataformas (ej. HBO + Netflix).', doTxt: 'Marcar "🚫 Por cortar" mientras esté pendiente. Al cortar, usar Cortar servicio dejando casilla virgen ("").', noTxt: 'Nunca escribir "libre" en el campo Nombre.', esc: 'Pide cancelar antes de vencerse y exige devolución.' },
+  { id: 'c7', risk: 'high', badge: 'Bold / Web', title: '7. Ventas Web (Bold / LNK_*) sin entregar', when: 'Aparece en contabilidad pero no en Ventas Web, o comprobante LNK_* >3 días.', doTxt: 'Revisar Ventas Web → Pendientes y validar estado PAID/APPROVED en Bold.', noTxt: 'No crear venta manual si ya está en cola web.', esc: 'Cobro doble o webhook de Bold sin reflejar pago.' },
+  { id: 'c8', risk: 'crit', badge: 'Envío masivo', title: '8. Envío masivo y selección exacta', when: 'Se selecciona 1 fila y le llegan todas las cuentas, o Netflix se entrega sin operador.', doTxt: 'Revisar checkbox por #fila exacta. En Netflix nueva, confirmar operador/ubicación primero.', noTxt: 'No enviar masivos con filtros amplios sin vista previa.', esc: 'Se enviaron credenciales a un tercero (cambio de clave ya).' },
+  { id: 'c9', risk: 'med', badge: '15 casos', title: '9. Bot en silencio / Ciphertext', when: 'Tras un masivo el bot deja de contestar o un estado viejo bloquea códigos.', doTxt: 'Atender manualmente, revisar si el ticket quedó abierto y reportar con captura en Errors bot.', noTxt: 'No reiniciar PM2 por cuenta propia.', esc: 'Varios clientes seguidos sin respuesta (posible caída).' },
+  { id: 'c10', risk: 'med', badge: '46 casos', title: '10. Otros casos borde (E116, IPTV, SaaS, Tickets)', when: 'Error Netflix Extra E116, link Crunchyroll, IPTV sin URL, pago bot SaaS confundido.', doTxt: 'E116: verificar pago y reenviar invitación. IPTV: siempre enviar URL. Tickets: buscar con espacios o +57.', noTxt: 'No cerrar tickets en lote al final del día ni confundir bot SaaS con streaming.', esc: 'Dudas de proveedor externo o fallas de portal.' },
+  { id: 'c11', risk: 'ok', badge: 'REGLA FIJA', title: '11. Errors bot + Verificación post-fix', when: 'Cualquier bug técnico o visual del panel/bot.', doTxt: 'Reportar SIEMPRE en Errors bot con captura + teléfono. Al salir "SOLUCIÓN IMPLEMENTADA", hacer Ctrl+Shift+R y probar.', noTxt: 'No reportar bugs solo en Junta o reembolsos.', esc: 'Si sigue fallando tras la prueba post-fix, responder con nueva captura.' },
+  { id: 'c12', risk: 'crit', badge: 'Netflix Extra', title: '12. Bloqueo antifraude Netflix Extra y Pines PSE/Nequi', when: 'Netflix rechaza todas las tarjetas ("actualice método de pago") por múltiples intentos o bloqueo antifraude al comprar/renovar Miembro Extra.', doTxt: 'Detener intentos de tarjeta de inmediato (el bloqueo dura ~24h). Usar el guión de soporte antifraude de Netflix; si no libera, comprar pines de regalo de $20k/$50k por PSE/Nequi. Mientras se resuelve, ofrecer cuenta normal temporal o reembolso con SLA de 24h.', noTxt: 'No quemar 3–4 tarjetas seguidas en la misma cuenta ni prometer activación inmediata sin validar pago.', esc: 'Autorización para compra de pines PSE/Nequi, nueva tarjeta o confirmación de reembolso.' },
+  { id: 'c13', risk: 'high', badge: 'Spotify', title: '13. Bloqueos masivos en Spotify (plan familiar)', when: 'Spotify bloquea el ingreso a invitaciones o cuentas del plan familiar y el cliente no puede activar su cupo.', doTxt: 'Verificar si NET tiene stock disponible para tercerizar. Si no hay solución rápida, ofrecer al cliente saldo a favor (sin cobro de 4×1.000) para otra plataforma o iniciar proceso de reembolso.', noTxt: 'No insistir con invitaciones repetidas en la misma cuenta bloqueada ni prometer fecha exacta de desbloqueo de Spotify.', esc: 'Decisión de tercerizar con NET en lote o reembolso masivo si afecta varias cuentas.' },
+  { id: 'c14', risk: 'high', badge: 'YouTube', title: '14. Baneo cuenta matriz YouTube y límite de 1 cambio/año', when: 'Google banea la cuenta matriz de YouTube y el cliente ya usó su único cambio de grupo familiar permitido, o rechaza llenar el formulario de soporte recién activado.', doTxt: 'Si no tiene otro correo para unirse a un nuevo grupo y ya agotó su único cambio: calcular reembolso proporcional multi-mes (días usados en Contabilidad → Reembolsos). Si recién activado se niega a llenar el formulario de soporte: devolución total menos 4×1.000.', noTxt: 'No forzar múltiples reintentos en el mismo correo ni asumir 30 días cuando pagó plan multi-mes.', esc: 'Confirmar monto final y aprobación antes de transferir cualquier reembolso.' },
+  { id: 'c15', risk: 'crit', badge: 'Claude $60k', title: '15. Claude Workspace ($60k) y Prueba 48h ($4k)', when: 'Cliente compra plan Claude Workspace ($60k) o solicita prueba de 48h ($4k).', doTxt: 'Crear desde la pestaña Claude Workspace ($60k). La prueba de 48h sale precargada con $2.10 USD (~$7.300 COP), los 4 modelos activos y CLI ON por defecto. Hacer seguimiento si el usuario lleva 0 mensajes para confirmar que pudo entrar.', noTxt: 'No bajar el saldo de prueba ni desactivar CLI/modelos sin instrucción. No superar el tope de 8–9 usuarios por cuenta personal para evitar sobreventa.', esc: 'Aumento de cupo, recargas extra o dudas técnicas del puente CLI.' },
+  { id: 'c16', risk: 'med', badge: 'Apple One', title: '16. Apple One: corte inmediato en panel vs Usuarios Apple', when: 'Un cliente de Apple One se retira o solicita no renovar.', doTxt: 'Cortar de inmediato en la página/panel para que no siga sumando días ni se regalen días extra. Dejar el aviso de corte en el grupo Usuarios Apple o directamente con la concesión correspondiente (ej. munardaza / induavila).', noTxt: 'No esperar días para cortar en el panel ni olvidar notificar al dueño de la concesión.', esc: 'Si la concesión no responde o hay cobro pendiente por días adicionales.' },
+  { id: 'c17', risk: 'med', badge: 'Deudores', title: '17. Deudores vs Cliente que vuelve semanas después', when: 'Un cliente que fue cortado regresa a pagar o pide volver a contratar el servicio.', doTxt: 'Diferenciar: si vuelve a los 2–4 días del vencimiento, cobrar los días de gracia que sí usó (mismo ciclo). Si regresa semanas después, registrarlo como compra nueva con fecha de hoy + 1 mes.', noTxt: 'No arrastrar ni cobrar deudas viejas de un corte pasado a una compra nueva.', esc: 'Dudas sobre cuántos días usó antes del corte o acuerdos previos con el cliente.' },
+  { id: 'c18', risk: 'med', badge: 'DIAN', title: '18. Facturación Electrónica (DIAN — PDF + XML)', when: 'Un cliente empresarial o particular solicita factura electrónica oficial por su compra.', doTxt: 'Pedir datos fiscales completos (nombre/razón social, NIT o cédula, correo de facturación). Cuando Esteban emita la factura, enviar siempre ambos archivos (PDF + XML) y la guía de acceso al portal DIAN.', noTxt: 'No enviar solo el PDF ni inventar datos tributarios faltantes.', esc: 'La emisión de la factura electrónica en el portal DIAN siempre se escala a Esteban.' },
+  { id: 'c19', risk: 'med', badge: 'Cobros VIP', title: '19. Reglas de cobro personalizadas (custom_billing_rules)', when: 'Clientes con fecha fija unificada (ej. día 1, 11, 25 o 26) o tarifa especial distinta al catálogo.', doTxt: 'Antes de cobrar manualmente o aplicar un corte, validar en el panel si el cliente tiene regla personalizada activa (custom_billing_rules) para respetar su fecha y monto acordado.', noTxt: 'No cobrar tarifa estándar ni cortar por fecha distinta a la regla especial del cliente.', esc: 'Solicitudes de crear, cambiar o eliminar una tarifa especial o fecha unificada.' },
+  { id: 'c20', risk: 'high', badge: 'Proveedores', title: '20. Proveedores, renovaciones y reclasificación', when: 'Se renueva una cuenta matriz con plataforma mal detectada, promo escalonada (ej. Disney 1er mes $54.900 y luego $27k) o problemas con medio de pago.', doTxt: 'Usar la opción de reclasificar plataforma en Contabilidad (ej. AMAZON → DISNEY) para no perder el Gmail Match real del banco. Documentar promociones escalonadas en notas de la renovación.', noTxt: 'Nunca pagar renovaciones con tarjeta personal de la asesora sin autorización expresa de Esteban ni borrar el Gmail Match.', esc: 'Falta de tarjeta/fondo para renovar, precios atípicos de proveedor o cargos dobles.' },
+  { id: 'c21', risk: 'med', badge: 'Equipo', title: '21. Reglas internas: agenda <24h, fallos de pago y alianzas', when: 'Necesitas cambiar un turno cercano, el bot falla al validar un pago o llega un contacto de agencia/alianza comercial.', doTxt: 'Cambios de agenda con menos de 24h requieren confirmación de Esteban. Si el bot falla al validar/renovar un pago: 1) reportar primero en Errors bot con captura; 2) si urge, ajustar fecha dejando constancia. Reuniones comerciales/agencias/bot SaaS se agendan en Google Meet con Esteban.', noTxt: 'No borrar turnos <24h sin aviso, no ocultar fallos del bot arreglándolos en silencio ni negociar alianzas sin Esteban.', esc: 'Aprobación de cambios de horario <24h y reuniones comerciales/técnicas con agencias.' },
+  { id: 'c22', risk: 'med', badge: 'Catálogo', title: '22. Plataformas nuevas sin sección en Word y limpieza de seguridad', when: 'Consultas de VIX, Gemini Ultra, Claude Pro x2/Max/Ultra, ChatGPT Plus 4x/6x o Apple Owner, o al compartir documentación.', doTxt: 'Verificar tier exacto, disponibilidad y reglas en el panel antes de entregar. Al documentar procesos para el manual o RAG interno, censurar siempre contraseñas, API keys, tarjetas y credenciales de proveedores (ej. no dejar accesos de spotinetshop en texto plano).', noTxt: 'Nunca pegar contraseñas reales, CVCs, claves de proveedores ni capturas de tarjetas sin censura en PDFs/HTMLs compartidos.', esc: 'Dudas de precios o alta de nuevas plataformas sin guía oficial.' }
+];
+
+const CHECKLISTS = [
+  { key: 'open', title: '☀️ Apertura (10 min)', items: [
+    'Confirmar que WhatsApp y sheerit.co responden normal.',
+    'Revisar Alertas Cuentas (vencidas / caídas de hoy).',
+    'Revisar Tickets pendientes de ayer.',
+    'Revisar Ventas Web pendientes sin entregar.',
+    'Confirmar stock en Netflix, Disney, HBO, Crunchyroll y Spotify.'
+  ]},
+  { key: 'close_case', title: '✅ Antes de cerrar pago / reembolso', items: [
+    'Confirmé plataforma, tier exacto y #fila.',
+    'Validé el pago en Gmail Match / Bre-B / Bold (sin duplicado).',
+    'Si es corte: Por cortar vs Cortado (sin escribir "libre").',
+    'Si es reembolso: duración total + días usados + OK de Esteban.',
+    'Si viene de un fix web: hice Ctrl+Shift+R y probé el flujo.'
+  ]},
+  { key: 'end', title: '🌙 Cierre del día (10 min)', items: [
+    'Tickets atendidos cerrados a tiempo (no en lote).',
+    'Cortes del día ejecutados o con nota para mañana.',
+    'Bugs del día reportados con captura en Errors bot.',
+    'Cambios de agenda (< 24 h / próxima semana) en Pagos y Agenda.',
+    'Casos borde nuevos anotados abajo para el manual.'
+  ]}
+];
+
+let currentRisk = 'all';
+let editingCardId = null;
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+function loadCardEdits() {
+  try { return JSON.parse(localStorage.getItem('sheerit_playbook_card_edits') || '{}'); } catch { return {}; }
+}
+function saveCardEdits(edits) {
+  localStorage.setItem('sheerit_playbook_card_edits', JSON.stringify(edits));
+}
+function getEffectiveCard(c) {
+  const ed = loadCardEdits()[c.id];
+  return ed ? { ...c, ...ed, _edited: true } : { ...c, _edited: false };
+}
+function startEditCard(cardId) {
+  editingCardId = cardId;
+  renderCards();
+}
+function cancelEditCard() {
+  editingCardId = null;
+  renderCards();
+}
+function saveEditCard(cardId) {
+  const when = document.getElementById(`ed_when_${cardId}`).value.trim();
+  const doTxt = document.getElementById(`ed_do_${cardId}`).value.trim();
+  const noTxt = document.getElementById(`ed_no_${cardId}`).value.trim();
+  const esc = document.getElementById(`ed_esc_${cardId}`).value.trim();
+  const base = CARDS.find(x => x.id === cardId);
+  if (!base) return;
+  const edits = loadCardEdits();
+  edits[cardId] = {
+    when: when || base.when,
+    doTxt: doTxt || base.doTxt,
+    noTxt: noTxt || base.noTxt,
+    esc: esc || base.esc
+  };
+  saveCardEdits(edits);
+  editingCardId = null;
+  renderCards();
+}
+function restoreCard(cardId) {
+  const edits = loadCardEdits();
+  delete edits[cardId];
+  saveCardEdits(edits);
+  if (editingCardId === cardId) editingCardId = null;
+  renderCards();
+}
+
+function animateCounters() {
+  document.querySelectorAll('.num[data-count]').forEach(el => {
+    const target = Number(el.dataset.count);
+    let cur = 0;
+    const step = Math.max(1, Math.ceil(target / 30));
+    const timer = setInterval(() => {
+      cur = Math.min(target, cur + step);
+      el.textContent = cur;
+      if (cur >= target) clearInterval(timer);
+    }, 22);
+  });
+}
+
+function renderGaps(filter = 'all') {
+  const tb = document.querySelector('#gapsTable tbody');
+  tb.innerHTML = GAPS
+    .filter(g => filter === 'all' || g[1] === filter)
+    .map(g => `<tr>
+      <td><strong>${g[0]}</strong></td>
+      <td><span class="badge ${g[1] === 'NO ESTÁ' ? 'b-red' : 'b-amber'}">${g[1]}</span></td>
+      <td>${g[2]}</td>
+    </tr>`).join('');
+}
+function filterGaps(f, btn) {
+  btn.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  renderGaps(f);
+}
+
+function renderChart() {
+  const max = Math.max(...CHART.map(c => c.val));
+  const box = document.getElementById('chartContainer');
+  box.innerHTML = CHART.map((c, i) => `
+    <div class="bar-row" onclick="jumpToCard('${c.q}')">
+      <div class="bar-lbl">${c.label}</div>
+      <div class="bar-track"><div class="bar-fill" data-w="${(c.val / max) * 100}" style="background:${c.color}"></div></div>
+      <div class="bar-val">${c.val}</div>
+    </div>
+  `).join('');
+  setTimeout(() => {
+    document.querySelectorAll('.bar-fill').forEach(el => { el.style.width = el.dataset.w + '%'; });
+  }, 120);
+}
+function jumpToCard(q) {
+  document.getElementById('cardSearch').value = q;
+  renderCards();
+  document.getElementById('tarjetas').scrollIntoView({ behavior: 'smooth' });
+}
+
+function calcRefund() {
+  const val = Math.max(0, Number(document.getElementById('simVal').value) || 0);
+  const total = Math.max(1, Number(document.getElementById('simTotal').value) || 30);
+  const used = Math.max(0, Math.min(total, Number(document.getElementById('simUsed').value) || 0));
+  const feeOn = document.getElementById('simFee').checked;
+  const left = Math.max(0, total - used);
+  const gross = Math.round(val * (left / total));
+  const fee = feeOn ? Math.round(gross * 0.004) : 0;
+  const net = Math.max(0, gross - fee);
+  const fmt = n => '$' + n.toLocaleString('es-CO');
+  document.getElementById('simLeft').textContent = `${left} d`;
+  document.getElementById('simGross').textContent = fmt(gross);
+  document.getElementById('sim4x1000').textContent = `-${fmt(fee)}`;
+  document.getElementById('simNet').textContent = fmt(net);
+}
+
+function startTotpDemo() {
+  const gen = () => `${Math.floor(100 + Math.random()*900)} ${Math.floor(100 + Math.random()*900)}`;
+  let sec = 30;
+  document.getElementById('totpCode').textContent = gen();
+  setInterval(() => {
+    sec--;
+    if (sec <= 0) {
+      sec = 30;
+      document.getElementById('totpCode').textContent = gen();
+    }
+    document.getElementById('totpSec').textContent = sec + 's';
+    document.getElementById('totpBar').style.width = ((sec / 30) * 100) + '%';
+    const hint = document.getElementById('totpHint');
+    if (sec > 12) { hint.textContent = 'Válido — copiar ya'; hint.style.color = '#34d399'; }
+    else if (sec > 5) { hint.textContent = 'Por vencer...'; hint.style.color = '#fbbf24'; }
+    else { hint.textContent = '¡Espera al siguiente!'; hint.style.color = '#f87171'; }
+  }, 1000);
+}
+
+function filterRisk(r, btn) {
+  currentRisk = r;
+  btn.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  renderCards();
+}
+function loadShots() {
+  try { return JSON.parse(localStorage.getItem('sheerit_playbook_shots') || '{}'); } catch { return {}; }
+}
+function saveShot(cardId, dataUrl) {
+  const shots = loadShots();
+  shots[cardId] = dataUrl;
+  try { localStorage.setItem('sheerit_playbook_shots', JSON.stringify(shots)); } catch { alert('Imagen muy grande para guardar localmente.'); }
+  renderCards();
+}
+function onPickShot(cardId, input) {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = e => saveShot(cardId, e.target.result);
+  reader.readAsDataURL(f);
+}
+function renderCards() {
+  const q = (document.getElementById('cardSearch').value || '').toLowerCase().trim();
+  const shots = loadShots();
+  const grid = document.getElementById('cardsGrid');
+  grid.innerHTML = CARDS.map(getEffectiveCard).filter(c => {
+    const riskOk = currentRisk === 'all' || c.risk === currentRisk;
+    const textOk = !q || JSON.stringify(c).toLowerCase().includes(q);
+    return riskOk && textOk;
+  }).map(c => {
+    const bCls = c.risk === 'crit' ? 'b-red' : c.risk === 'high' ? 'b-amber' : c.risk === 'ok' ? 'b-green' : 'b-indigo';
+    const cCls = c.risk === 'crit' ? 'risk-crit' : c.risk === 'high' ? 'risk-high' : c.risk === 'ok' ? 'risk-ok' : '';
+    const imgHtml = shots[c.id] ? `<img src="${shots[c.id]}" alt="Pantallazo ejemplo" />` : '';
+    const editedBadge = c._edited ? `<span class="edited-pill">EDITADA</span>` : '';
+    const isEditing = editingCardId === c.id;
+    const bodyHtml = isEditing ? `
+      <div class="edit-form">
+        <div><label>Cuándo pasa</label><textarea id="ed_when_${c.id}">${escapeHtml(c.when)}</textarea></div>
+        <div><label>Qué hacer</label><textarea id="ed_do_${c.id}">${escapeHtml(c.doTxt)}</textarea></div>
+        <div><label>No hacer</label><textarea id="ed_no_${c.id}">${escapeHtml(c.noTxt)}</textarea></div>
+        <div><label>Escalar a Esteban</label><textarea id="ed_esc_${c.id}">${escapeHtml(c.esc)}</textarea></div>
+        <div class="card-actions">
+          <button class="btn btn-xs btn-teal" onclick="saveEditCard('${c.id}')">💾 Guardar</button>
+          <button class="btn btn-xs" onclick="cancelEditCard()">Cancelar</button>
+        </div>
+      </div>` : `
+      <div class="rule"><strong>Cuándo pasa:</strong> ${escapeHtml(c.when)}</div>
+      <div class="rule"><strong>Qué hacer:</strong> ${escapeHtml(c.doTxt)}</div>
+      <div class="rule"><strong>No hacer:</strong> ${escapeHtml(c.noTxt)}</div>
+      <div class="rule" style="color:#fcd34d;"><strong>Escalar a Esteban:</strong> ${escapeHtml(c.esc)}</div>
+      <div class="card-actions">
+        <button class="btn btn-xs" onclick="startEditCard('${c.id}')">✏️ Editar</button>
+        ${c._edited ? `<button class="btn btn-xs" onclick="restoreCard('${c.id}')">↩️ Restaurar</button>` : ''}
+      </div>`;
+    return `<article class="card ${cCls}">
+      <div class="card-head">
+        <h3 class="card-title">${escapeHtml(c.title)}</h3>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
+          ${editedBadge}
+          <span class="badge ${bCls}">${escapeHtml(c.badge)}</span>
+        </div>
+      </div>
+      ${bodyHtml}
+      <label class="shot-slot">
+        ${shots[c.id] ? '🔄 Cambiar pantallazo de referencia' : '📷 Clic para adjuntar pantallazo de ejemplo'}
+        <input type="file" accept="image/*" style="display:none;" onchange="onPickShot('${c.id}', this)" />
+        ${imgHtml}
+      </label>
+    </article>`;
+  }).join('') || '<p class="sub">No hay tarjetas que coincidan con ese filtro.</p>';
+}
+
+function getChecks() {
+  try { return JSON.parse(localStorage.getItem('sheerit_playbook_checks') || '{}'); } catch { return {}; }
+}
+function toggleCheck(id) {
+  const st = getChecks();
+  st[id] = !st[id];
+  localStorage.setItem('sheerit_playbook_checks', JSON.stringify(st));
+  renderChecks();
+}
+function resetChecks() {
+  localStorage.removeItem('sheerit_playbook_checks');
+  renderChecks();
+}
+function renderChecks() {
+  const st = getChecks();
+  document.getElementById('checksGrid').innerHTML = CHECKLISTS.map(ch => {
+    const done = ch.items.filter((_, i) => st[`${ch.key}_${i}`]).length;
+    const pct = Math.round((done / ch.items.length) * 100);
+    return `<div class="check-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;font-size:15px;">${ch.title}</h3>
+        <span class="badge b-green">${done}/${ch.items.length}</span>
+      </div>
+      <div class="prog-bg"><div class="prog-fill" style="width:${pct}%"></div></div>
+      ${ch.items.map((txt, i) => {
+        const id = `${ch.key}_${i}`;
+        const checked = !!st[id];
+        return `<label class="check-item ${checked ? 'done' : ''}">
+          <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleCheck('${id}')" />
+          <span>${txt}</span>
+        </label>`;
+      }).join('')}
+    </div>`;
+  }).join('');
+}
+
+function getNotes() {
+  try { return JSON.parse(localStorage.getItem('sheerit_playbook_notes') || '[]'); } catch { return []; }
+}
+function addNote() {
+  const topic = document.getElementById('noteTopic').value.trim();
+  const when = document.getElementById('noteWhen').value.trim();
+  const how = document.getElementById('noteHow').value.trim();
+  if (!topic || !how) { alert('Completa al menos Plataforma/Tema y Cómo se resuelve.'); return; }
+  const notes = getNotes();
+  notes.unshift({ id: Date.now(), topic, when, how });
+  localStorage.setItem('sheerit_playbook_notes', JSON.stringify(notes));
+  document.getElementById('noteTopic').value = '';
+  document.getElementById('noteWhen').value = '';
+  document.getElementById('noteHow').value = '';
+  renderNotes();
+}
+function delNote(id) {
+  const notes = getNotes().filter(n => n.id !== id);
+  localStorage.setItem('sheerit_playbook_notes', JSON.stringify(notes));
+  renderNotes();
+}
+function exportNotes() {
+  const notes = getNotes();
+  if (!notes.length) { alert('Aún no hay notas guardadas.'); return; }
+  const txt = notes.map((n, i) => `${i+1}. [${n.topic}] ${n.when ? '('+n.when+') ' : ''}-> ${n.how}`).join('\n');
+  const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'notas_casos_borde_carol.txt';
+  a.click();
+}
+function buildUnifiedExportText() {
+  const edits = loadCardEdits();
+  const editedCards = CARDS.filter(c => edits[c.id]).map(c => {
+    const ed = edits[c.id];
+    return `[EDITADA] ${c.title}\n- Cuándo pasa: ${ed.when}\n- Qué hacer: ${ed.doTxt}\n- No hacer: ${ed.noTxt}\n- Escalar a Esteban: ${ed.esc}`;
+  });
+  const notes = getNotes();
+  const noteLines = notes.map((n, i) => `${i+1}. [${n.topic}] ${n.when ? '('+n.when+') ' : ''}-> ${n.how}`);
+  if (!editedCards.length && !noteLines.length) return '';
+  const parts = [`=== MANUAL CASOS BORDE — EXPORTACIÓN PARA TICKET #27 (${new Date().toLocaleDateString('es-CO')}) ===`];
+  if (editedCards.length) {
+    parts.push(`\n--- TARJETAS EDITADAS (${editedCards.length}) ---\n` + editedCards.join('\n\n'));
+  }
+  if (noteLines.length) {
+    parts.push(`\n--- NOTAS / CASOS NUEVOS (${noteLines.length}) ---\n` + noteLines.join('\n'));
+  }
+  return parts.join('\n');
+}
+function exportAllForTicket() {
+  const txt = buildUnifiedExportText();
+  if (!txt) { alert('Aún no hay tarjetas editadas ni notas guardadas para exportar.'); return; }
+  const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'actualizacion_manual_ticket_27.txt';
+  a.click();
+}
+async function copyAllForTicket(btn) {
+  const txt = buildUnifiedExportText();
+  if (!txt) { alert('Aún no hay tarjetas editadas ni notas guardadas para copiar.'); return; }
+  try {
+    await navigator.clipboard.writeText(txt);
+    if (btn) {
+      const prev = btn.textContent;
+      btn.textContent = '✅ Copiado para Ticket #27';
+      setTimeout(() => { btn.textContent = prev; }, 2200);
+    }
+  } catch {
+    prompt('Copia manualmente este texto para el Ticket #27:', txt);
+  }
+}
+function renderNotes() {
+  const notes = getNotes();
+  document.getElementById('notesList').innerHTML = notes.map(n => `
+    <div class="note-item">
+      <div>
+        <div style="font-weight:800;font-size:13px;color:#5eead4;">${escapeHtml(n.topic)} ${n.when ? `<span style="color:#94a3b8;font-weight:500;">· ${escapeHtml(n.when)}</span>` : ''}</div>
+        <div style="font-size:12.5px;color:#e2e8f0;margin-top:3px;">${escapeHtml(n.how)}</div>
+      </div>
+      <button class="btn" style="padding:4px 9px;height:fit-content;" onclick="delNote(${n.id})">🗑️</button>
+    </div>
+  `).join('');
+}
+
+animateCounters();
+renderGaps();
+renderChart();
+calcRefund();
+startTotpDemo();
+renderCards();
+renderChecks();
+renderNotes();
+</script>
+</body>
+</html>
