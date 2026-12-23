@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Receipt, Send, Trash2, RefreshCcw, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Receipt, Send, Trash2, RefreshCcw, CheckCircle2, AlertCircle, Pencil, X } from 'lucide-react';
 import { getAdminAuthHeaders } from '../utils/adminAuth';
 
 interface RefundRecord {
@@ -50,6 +50,38 @@ export const RefundsTab: React.FC<RefundsTabProps> = ({ adminPassword, onRefundC
   const [apply4x1000, setApply4x1000] = useState(true);
   const [reason, setReason] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('Nequi / Bre-V');
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [verifiedPayment, setVerifiedPayment] = useState<{
+    id: number;
+    client_name?: string | null;
+    platform?: string | null;
+    amount: number;
+    duration_months: number;
+    receipt_date?: string | null;
+  } | null>(null);
+
+  useEffect(() => {
+    const digits = customerPhone.replace(/\D/g, '');
+    if (digits.length < 7) {
+      setVerifiedPayment(null);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({ phone: customerPhone.trim(), platform: platform.trim() });
+        const res = await fetch(`${getApiUrl()}/api/admin/accounting/refunds/lookup-payment?${params.toString()}`);
+        const data = await res.json();
+        if (data.success && data.payment) {
+          setVerifiedPayment(data.payment);
+        } else {
+          setVerifiedPayment(null);
+        }
+      } catch {
+        setVerifiedPayment(null);
+      }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [customerPhone, platform]);
 
   const fetchRefunds = async () => {
     setLoading(true);
@@ -86,6 +118,37 @@ export const RefundsTab: React.FC<RefundsTabProps> = ({ adminPassword, onRefundC
     return { orig, planDays, used, daysRefunded, gross, fee, net };
   }, [originalAmount, totalDays, daysUsed, ruleApplied, manualAmount, apply4x1000]);
 
+  const resetForm = () => {
+    setEditingId(null);
+    setCustomerName('');
+    setCustomerPhone('');
+    setReason('');
+    setDaysUsed('0');
+    setManualAmount('');
+    setTotalDays(30);
+    setRuleApplied('proportional');
+    setApply4x1000(true);
+    setVerifiedPayment(null);
+  };
+
+  const handleStartEdit = (r: RefundRecord) => {
+    setEditingId(r.id);
+    setCustomerName(r.customer_name || '');
+    setCustomerPhone(r.customer_phone || '');
+    setPlatform(String(r.platform || 'NETFLIX').toUpperCase());
+    setOriginalAmount(String(Math.round(Number(r.original_amount) || 0)));
+    const rTotal = Math.max(30, (Number(r.days_used) || 0) + (Number(r.days_refunded) || 0)) || 30;
+    setTotalDays(rTotal);
+    setDaysUsed(String(Number(r.days_used) || 0));
+    setRuleApplied((['proportional', 'full', 'manual'].includes(r.rule_applied) ? r.rule_applied : 'proportional') as any);
+    setManualAmount(r.rule_applied === 'manual' ? String(Math.round(Number(r.gross_refund_amount) || 0)) : '');
+    setApply4x1000(Boolean(r.apply_4x1000));
+    setReason(r.reason || '');
+    setPaymentMethod(r.payment_method || 'Nequi / Bre-V');
+    setBanner({ type: 'ok', text: `Editando reembolso #${r.id} (${r.customer_name}). Al guardar se actualiza caja y se notifica la corrección al grupo.` });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBanner(null);
@@ -96,41 +159,43 @@ export const RefundsTab: React.FC<RefundsTabProps> = ({ adminPassword, onRefundC
     setSubmitting(true);
     try {
       const agentName = localStorage.getItem('ticket_agent_name') || 'Admin';
-      const res = await fetch(`${getApiUrl()}/api/admin/accounting/refunds/save`, {
+      const isEdit = editingId !== null;
+      const endpoint = isEdit
+        ? `${getApiUrl()}/api/admin/accounting/refunds/update`
+        : `${getApiUrl()}/api/admin/accounting/refunds/save`;
+      const payload = {
+        ...(isEdit ? { id: editingId } : {}),
+        refundData: {
+          customer_name: customerName.trim(),
+          customer_phone: customerPhone.trim(),
+          platform: platform.trim().toUpperCase(),
+          original_amount: preview.orig,
+          days_used: preview.used,
+          total_days: preview.planDays,
+          rule_applied: ruleApplied,
+          manual_amount: Number(String(manualAmount).replace(/[^\d]/g, '')) || 0,
+          apply_4x1000: apply4x1000,
+          reason: reason.trim(),
+          payment_method: paymentMethod.trim(),
+          registered_by: agentName
+        }
+      };
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: getAdminAuthHeaders(),
-        body: JSON.stringify({
-          refundData: {
-            customer_name: customerName.trim(),
-            customer_phone: customerPhone.trim(),
-            platform: platform.trim().toUpperCase(),
-            original_amount: preview.orig,
-            days_used: preview.used,
-            total_days: preview.planDays,
-            rule_applied: ruleApplied,
-            manual_amount: Number(String(manualAmount).replace(/[^\d]/g, '')) || 0,
-            apply_4x1000: apply4x1000,
-            reason: reason.trim(),
-            payment_method: paymentMethod.trim(),
-            registered_by: agentName
-          }
-        })
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || data.message || 'Error registrando reembolso');
+        throw new Error(data.error || data.message || (isEdit ? 'Error actualizando reembolso' : 'Error registrando reembolso'));
       }
       setBanner({
         type: 'ok',
-        text: `Reembolso #${data.refund?.id} guardado ($${preview.net.toLocaleString('es-CO')} COP) y ${
-          data.whatsapp_notified ? 'reportado al grupo "reembolsos" ✅' : 'asentado en flujo de caja.'
-        }`
+        text: isEdit
+          ? `Reembolso #${editingId} corregido ($${preview.net.toLocaleString('es-CO')} COP) y ${data.whatsapp_notified ? 'corrección enviada al grupo "reembolsos" ✅' : 'actualizado en flujo de caja.'}`
+          : `Reembolso #${data.refund?.id} guardado ($${preview.net.toLocaleString('es-CO')} COP) y ${data.whatsapp_notified ? 'reportado al grupo "reembolsos" ✅' : 'asentado en flujo de caja.'}`
       });
-      setCustomerName('');
-      setCustomerPhone('');
-      setReason('');
-      setDaysUsed('0');
-      setManualAmount('');
+      resetForm();
       fetchRefunds();
       onRefundChanged?.();
     } catch (err: any) {
@@ -181,13 +246,58 @@ export const RefundsTab: React.FC<RefundsTabProps> = ({ adminPassword, onRefundC
           <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-extrabold text-gray-900 dark:text-white flex items-center gap-2">
-                <Receipt className="w-4 h-4 text-rose-500" /> Registrar Reembolso + Reportar a Grupo WhatsApp
+                <Receipt className="w-4 h-4 text-rose-500" />
+                {editingId !== null
+                  ? `Editar Reembolso #${editingId} + Notificar Corrección`
+                  : 'Registrar Reembolso + Reportar a Grupo WhatsApp'}
               </h3>
               <p className="text-[11px] text-gray-500 dark:text-gray-400">
                 Descuenta automáticamente de Flujo de Caja Real y envía el formato completo al grupo <strong>reembolsos</strong>.
               </p>
             </div>
+            {editingId !== null && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-bold text-gray-500 hover:text-gray-900 dark:hover:text-white bg-gray-100 dark:bg-gray-700 flex items-center gap-1"
+              >
+                <X className="w-3.5 h-3.5" /> Cancelar
+              </button>
+            )}
           </div>
+
+          {verifiedPayment && (
+            <div
+              className={`p-2.5 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
+                Math.abs(preview.orig - verifiedPayment.amount) > 0
+                  ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200'
+                  : 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200'
+              }`}
+            >
+              <span>
+                {Math.abs(preview.orig - verifiedPayment.amount) > 0 ? '⚠️ ' : '✅ '}
+                Último pago verificado (<strong>{verifiedPayment.platform || 'Servicio'}</strong>):{' '}
+                <strong className="font-mono">${verifiedPayment.amount.toLocaleString('es-CO')} COP</strong>
+                {verifiedPayment.receipt_date ? ` (${String(verifiedPayment.receipt_date).slice(0, 10)})` : ''}
+                {Math.abs(preview.orig - verifiedPayment.amount) > 0
+                  ? ` — difiere del valor digitado ($${preview.orig.toLocaleString('es-CO')}).`
+                  : ' — coincide.'}
+              </span>
+              {Math.abs(preview.orig - verifiedPayment.amount) > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOriginalAmount(String(Math.round(verifiedPayment.amount)));
+                    if (verifiedPayment.platform) setPlatform(String(verifiedPayment.platform).toUpperCase());
+                    if (verifiedPayment.duration_months > 1) setTotalDays(verifiedPayment.duration_months * 30);
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold text-[11px] whitespace-nowrap"
+                >
+                  Usar ${verifiedPayment.amount.toLocaleString('es-CO')}
+                </button>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
@@ -323,7 +433,9 @@ export const RefundsTab: React.FC<RefundsTabProps> = ({ adminPassword, onRefundC
               className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-extrabold flex items-center gap-2 shadow-sm"
             >
               <Send className="w-3.5 h-3.5" />
-              {submitting ? 'Registrando y reportando...' : 'Registrar y Reportar al Grupo Reembolsos'}
+              {submitting
+                ? (editingId !== null ? 'Guardando corrección...' : 'Registrando y reportando...')
+                : (editingId !== null ? `Guardar Corrección #${editingId} y Avisar` : 'Registrar y Reportar al Grupo Reembolsos')}
             </button>
           </div>
         </form>
@@ -417,7 +529,15 @@ export const RefundsTab: React.FC<RefundsTabProps> = ({ adminPassword, onRefundC
                     <td className="py-2.5 pr-3 max-w-xs truncate text-gray-600 dark:text-gray-300" title={r.reason}>
                       {r.reason}
                     </td>
-                    <td className="py-2.5 text-right">
+                    <td className="py-2.5 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => handleStartEdit(r)}
+                        className="p-1.5 rounded-lg text-gray-400 hover:text-amber-600 hover:bg-amber-500/10 mr-1"
+                        title="Editar reembolso y notificar corrección"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
                       <button
                         type="button"
                         onClick={() => handleDelete(r.id)}
