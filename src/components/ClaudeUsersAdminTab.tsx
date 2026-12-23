@@ -181,8 +181,8 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
         ? models.map((m) => m.id)
         : ['claude-sonnet-5-6', 'claude-haiku-5-5', 'claude-opus-5-6', 'claude-fable-5-2']
     );
-    setCCliEnabled(false);
-    setCNotes('Prueba 48h (pagó $4.000 · ~$7.300 COP en créditos, todos los modelos)');
+    setCCliEnabled(true);
+    setCNotes('Prueba 48h (pagó $4.000 · ~$7.300 COP en créditos, todos los modelos + CLI ON)');
     setCreateOpen(true);
   };
 
@@ -975,7 +975,7 @@ export const ClaudeUsersAdminTab: React.FC<{ role?: 'admin' | 'agent' | 'supervi
             <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 text-[11px] text-gray-600 dark:text-gray-300">
               <span>
                 {createMode === 'trial'
-                  ? `Preset: ${cDays} días · $${Math.round(cMonthlyBudgetUsd * usdToCop).toLocaleString('es-CO')} COP · ${cAllowedModels.length} modelos · CLI OFF`
+                  ? `Preset: ${cDays} días · $${Math.round(cMonthlyBudgetUsd * usdToCop).toLocaleString('es-CO')} COP · ${cAllowedModels.length} modelos · CLI ${cCliEnabled ? 'ON' : 'OFF'}`
                   : `Preset: ${cDays} días · $${cPrice.toLocaleString('es-CO')} COP · ${cAllowedModels.length} modelos`}
               </span>
               <button
