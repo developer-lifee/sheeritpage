@@ -330,6 +330,86 @@ export const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({
   const [modalError, setModalError] = useState('');
   const [modalSaving, setModalSaving] = useState(false);
 
+  // Modal de solicitud de aprobación (<24h) con motivo obligatorio y aviso de duplicado
+  const [approvalModal, setApprovalModal] = useState<{
+    open: boolean;
+    mode: 'reason' | 'duplicate' | 'sent';
+    payload: any;
+    nearTermDays: string[];
+    changes: string[];
+    message: string;
+    requestId?: number;
+    onDone?: () => void;
+  } | null>(null);
+  const [approvalReason, setApprovalReason] = useState('');
+  const [approvalError, setApprovalError] = useState('');
+  const [approvalSubmitting, setApprovalSubmitting] = useState(false);
+
+  const openApprovalModal = (dataSave: any, payload: any, onDone?: () => void) => {
+    setApprovalReason('');
+    setApprovalError('');
+    setApprovalModal({
+      open: true,
+      mode: dataSave.duplicate ? 'duplicate' : (dataSave.requiresReason ? 'reason' : 'sent'),
+      payload,
+      nearTermDays: Array.isArray(dataSave.nearTermDays) ? dataSave.nearTermDays : [],
+      changes: Array.isArray(dataSave.changes) ? dataSave.changes : [],
+      message: dataSave.message || 'Este cambio requiere aprobación de Esteban por realizarse con menos de 24 horas de anticipación.',
+      requestId: dataSave.requestId,
+      onDone
+    });
+  };
+
+  const handleSubmitApprovalWithReason = async () => {
+    if (!approvalModal) return;
+    const reason = approvalReason.trim();
+    if (reason.length < 5) {
+      setApprovalError('Escribe brevemente la razón del cambio o cancelación (mínimo 5 caracteres).');
+      return;
+    }
+    setApprovalSubmitting(true);
+    setApprovalError('');
+    try {
+      const apiUrl = getApiUrl();
+      const resSave = await fetch(`${apiUrl}/api/admin/agents/schedule/save`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...approvalModal.payload,
+          change_reason: reason
+        })
+      });
+      const dataSave = await resSave.json().catch(() => ({}));
+      if (dataSave.duplicate) {
+        setApprovalModal({
+          ...approvalModal,
+          mode: 'duplicate',
+          requestId: dataSave.requestId,
+          message: dataSave.message || 'Ya enviaste una solicitud pendiente para este cambio. Comunícate directamente con Esteban.'
+        });
+        return;
+      }
+      if (dataSave.success && dataSave.requiresApproval) {
+        setApprovalModal({
+          ...approvalModal,
+          mode: 'sent',
+          requestId: dataSave.requestId,
+          message: dataSave.message || 'Solicitud enviada a Esteban con tu motivo.'
+        });
+        if (approvalModal.onDone) approvalModal.onDone();
+        fetchAllSchedules();
+        fetchPayrollData();
+        return;
+      }
+      setApprovalError(dataSave.message || 'No se pudo enviar la solicitud.');
+    } catch (err) {
+      console.error('Error submitting <24h reason:', err);
+      setApprovalError('Error de conexión al enviar la solicitud.');
+    } finally {
+      setApprovalSubmitting(false);
+    }
+  };
+
   // Payroll & Cutoff States (Only for Esteban)
   const [selectedPeriodMode, setSelectedPeriodMode] = useState<'month' | 'range'>('month');
   const [selectedMonth, setSelectedMonth] = useState<string>(() => {
@@ -1030,18 +1110,27 @@ export const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({
 
       const mergedSchedule = [...fullSchedule, ...editingSlots];
 
+      const savePayload = {
+        email: editingAgent.email,
+        schedule: mergedSchedule,
+        week_start: weekStart,
+        requester_email: agentEmail,
+        day_of_week: editingDay.value
+      };
       const resSave = await fetch(`${apiUrl}/api/admin/agents/schedule/save`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: editingAgent.email,
-          schedule: mergedSchedule,
-          week_start: weekStart,
-          requester_email: agentEmail,
-          day_of_week: editingDay.value
-        })
+        body: JSON.stringify(savePayload)
       });
       const dataSave = await resSave.json();
+
+      if (dataSave.requiresApproval) {
+        openApprovalModal(dataSave, savePayload, () => {
+          setEditingAgent(null);
+          setEditingDay(null);
+        });
+        return;
+      }
 
       if (dataSave.success) {
         setSuccess(`Horario de ${editingAgent.fullname} para el día ${editingDay.label} guardado.`);
@@ -1485,17 +1574,22 @@ export const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({
 
         const mergedSchedule = [...remainingSchedule, ...newSlots];
 
+        const pastePayload = {
+          email: actualEmail,
+          schedule: mergedSchedule,
+          week_start: weekStart,
+          requester_email: agentEmail
+        };
         const resSave = await fetch(`${apiUrl}/api/admin/agents/schedule/save`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            email: actualEmail,
-            schedule: mergedSchedule,
-            week_start: weekStart,
-            requester_email: agentEmail
-          })
+          body: JSON.stringify(pastePayload)
         });
         const dataSave = await resSave.json().catch(() => ({}));
+        if (dataSave.requiresApproval) {
+          openApprovalModal(dataSave, pastePayload);
+          return;
+        }
         if (!resSave.ok || !dataSave.success) {
           setCopyToast(`⚠️ ${dataSave.message || 'No se pudieron pegar los turnos.'}`);
           setTimeout(() => setCopyToast(null), 5500);
@@ -1555,17 +1649,22 @@ export const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({
             }));
         }
 
+        const deletePayload = {
+          email: actualEmail,
+          schedule: remainingSchedule,
+          week_start: weekStart,
+          requester_email: agentEmail
+        };
         const resSave = await fetch(`${apiUrl}/api/admin/agents/schedule/save`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            email: actualEmail,
-            schedule: remainingSchedule,
-            week_start: weekStart,
-            requester_email: agentEmail
-          })
+          body: JSON.stringify(deletePayload)
         });
         const dataSave = await resSave.json().catch(() => ({}));
+        if (dataSave.requiresApproval) {
+          openApprovalModal(dataSave, deletePayload);
+          return;
+        }
         if (!resSave.ok || !dataSave.success) {
           setCopyToast(`⚠️ ${dataSave.message || 'No se pudieron eliminar los turnos.'}`);
           setTimeout(() => setCopyToast(null), 5500);
@@ -4355,6 +4454,95 @@ export const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({
               >
                 Cerrar
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {approvalModal?.open && (
+        <div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-gray-900 border border-amber-300 dark:border-amber-700/70 rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-extrabold text-amber-700 dark:text-amber-400">
+                  {approvalModal.mode === 'reason' && '⏰ Cambio con menos de 24 horas'}
+                  {approvalModal.mode === 'duplicate' && '⚠️ Solicitud ya enviada — Habla con Esteban'}
+                  {approvalModal.mode === 'sent' && '✅ Solicitud enviada a Esteban'}
+                </h3>
+                {approvalModal.nearTermDays.length > 0 && (
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                    Afecta: <strong>{approvalModal.nearTermDays.join(', ')}</strong>
+                    {approvalModal.requestId ? ` · Solicitud #${approvalModal.requestId}` : ''}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setApprovalModal(null)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-lg leading-none px-1"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-xl p-3 text-sm text-amber-900 dark:text-amber-200">
+              {approvalModal.message}
+            </div>
+
+            {approvalModal.changes.length > 0 && (
+              <div className="bg-gray-50 dark:bg-gray-800/70 rounded-xl p-3 text-xs text-gray-700 dark:text-gray-300 space-y-1">
+                <div className="font-bold text-gray-900 dark:text-gray-100">Cambios solicitados:</div>
+                {approvalModal.changes.map((ch, idx) => (
+                  <div key={idx}>• {ch}</div>
+                ))}
+              </div>
+            )}
+
+            {approvalModal.mode === 'reason' && (
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-gray-700 dark:text-gray-300">
+                  Razón por la que necesitas cambiar o cancelar este turno pactado *
+                </label>
+                <textarea
+                  value={approvalReason}
+                  onChange={(e) => {
+                    setApprovalReason(e.target.value);
+                    if (approvalError) setApprovalError('');
+                  }}
+                  rows={3}
+                  placeholder="Ej. Corte de luz programado, urgencia médica, calamidad doméstica..."
+                  className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 p-3 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+                {approvalError && (
+                  <p className="text-xs font-semibold text-red-600 dark:text-red-400">{approvalError}</p>
+                )}
+              </div>
+            )}
+
+            {approvalModal.mode === 'duplicate' && (
+              <p className="text-xs text-gray-600 dark:text-gray-300">
+                No es necesario volver a intentar guardar o eliminar el turno: tu solicitud sigue pendiente en el panel de Esteban. <strong>Escríbele directamente por WhatsApp</strong> explicándole la razón para que te la apruebe.
+              </p>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-gray-200 dark:border-gray-800">
+              <button
+                type="button"
+                onClick={() => setApprovalModal(null)}
+                className="px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-700 text-xs font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+              >
+                {approvalModal.mode === 'reason' ? 'Cancelar' : 'Entendido'}
+              </button>
+              {approvalModal.mode === 'reason' && (
+                <button
+                  type="button"
+                  disabled={approvalSubmitting}
+                  onClick={handleSubmitApprovalWithReason}
+                  className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-xs font-bold text-white shadow-sm"
+                >
+                  {approvalSubmitting ? 'Enviando...' : 'Enviar solicitud a Esteban'}
+                </button>
+              )}
             </div>
           </div>
         </div>
