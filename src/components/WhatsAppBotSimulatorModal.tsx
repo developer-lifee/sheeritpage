@@ -622,8 +622,16 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                       title: 'Amigos / Grupo (Cine & Streaming)',
                       desc: 'Recomendar qué ver en Netflix o Max según tu ánimo o el de tus amigos.',
                       icon: <Film className="w-5 h-5 text-purple-500" />
+                    },
+                    {
+                      key: 'E',
+                      type: 'negocio',
+                      presetInstructions: 'Informa de forma breve y clara que estoy ausente / ocupado en este momento o que este número cambió temporalmente. Pide que escriban al número principal o dejen un mensaje corto si es urgente.',
+                      title: 'Desvío / Ausencia temporal',
+                      desc: 'Avisa si estás en reunión, manejando o que este número cambió al nuevo.',
+                      icon: <RefreshCw className="w-5 h-5 text-cyan-500" />
                     }
-                  ].map((item) => (
+                  ].map((item: any) => (
                     <button
                       key={item.key}
                       type="button"
@@ -631,9 +639,10 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                         // NO sobreescribimos name, se mantiene vacío para que el usuario deba escribirlo
                         setPersona(p => ({ 
                           ...p, 
-                          type: item.type as any
+                          type: item.type as any,
+                          ...(item.presetInstructions ? { instructions: item.presetInstructions } : {})
                         }));
-                        setSelectedTags(item.type === 'negocio' ? ['Tratar de tú y con amabilidad'] : []);
+                        setSelectedTags(item.key === 'A' ? ['Tratar de tú y con amabilidad'] : []);
                         setCurrentQuestion(2);
                       }}
                       className="group p-4 rounded-2xl border-2 text-left transition-all border-gray-200 dark:border-gray-800 hover:border-emerald-500 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/20 active:scale-[0.98] flex items-start gap-3.5"
