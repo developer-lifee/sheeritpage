@@ -1425,7 +1425,19 @@ export const AnalyticsDashboard: React.FC = () => {
                   <BarChart data={stats.financials.trend}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#ccc" />
                     <XAxis dataKey="name" axisLine={false} tickLine={false} />
-                    <YAxis axisLine={false} tickLine={false} />
+                    <YAxis
+                      axisLine={false}
+                      tickLine={false}
+                      width={68}
+                      tickFormatter={(v: number) => {
+                        if (v === 0) return '$0';
+                        const abs = Math.abs(v);
+                        const sign = v < 0 ? '-' : '';
+                        if (abs >= 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(1)}M`;
+                        if (abs >= 1_000) return `${sign}$${Math.round(abs / 1_000)}k`;
+                        return `${sign}$${abs}`;
+                      }}
+                    />
                     <Tooltip 
                       formatter={(value: any) => [`$${value.toLocaleString('es-CO')}`, '']}
                       contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} 
