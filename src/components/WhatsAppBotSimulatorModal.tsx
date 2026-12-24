@@ -633,6 +633,7 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                           ...p, 
                           type: item.type as any
                         }));
+                        setSelectedTags(item.type === 'negocio' ? ['Tratar de tú y con amabilidad'] : []);
                         setCurrentQuestion(2);
                       }}
                       className="group p-4 rounded-2xl border-2 text-left transition-all border-gray-200 dark:border-gray-800 hover:border-emerald-500 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/20 active:scale-[0.98] flex items-start gap-3.5"
@@ -828,12 +829,16 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                         : persona.type === 'recordatorios'
                         ? [
                             {
-                              label: '⏰ Recordatorios',
-                              text: 'Ayúdame a recordar pagos, citas médicas, tareas y llamadas. Confirma siempre fecha y hora exacta en tono claro y corto.'
+                              label: '💳 Pagos y facturas',
+                              text: 'Avísame de pagos de servicios, tarjetas y facturas próximas. Pídeme confirmar fecha límite y monto.'
                             },
                             {
-                              label: '📅 Agenda diaria',
-                              text: 'Organiza mis pendientes del día por prioridad y pregúntame si quiero confirmar o posponer alguna tarea.'
+                              label: '🩺 Citas médicas',
+                              text: 'Ayúdame a recordar citas médicas, exámenes y medicamentos. Confirma siempre fecha, hora y lugar.'
+                            },
+                            {
+                              label: '✅ Tareas del día',
+                              text: 'Organiza mis pendientes del día por prioridad en mensajes cortos y claros.'
                             }
                           ]
                         : [
@@ -983,7 +988,7 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
                   <button
                     type="button"
                     onClick={() => setCurrentQuestion(2)}
@@ -992,13 +997,22 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                     <ArrowLeft className="w-4 h-4" /> Atrás
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setCurrentQuestion(4)}
-                    className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs sm:text-sm transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
-                  >
-                    Continuar <ArrowRight className="w-4 h-4" />
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCurrentQuestion(4)}
+                      className="px-3.5 py-2.5 border border-gray-300 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 font-bold rounded-xl text-xs transition-all cursor-pointer"
+                    >
+                      Vincular mi WhatsApp (20 msjs)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => startChatSimulation(true)}
+                      className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs sm:text-sm transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
+                    >
+                      Probar bot ahora <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
