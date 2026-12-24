@@ -187,28 +187,102 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
     }
   };
 
-  // Analizador local (100% en navegador) de exportación de chat de WhatsApp (.txt)
+  // Extractor local de .txt dentro de un .zip (exportación nativa de WhatsApp en iPhone/Android, 100% en navegador)
+  const extractChatTextFromZip = async (file: File): Promise<string> => {
+    const buf = await file.arrayBuffer();
+    const view = new DataView(buf);
+    const bytes = new Uint8Array(buf);
+    const decoder = new TextDecoder('utf-8');
+
+    // Buscar el End of Central Directory (EOCD: 0x06054b50) desde el final
+    let eocdOffset = -1;
+    for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+      if (view.getUint32(i, true) === 0x06054b50) {
+        eocdOffset = i;
+        break;
+      }
+    }
+    if (eocdOffset === -1) {
+      throw new Error('No se encontró la estructura de archivo ZIP.');
+    }
+
+    const totalEntries = view.getUint16(eocdOffset + 10, true);
+    let cdOffset = view.getUint32(eocdOffset + 16, true);
+
+    let bestEntry: { method: number; compSize: number; localHeaderOffset: number; name: string } | null = null;
+    for (let idx = 0; idx < totalEntries; idx++) {
+      if (cdOffset + 46 > bytes.length || view.getUint32(cdOffset, true) !== 0x02014b50) break;
+      const method = view.getUint16(cdOffset + 10, true);
+      const compSize = view.getUint32(cdOffset + 20, true);
+      const nameLen = view.getUint16(cdOffset + 28, true);
+      const extraLen = view.getUint16(cdOffset + 30, true);
+      const commentLen = view.getUint16(cdOffset + 32, true);
+      const localHeaderOffset = view.getUint32(cdOffset + 42, true);
+      const name = decoder.decode(bytes.subarray(cdOffset + 46, cdOffset + 46 + nameLen));
+      cdOffset += 46 + nameLen + extraLen + commentLen;
+
+      if (/\.txt$/i.test(name) && !name.includes('__MACOSX/')) {
+        if (!bestEntry || /_chat\.txt$/i.test(name)) {
+          bestEntry = { method, compSize, localHeaderOffset, name };
+          if (/_chat\.txt$/i.test(name)) break;
+        }
+      }
+    }
+
+    if (!bestEntry) {
+      throw new Error('El .zip no contiene ningún archivo .txt de chat de WhatsApp.');
+    }
+
+    const lh = bestEntry.localHeaderOffset;
+    if (view.getUint32(lh, true) !== 0x04034b50) {
+      throw new Error('Encabezado ZIP inválido.');
+    }
+    const lhNameLen = view.getUint16(lh + 26, true);
+    const lhExtraLen = view.getUint16(lh + 28, true);
+    const dataStart = lh + 30 + lhNameLen + lhExtraLen;
+    const compData = bytes.subarray(dataStart, dataStart + bestEntry.compSize);
+
+    if (bestEntry.method === 0) {
+      return decoder.decode(compData);
+    }
+    if (bestEntry.method === 8) {
+      if (typeof DecompressionStream === 'undefined') {
+        throw new Error('Tu navegador no soporta descomprimir .zip automáticamente. Actualízalo o sube el archivo .txt.');
+      }
+      const ds = new DecompressionStream('deflate-raw');
+      const writer = ds.writable.getWriter();
+      writer.write(compData);
+      writer.close();
+      const rawBuf = await new Response(ds.readable).arrayBuffer();
+      return decoder.decode(rawBuf);
+    }
+    throw new Error(`Método de compresión ZIP no soportado (${bestEntry.method}).`);
+  };
+
+  // Analizador local (100% en navegador) de exportación de chat de WhatsApp (.zip o .txt)
   const handleChatExportUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const text = await file.text();
+      const isZip = /\.zip$/i.test(file.name) || file.type.includes('zip');
+      const text = isZip ? await extractChatTextFromZip(file) : await file.text();
       const lines = text
         .split(/\r?\n/)
         .map((l) => l.trim())
-        .filter((l) => l.length > 0 && !/omitió multimedia|media omitted|cifrado de extremo a extremo|end-to-end encrypted/i.test(l));
+        .filter((l) => l.length > 0 && !/omitió multimedia|media omitted|imagen omitida|audio omitido|cifrado de extremo a extremo|end-to-end encrypted/i.test(l));
 
-      // Extraer mensajes reales "Autor: mensaje"
+      // Extraer mensajes reales "Autor: mensaje" (soporta formato iPhone [dd/mm/yy, hh:mm] y Android dd/mm/yy hh:mm -)
       const parsed: string[] = [];
       for (const l of lines) {
-        const match = l.match(/^\[?\d{1,2}\/\d{1,2}\/\d{2,4}[^\]]*\]?\s*[-–]?\s*[^:]+:\s*(.+)$/);
+        const cleanLine = l.replace(/^[\u200e\u200f\ufeff]+/, '');
+        const match = cleanLine.match(/^\[?\d{1,2}\/\d{1,2}\/\d{2,4}[^\]]*\]?\s*[-–]?\s*[^:]+:\s*(.+)$/);
         const body = match ? match[1].trim() : '';
         if (body && body.length >= 4 && body.length <= 160 && !/^https?:\/\//i.test(body)) {
           parsed.push(body);
         }
       }
       if (parsed.length === 0) {
-        setChatExportInfo('No se detectaron mensajes válidos en el archivo .txt.');
+        setChatExportInfo(`No se detectaron mensajes válidos en ${isZip ? 'el .zip' : 'el .txt'}.`);
         return;
       }
       const recent = parsed.slice(-80);
@@ -224,9 +298,9 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
         ...prev,
         instructions: `${prev.instructions.trim()}${styleBlock}`.trim()
       }));
-      setChatExportInfo(`✅ Estilo aprendido desde ${parsed.length} mensajes (procesado solo en tu navegador).`);
-    } catch {
-      setChatExportInfo('No se pudo leer el archivo .txt.');
+      setChatExportInfo(`✅ Estilo aprendido desde ${parsed.length} mensajes (${isZip ? 'extraído del .zip' : '.txt'}, solo en tu navegador).`);
+    } catch (err: any) {
+      setChatExportInfo(err?.message || 'No se pudo leer el archivo .zip/.txt.');
     } finally {
       e.target.value = '';
     }
@@ -555,12 +629,45 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                     2 → Identidad
                   </div>
                   <h2 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight">
-                    ¿Cómo se llama tu bot o tu negocio?
+                    {persona.type === 'pareja'
+                      ? '¿Cómo se llama tu pareja (o cómo le dices)?'
+                      : persona.type === 'recordatorios'
+                      ? '¿Cómo quieres llamar a tu asistente?'
+                      : persona.type === 'cine'
+                      ? '¿Cómo quieres llamar a tu recomendador de cine?'
+                      : '¿Cómo se llama tu bot o tu negocio?'}
                   </h2>
                   <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">
-                    Escribe el nombre de tu marca, tienda o asistente para continuar.
+                    {persona.type === 'pareja'
+                      ? 'Escribe su nombre real o un apodo — si no le tienes apodo, basta con su nombre.'
+                      : persona.type === 'recordatorios'
+                      ? 'Dale un nombre fácil de recordar para tu asistente personal.'
+                      : persona.type === 'cine'
+                      ? 'Ponle un nombre a tu experto personal en películas y series.'
+                      : 'Escribe el nombre de tu marca, tienda o asistente para continuar.'}
                   </p>
                 </div>
+
+                {persona.type === 'pareja' && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {['Mi Amor', 'Amor', 'Cielo', 'Sin apodo (escribir su nombre)'].map((chip) => (
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() => {
+                          if (chip.startsWith('Sin apodo')) {
+                            setPersona({ ...persona, name: '' });
+                          } else {
+                            setPersona({ ...persona, name: chip });
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-pink-500/10 hover:bg-pink-500/20 border border-pink-500/30 text-pink-700 dark:text-pink-300 transition cursor-pointer"
+                      >
+                        {chip}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 <div className="pt-2">
                   <input
@@ -575,7 +682,7 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                     }}
                     placeholder={
                       persona.type === 'negocio' ? "Escribe el nombre de tu negocio (ej. Pantalones, Mi Tienda...)" :
-                      persona.type === 'pareja' ? "Escribe un apodo o nombre (ej. Mi Amor, Andrea...)" :
+                      persona.type === 'pareja' ? "Su nombre real o apodo (ej. Andrea, Dani, Mi Amor...)" :
                       persona.type === 'recordatorios' ? "Escribe el nombre de tu asistente (ej. Asistente Juan...)" : "Escribe un nombre (ej. Cinefilo Sheerit...)"
                     }
                     className="w-full px-4 py-3.5 rounded-2xl border-2 border-emerald-500/50 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-base sm:text-lg focus:ring-4 focus:ring-emerald-500/20 outline-none transition-all shadow-inner"
@@ -636,42 +743,59 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                       Plantillas rápidas en 1 clic (edítalas a tu gusto):
                     </span>
                     <div className="flex flex-wrap gap-1.5">
-                      {[
-                        {
-                          label: '👕 Tienda ropa',
-                          type: 'negocio',
-                          text: 'Vendemos ropa y accesorios con envío nacional y pago contra entrega o Nequi. Precios desde $50.000 COP. Pide talla, ciudad y color para cerrar el pedido.'
-                        },
-                        {
-                          label: '💪 Suplementos',
-                          type: 'negocio',
-                          text: 'Vendemos suplementos deportivos originales con envío rápido. Aceptamos Nequi, Bancolombia y contra entrega. Pregunta objetivo del cliente y recomienda producto.'
-                        },
-                        {
-                          label: '🔒 Seguridad / Servicios',
-                          type: 'negocio',
-                          text: 'Ofrecemos cámaras, alarmas y control de acceso con instalación profesional. Pide ciudad y cantidad de puntos para cotizar de inmediato.'
-                        },
-                        {
-                          label: '⏰ Recordatorios',
-                          type: 'recordatorios',
-                          text: 'Ayúdame a recordar pagos, citas médicas, tareas y llamadas. Confirma siempre fecha y hora exacta en tono claro y corto.'
-                        },
-                        {
-                          label: '📲 Desvío de número',
-                          type: 'negocio',
-                          text: 'Informa amablemente que este número de WhatsApp está fuera de servicio temporalmente y que nos escriban al nuevo número principal para atención inmediata.'
-                        },
-                        {
-                          label: '🤫 Modo reunión',
-                          type: 'pareja',
-                          text: 'Di que estoy en reunión en este momento pero que apenas salga respondo con calma. Si es urgente, pide que dejen un audio corto.'
-                        }
-                      ].map((tpl) => (
+                      {(persona.type === 'pareja'
+                        ? [
+                            {
+                              label: '💬 Hablar como yo',
+                              text: 'Responde en base a cómo hemos hablado en nuestro chat, con mi mismo tono natural, cercano y sin sonar robótico.'
+                            },
+                            {
+                              label: '🤫 Modo reunión / ocupado',
+                              text: 'Di con cariño que estoy en reunión u ocupado en este momento pero que apenas salga le respondo con calma. Si es urgente, que me deje un audio corto.'
+                            },
+                            {
+                              label: '❤️ Detallista y cariñoso',
+                              text: 'Responde con ternura, interés genuino en cómo estuvo su día y recuerda planes o fechas importantes que mencionemos.'
+                            },
+                            {
+                              label: '😅 Corto y natural',
+                              text: 'Mantén mensajes cortos, casuales y reales, como un WhatsApp normal entre pareja, sin párrafos largos ni frases de robot.'
+                            }
+                          ]
+                        : persona.type === 'recordatorios'
+                        ? [
+                            {
+                              label: '⏰ Recordatorios',
+                              text: 'Ayúdame a recordar pagos, citas médicas, tareas y llamadas. Confirma siempre fecha y hora exacta en tono claro y corto.'
+                            },
+                            {
+                              label: '📅 Agenda diaria',
+                              text: 'Organiza mis pendientes del día por prioridad y pregúntame si quiero confirmar o posponer alguna tarea.'
+                            }
+                          ]
+                        : [
+                            {
+                              label: '👕 Tienda ropa',
+                              text: 'Vendemos ropa y accesorios con envío nacional y pago contra entrega o Nequi. Precios desde $50.000 COP. Pide talla, ciudad y color para cerrar el pedido.'
+                            },
+                            {
+                              label: '💪 Suplementos',
+                              text: 'Vendemos suplementos deportivos originales con envío rápido. Aceptamos Nequi, Bancolombia y contra entrega. Pregunta objetivo del cliente y recomienda producto.'
+                            },
+                            {
+                              label: '🔒 Seguridad / Servicios',
+                              text: 'Ofrecemos cámaras, alarmas y control de acceso con instalación profesional. Pide ciudad y cantidad de puntos para cotizar de inmediato.'
+                            },
+                            {
+                              label: '📲 Desvío de número',
+                              text: 'Informa amablemente que este número de WhatsApp está fuera de servicio temporalmente y que nos escriban al nuevo número principal para atención inmediata.'
+                            }
+                          ]
+                      ).map((tpl) => (
                         <button
                           key={tpl.label}
                           type="button"
-                          onClick={() => setPersona((p) => ({ ...p, type: tpl.type as PersonaConfig['type'], instructions: tpl.text }))}
+                          onClick={() => setPersona((p) => ({ ...p, instructions: tpl.text }))}
                           className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 transition cursor-pointer"
                         >
                           {tpl.label}
@@ -734,19 +858,19 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                     </button>
                   </div>
 
-                  {/* Exportación de chat de WhatsApp (.txt) para imitar tono real */}
+                  {/* Exportación de chat de WhatsApp (.zip de iPhone o .txt) para imitar tono real */}
                   <div className="p-3 bg-indigo-50/70 dark:bg-indigo-950/30 rounded-2xl border border-indigo-200 dark:border-indigo-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="text-xs">
                       <span className="font-bold text-indigo-800 dark:text-indigo-200 block">
                         ¿Quieres que suene exactamente como tú?
                       </span>
                       <span className="text-[11px] text-indigo-700/80 dark:text-indigo-300/80">
-                        {chatExportInfo || 'Sube una exportación de chat (.txt de WhatsApp). Se analiza solo en tu navegador.'}
+                        {chatExportInfo || 'Sube el .zip exportado directo de WhatsApp (iPhone/Android, sin descomprimir) o el .txt. Todo se analiza solo en tu navegador.'}
                       </span>
                     </div>
                     <label className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer text-center shrink-0">
-                      Subir chat .txt
-                      <input type="file" accept=".txt,text/plain" className="hidden" onChange={handleChatExportUpload} />
+                      Subir chat .zip / .txt
+                      <input type="file" accept=".zip,.txt,application/zip,application/x-zip-compressed,text/plain" className="hidden" onChange={handleChatExportUpload} />
                     </label>
                   </div>
 
@@ -756,12 +880,20 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                       Estilo y reglas de atención (actívalas sin alterar tu descripción):
                     </label>
                     <div className="flex flex-wrap gap-1.5">
-                      {[
-                        'Tratar de tú y con amabilidad',
-                        'Precios y entrega inmediata',
-                        'Pedir comprobante de pago',
-                        'Responder corto y al grano'
-                      ].map((tag) => {
+                      {(persona.type === 'pareja'
+                        ? [
+                            'Usar emojis con cariño',
+                            'Responder corto y natural',
+                            'No inventar promesas ni horarios',
+                            'Avisar si es urgente'
+                          ]
+                        : [
+                            'Tratar de tú y con amabilidad',
+                            'Precios y entrega inmediata',
+                            'Pedir comprobante de pago',
+                            'Responder corto y al grano'
+                          ]
+                      ).map((tag) => {
                         const isSelected = selectedTags.includes(tag);
                         return (
                           <button
