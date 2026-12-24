@@ -389,7 +389,15 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
     let greeting = "¡Hola! Estoy listo para ayudarte. Escríbeme cualquier consulta para probar cómo respondería tu bot.";
     
     if (persona.type === 'pareja') {
-      greeting = "¡Hola amor! ❤️ Estoy un poquito ocupado(a) pero aquí te respondo de una. ¿Qué tal tu día?";
+      if (relationshipStage === 'conociendose') {
+        greeting = `Hola ${finalName} 🙂 Ahorita estoy un poco ocupado, apenas me desocupe te escribo bien.`;
+      } else if (relationshipStage === 'casi_algo') {
+        greeting = `Hey ${finalName}, ando un poco ocupado ahorita pero ya te leo en un rato 😊`;
+      } else if (relationshipStage === 'larga') {
+        greeting = `Hola, ando ocupado en este momento. Si es urgente me avisas y si no te escribo apenas salga.`;
+      } else {
+        greeting = `Hola amor, estoy un poco ocupado ahorita pero apenas salga te escribo con calma.`;
+      }
     } else if (persona.type === 'recordatorios') {
       greeting = "¡Hola! ⏰ Soy tu asistente personal de WhatsApp. ¿Qué tarea, cobro o cita quieres que agende o te recuerde?";
     } else if (persona.type === 'cine') {
@@ -560,12 +568,18 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
             </div>
             <div>
               <h3 className="font-bold text-sm sm:text-base leading-tight">
-                {step === 'interview' ? 'Configura tu Bot de WhatsApp' : (persona.name || 'Mi Bot')}
+                {step === 'interview'
+                  ? 'Configura tu Bot de WhatsApp'
+                  : persona.type === 'pareja'
+                  ? `Tu clon → ${persona.name || 'tu pareja'}`
+                  : (persona.name || 'Mi Bot')}
               </h3>
               <p className="text-xs text-emerald-100 flex items-center gap-1.5">
                 {step === 'interview' 
                   ? `Pregunta ${currentQuestion} de ${totalQuestions}`
-                  : isTyping ? 'escribiendo...' : 'en línea • Simulación activa'}
+                  : persona.type === 'pareja'
+                  ? (isTyping ? 'tu clon escribiendo...' : `Tú respondiendo a ${persona.name || 'tu pareja'}`)
+                  : (isTyping ? 'escribiendo...' : 'en línea • Simulación activa')}
               </p>
             </div>
           </div>
