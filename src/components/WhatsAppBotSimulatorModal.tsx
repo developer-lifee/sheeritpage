@@ -8,6 +8,19 @@ import {
   QrCode, CreditCard, ExternalLink, Smartphone, Check, Copy
 } from 'lucide-react';
 
+const PAREJA_GOLDEN_RULES = [
+  'Pausar y avisarme ante peleas / reclamos / urgencias',
+  'Cero promesas (no confirmar citas, horas ni dinero)',
+  'Mensajes cortos y naturales (anti-complacencia)'
+];
+
+const REPLY_DELAY_OPTIONS: { id: string; label: string; desc: string; demoMinMs: number; demoMaxMs: number }[] = [
+  { id: 'rapido', label: '⚡ Rápido', desc: '3–8 s', demoMinMs: 600, demoMaxMs: 1200 },
+  { id: 'natural', label: '🙂 Natural', desc: '15–45 s', demoMinMs: 1800, demoMaxMs: 3200 },
+  { id: 'relajado', label: '🕐 Relajado', desc: '1–3 min', demoMinMs: 2800, demoMaxMs: 4500 },
+  { id: 'aleatorio', label: '🎲 Aleatorio', desc: '10 s – 2 min', demoMinMs: 1200, demoMaxMs: 4200 }
+];
+
 const RELATIONSHIP_STAGES: { id: string; label: string; desc: string; promptRule: string }[] = [
   {
     id: 'conociendose',
@@ -89,6 +102,7 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [selectedTags, setSelectedTags] = useState<string[]>(['Tratar de tú y con amabilidad']);
   const [relationshipStage, setRelationshipStage] = useState<string>('conociendose');
+  const [replyDelay, setReplyDelay] = useState<string>('natural');
   const [countryCode, setCountryCode] = useState<string>('57');
   
   // Preguntas Typeform: 1 -> 2 -> 3 -> 4
@@ -437,10 +451,13 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
               const stageRule = persona.type === 'pareja'
                 ? RELATIONSHIP_STAGES.find((s) => s.id === relationshipStage)?.promptRule || ''
                 : '';
+              const delayObj = REPLY_DELAY_OPTIONS.find((d) => d.id === replyDelay);
+              const delayRule = delayObj ? `Ritmo de respuesta real deseado: ${delayObj.label} (${delayObj.desc})` : '';
               const parts = [
                 persona.instructions,
                 stageRule,
-                selectedTags.length > 0 ? `Reglas de estilo: ${selectedTags.join(', ')}` : ''
+                delayRule,
+                selectedTags.length > 0 ? `Reglas activas: ${selectedTags.join(' | ')}` : ''
               ].filter(Boolean);
               return parts.join('. ');
             })()
@@ -453,6 +470,10 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
       clearTimeout(timeoutId);
 
       const data = await res.json();
+      // Variación humana de tiempo en la demo (simulada de forma ágil para no hacer esperar minutos)
+      const delayCfg = REPLY_DELAY_OPTIONS.find((d) => d.id === replyDelay) || REPLY_DELAY_OPTIONS[1];
+      const waitMs = Math.floor(delayCfg.demoMinMs + Math.random() * (delayCfg.demoMaxMs - delayCfg.demoMinMs));
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
       setIsTyping(false);
 
       if (data && data.success) {
@@ -482,7 +503,7 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
       if (persona.type === 'negocio') {
         fallbackAnswer = `¡Hola! En ${persona.name || 'nuestra tienda'} estamos para servirte. Cuéntame qué modelo o servicio te interesa y con gusto te damos precios.`;
       } else if (persona.type === 'pareja') {
-        fallbackAnswer = "Hola mi vida ❤️ Estoy atento a ti, dime qué necesitas y te respondo con todo el cariño.";
+        fallbackAnswer = "Hola! Ahorita estoy un poco ocupado(a), apenas me desocupe te escribo con calma.";
       }
 
       setRemainingMessages(prev => Math.max(0, prev - 1));
@@ -642,7 +663,13 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                           type: item.type as any,
                           ...(item.presetInstructions ? { instructions: item.presetInstructions } : {})
                         }));
-                        setSelectedTags(item.key === 'A' ? ['Tratar de tú y con amabilidad'] : []);
+                        setSelectedTags(
+                          item.key === 'A'
+                            ? ['Tratar de tú y con amabilidad']
+                            : item.type === 'pareja'
+                            ? [...PAREJA_GOLDEN_RULES]
+                            : []
+                        );
                         setCurrentQuestion(2);
                       }}
                       className="group p-4 rounded-2xl border-2 text-left transition-all border-gray-200 dark:border-gray-800 hover:border-emerald-500 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/20 active:scale-[0.98] flex items-start gap-3.5"
@@ -951,19 +978,16 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                     </label>
                   </div>
 
-                  {/* Reglas de Estilo y Comportamiento (NO se escriben en el texto de arriba) */}
-                  <div className="space-y-1.5 pt-1">
+                  {/* Reglas de Estilo y Comportamiento (checks interactivos) */}
+                  <div className="space-y-2 pt-1">
                     <label className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 block">
-                      Estilo y reglas de atención (actívalas sin alterar tu descripción):
+                      {persona.type === 'pareja'
+                        ? '🛡️ Reglas de oro anti-peleas (actívalas o ajústalas como prefieras):'
+                        : 'Estilo y reglas de atención (actívalas sin alterar tu descripción):'}
                     </label>
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className={persona.type === 'pareja' ? 'grid grid-cols-1 gap-1.5' : 'flex flex-wrap gap-1.5'}>
                       {(persona.type === 'pareja'
-                        ? [
-                            'Usar emojis con cariño',
-                            'Responder corto y natural',
-                            'No inventar promesas ni horarios',
-                            'Avisar si es urgente'
-                          ]
+                        ? [...PAREJA_GOLDEN_RULES, 'Usar emojis moderados con cariño']
                         : [
                             'Tratar de tú y con amabilidad',
                             'Precios y entrega inmediata',
@@ -973,23 +997,54 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                       ).map((tag) => {
                         const isSelected = selectedTags.includes(tag);
                         return (
-                          <button
+                          <label
                             key={tag}
-                            type="button"
-                            onClick={() => {
+                            onClick={(e) => {
+                              e.preventDefault();
                               setSelectedTags(prev => 
                                 isSelected ? prev.filter(t => t !== tag) : [...prev, tag]
                               );
                             }}
-                            className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all flex items-center gap-1.5 cursor-pointer border ${
+                            className={`px-3 py-2 rounded-xl text-[11px] font-bold transition-all flex items-center gap-2 cursor-pointer border ${
                               isSelected
                                 ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
                                 : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 border-gray-200 dark:border-gray-700'
                             }`}
                           >
-                            <span className={`w-2 h-2 rounded-full ${isSelected ? 'bg-white' : 'bg-gray-400'}`}></span>
-                            {tag}
-                            {isSelected && <Check className="w-3 h-3" />}
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              readOnly
+                              className="w-3.5 h-3.5 accent-emerald-300 shrink-0 pointer-events-none"
+                            />
+                            <span className="flex-1">{tag}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Variación de tiempo de respuesta para que no suene instantáneo */}
+                  <div className="space-y-1.5 pt-1">
+                    <label className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 block">
+                      ⏱️ Variación de tiempo para responder (evita respuestas instantáneas robóticas):
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                      {REPLY_DELAY_OPTIONS.map((opt) => {
+                        const active = replyDelay === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setReplyDelay(opt.id)}
+                            className={`px-2.5 py-2 rounded-xl border text-center transition cursor-pointer ${
+                              active
+                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                                : 'bg-gray-50 dark:bg-gray-800/70 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-indigo-400'
+                            }`}
+                          >
+                            <div className="text-[11px] font-bold">{opt.label}</div>
+                            <div className="text-[10px] opacity-80">{opt.desc}</div>
                           </button>
                         );
                       })}
