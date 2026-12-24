@@ -806,6 +806,7 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
   const [selectedModel, setSelectedModel] = useState('claude-sonnet-5-6');
   const [showClaude56Modal, setShowClaude56Modal] = useState(false);
   const [thinkingLevel, setThinkingLevel] = useState<'off' | 'low' | 'medium' | 'high'>('off');
+  const [orchestratorMode, setOrchestratorMode] = useState(false);
   const [verbosity, setVerbosity] = useState<'concise' | 'balanced' | 'detailed'>('balanced');
   const [customSystemPrompt, setCustomSystemPrompt] = useState('');
   const [styleProfile, setStyleProfile] = useState<StyleProfile>(() => {
@@ -1954,7 +1955,10 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
     abortControllerRef.current = ac;
 
     try {
-      const response = await fetch(`${getApiUrl()}/api/claude-workspace/chat`, {
+      const endpoint = orchestratorMode
+        ? `${getApiUrl()}/api/claude-workspace/orchestrate`
+        : `${getApiUrl()}/api/claude-workspace/chat`;
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: authHeaders(),
         signal: ac.signal,
@@ -2647,6 +2651,22 @@ export function ClaudeWorkspacePage({ onNavigateHome }: { onNavigateHome: () => 
               title="Nivel de pensamiento extendido"
             />
           </div>
+
+          {/* Orchestrator toggle pill */}
+          <button
+            type="button"
+            onClick={() => setOrchestratorMode((v) => !v)}
+            title="Modo Orquestador: divide la tarea en subtareas paralelas usando el modelo justo (Haiku/Sonnet/Opus) y luego sintetiza y verifica una sola respuesta final."
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[11px] font-semibold transition cursor-pointer ${
+              orchestratorMode
+                ? 'border-[#d97757] bg-[#d97757]/15 text-[#d97757] shadow-sm'
+                : isDark
+                  ? 'border-[#3b3934] text-[#a39f95] hover:border-[#d97757]/40 hover:text-[#f0eee6]'
+                  : 'border-[#dedad0] text-[#6c685f] hover:border-[#d97757]/40 hover:text-[#1f1e1b]'
+            }`}
+          >
+            <span>⚡ Orquestador</span>
+          </button>
 
           {/* Verbosity slider pill */}
           <div
