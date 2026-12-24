@@ -127,6 +127,7 @@ interface TenantData {
   knowledge_base: string | null;
   bot_tone: string | null;
   human_pause_minutes?: number;
+  allowed_phones?: string | null;
   elevenlabs_enabled: number | boolean;
   has_elevenlabs_key?: boolean;
   elevenlabs_api_key_masked?: string;
@@ -334,6 +335,7 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
   const [cfgKnowledgeBase, setCfgKnowledgeBase] = useState('');
   const [cfgBotActive, setCfgBotActive] = useState(true);
   const [cfgPauseMinutes, setCfgPauseMinutes] = useState(30);
+  const [cfgAllowedPhones, setCfgAllowedPhones] = useState('');
 
   // Live chats & manual 1-click flow control
   const [liveChats, setLiveChats] = useState<LiveChatSummary[]>([]);
@@ -410,6 +412,7 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
       );
     } catch {}
     setCfgPauseMinutes(t.human_pause_minutes !== undefined ? Number(t.human_pause_minutes) : 30);
+    setCfgAllowedPhones(t.allowed_phones || '');
     setElEnabled(Boolean(t.elevenlabs_enabled));
     setElVoiceId(t.elevenlabs_voice_id || '');
     setElModelId(t.elevenlabs_model_id || 'eleven_multilingual_v2');
@@ -786,6 +789,7 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
           bot_tone: cfgTone,
           is_bot_active: nextActive,
           human_pause_minutes: cfgPauseMinutes,
+          allowed_phones: cfgAllowedPhones,
           elevenlabs_enabled: elEnabled,
           ...(elApiKeyInput.trim() ? { elevenlabs_api_key: elApiKeyInput.trim() } : {}),
           elevenlabs_voice_id: elVoiceId,
@@ -2235,6 +2239,21 @@ export function BotStudioPage({ onNavigateHome, onNavigateCreate }: BotStudioPag
                   />
                   <p className="text-[11px] text-slate-500 mt-1">
                     Si respondes desde tu WhatsApp, el bot pausa ese chat estos minutos y luego se reactiva solo (0 = nunca pausar).
+                  </p>
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-400 mb-1">
+                    Solo responder a estos números (Lista blanca · modo pareja / VIP)
+                  </label>
+                  <input
+                    type="text"
+                    value={cfgAllowedPhones}
+                    onChange={e => setCfgAllowedPhones(e.target.value)}
+                    placeholder="Vacío = responde a todos · Ej: 3001234567, 3119876543"
+                    className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-sm outline-none focus:border-teal-500"
+                  />
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Si escribes números aquí, el bot ignorará por completo al resto (jefe, familia, otros contactos). Déjalo vacío para responder a todos (modo negocio).
                   </p>
                 </div>
                 <div>
