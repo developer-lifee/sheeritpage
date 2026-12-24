@@ -8,6 +8,33 @@ import {
   QrCode, CreditCard, ExternalLink, Smartphone, Check, Copy
 } from 'lucide-react';
 
+const RELATIONSHIP_STAGES: { id: string; label: string; desc: string; promptRule: string }[] = [
+  {
+    id: 'conociendose',
+    label: '🌱 Conociéndose',
+    desc: 'Sin apodos intensos aún',
+    promptRule: 'Fase de la relación: apenas se están conociendo. NO digas "amor", "te amo" ni apodos intensos. Usa su nombre si hace falta y mantén un tono natural, cercano, amable y relajado.'
+  },
+  {
+    id: 'casi_algo',
+    label: '✨ Saliendo / Casi algo',
+    desc: 'A veces apodo, sin exagerar',
+    promptRule: 'Fase de la relación: están saliendo / casi algo. Hay cariño y confianza, pero usa apodos cariñosos solo de forma ocasional (a veces sí, a veces no) sin exagerar ni decir "te amo".'
+  },
+  {
+    id: 'novios',
+    label: '❤️ Novios / Pareja',
+    desc: 'Cariño abierto y confianza',
+    promptRule: 'Fase de la relación: novios / pareja estable. Habla con cariño abierto, confianza total, naturalidad y afecto real (apodos y planes juntos).'
+  },
+  {
+    id: 'larga',
+    label: '💍 Larga relación / Convivencia',
+    desc: 'Práctico, cercano y afectuoso',
+    promptRule: 'Fase de la relación: larga relación / convivencia. Combina afecto natural y confianza total con mensajes prácticos para planes, casa y día a día.'
+  }
+];
+
 interface PersonaConfig {
   phone?: string;
   name: string;
@@ -61,6 +88,7 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
   const [showCustomerFormModal, setShowCustomerFormModal] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [selectedTags, setSelectedTags] = useState<string[]>(['Tratar de tú y con amabilidad']);
+  const [relationshipStage, setRelationshipStage] = useState<string>('conociendose');
   const [countryCode, setCountryCode] = useState<string>('57');
   
   // Preguntas Typeform: 1 -> 2 -> 3 -> 4
@@ -405,9 +433,17 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
           message: userText,
           personaConfig: {
             ...persona,
-            instructions: selectedTags.length > 0 
-              ? (persona.instructions ? `${persona.instructions}. Reglas de estilo: ${selectedTags.join(', ')}` : `Reglas de estilo: ${selectedTags.join(', ')}`)
-              : persona.instructions
+            instructions: (() => {
+              const stageRule = persona.type === 'pareja'
+                ? RELATIONSHIP_STAGES.find((s) => s.id === relationshipStage)?.promptRule || ''
+                : '';
+              const parts = [
+                persona.instructions,
+                stageRule,
+                selectedTags.length > 0 ? `Reglas de estilo: ${selectedTags.join(', ')}` : ''
+              ].filter(Boolean);
+              return parts.join('. ');
+            })()
           },
           history: historyPayload,
           remaining: remainingMessages,
@@ -687,6 +723,33 @@ export const WhatsAppBotSimulatorModal: React.FC<WhatsAppBotSimulatorModalProps>
                     }
                     className="w-full px-4 py-3.5 rounded-2xl border-2 border-emerald-500/50 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-base sm:text-lg focus:ring-4 focus:ring-emerald-500/20 outline-none transition-all shadow-inner"
                   />
+                  {persona.type === 'pareja' && (
+                    <div className="mt-4 space-y-2">
+                      <label className="text-xs font-bold text-gray-700 dark:text-gray-300 block">
+                        ¿En qué fase de la relación sienten que van?
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {RELATIONSHIP_STAGES.map((st) => {
+                          const active = relationshipStage === st.id;
+                          return (
+                            <button
+                              key={st.id}
+                              type="button"
+                              onClick={() => setRelationshipStage(st.id)}
+                              className={`text-left px-3 py-2.5 rounded-xl border transition cursor-pointer ${
+                                active
+                                  ? 'bg-pink-500/15 border-pink-500 text-pink-900 dark:text-pink-200 ring-2 ring-pink-500/20'
+                                  : 'bg-white dark:bg-gray-800/70 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-pink-400/60'
+                              }`}
+                            >
+                              <div className="text-xs font-bold">{st.label}</div>
+                              <div className="text-[11px] opacity-80">{st.desc}</div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-2 flex items-center gap-1">
                     {persona.name.trim() ? (
                       <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
