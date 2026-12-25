@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { MessageSquare, User, CheckCircle, RefreshCw, AlertTriangle, ExternalLink, Users, Columns, LogOut, Lock, Search, Send, Smile, Key, Home, ArrowLeft, ShieldAlert, Bot, Unlock, ChevronDown, ChevronUp, Maximize2, Minimize2, Archive, TrendingUp, Keyboard, Mic, Square, Trash2, Plus, History, Clock, Calendar, Activity } from 'lucide-react';
+import { MessageSquare, User, CheckCircle, RefreshCw, AlertTriangle, ExternalLink, Users, Columns, LogOut, Lock, Search, Send, Smile, Key, Home, ArrowLeft, ShieldAlert, Bot, Unlock, ChevronDown, ChevronUp, Maximize2, Minimize2, Archive, TrendingUp, Keyboard, Mic, Square, Trash2, Plus, History, Clock, Calendar, Activity, Sparkles, Loader2 } from 'lucide-react';
 import { isDemoMode, DEMO_TICKETS } from '../utils/demoMode';
 import { OtpLogsModal } from './OtpLogsModal';
 
@@ -415,6 +415,31 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
   const [isRecording, setIsRecording] = useState(false);
   const [recordingDuration, setRecordingDuration] = useState(0);
   const [sendingMsg, setSendingMsg] = useState(false);
+  const [improvingMsg, setImprovingMsg] = useState(false);
+
+  const handleImproveDraft = async () => {
+    const draft = newMsgText.trim();
+    if (!draft || improvingMsg || sendingMsg) return;
+    setImprovingMsg(true);
+    try {
+      const apiUrl = getApiUrl();
+      const res = await fetch(`${apiUrl}/api/admin/chat-messages/improve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: draft })
+      });
+      const data = await res.json();
+      if (data.success && data.improved) {
+        setNewMsgText(data.improved);
+      } else {
+        alert(data.message || 'No se pudo mejorar la redacción.');
+      }
+    } catch {
+      alert('Error de conexión al mejorar la redacción.');
+    } finally {
+      setImprovingMsg(false);
+    }
+  };
   const [contextMenu, setContextMenu] = useState<{ x: number, y: number, messageId: string, messageBody: string, isFromMe: boolean } | null>(null);
   const [editingMessage, setEditingMessage] = useState<{ id: string, body: string } | null>(null);
 
@@ -3375,6 +3400,15 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
                           className="w-full px-4 py-2.5 text-xs rounded-xl bg-gray-50 dark:bg-gray-800 border dark:border-gray-750 text-gray-900 dark:text-white placeholder-gray-400 outline-none focus:ring-1 focus:ring-brand-primary disabled:opacity-60"
                         />
                       </div>
+                      <button
+                        type="button"
+                        onClick={handleImproveDraft}
+                        disabled={!newMsgText.trim() || sendingMsg || improvingMsg}
+                        title="Mejorar ortografía y redacción con IA"
+                        className="p-2.5 bg-purple-600/10 hover:bg-purple-600/20 text-purple-600 dark:text-purple-400 border border-purple-500/30 rounded-xl transition-all disabled:opacity-40 flex items-center justify-center shrink-0"
+                      >
+                        {improvingMsg ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                      </button>
                       <button
                         type="submit"
                         disabled={!newMsgText.trim() || sendingMsg}
