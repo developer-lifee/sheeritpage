@@ -2578,6 +2578,10 @@ export const ClientsView: React.FC = () => {
                                         badgeColor = "text-orange-800 dark:text-orange-200";
                                         badgeBg = "bg-orange-100 dark:bg-orange-950/70 border border-orange-400 dark:border-orange-700 rounded-lg whitespace-nowrap";
                                         statusText = botDateMatch ? `🚫 Por cortar (${botDateMatch[1]})` : "🚫 Por cortar · No renueva";
+                                    } else if (isAlreadyCut && daysLeft > 0 && daysLeft !== 999) {
+                                        badgeColor = "text-amber-800 dark:text-amber-200";
+                                        badgeBg = "bg-amber-50 dark:bg-amber-950/60 border border-amber-400 dark:border-amber-700";
+                                        statusText = `⚠️ Vigente (${daysLeft}d) · Revisar corte`;
                                     } else if (isAlreadyCut) {
                                         badgeColor = "text-rose-700 dark:text-rose-300";
                                         badgeBg = "bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800";
