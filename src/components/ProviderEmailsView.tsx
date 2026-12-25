@@ -141,7 +141,7 @@ export const ProviderEmailsView: React.FC = () => {
         setSuccess(`✅ Sincronización completada desde Excel.`);
         fetchSubscriptions();
       } else {
-        setError(`❌ Error: ${result.error}`);
+        setError(`❌ Error: ${result.error || result.message || 'No se pudo sincronizar.'}`);
       }
     } catch (e: any) {
       setError(`❌ Error de conexión: ${e.message}`);
@@ -163,7 +163,7 @@ export const ProviderEmailsView: React.FC = () => {
         setEditingRecipe(null);
         fetchSubscriptions();
       } else {
-        setError(`❌ ${result.error}`);
+        setError(`❌ ${result.error || result.message || 'No se pudo vincular la receta.'}`);
       }
     } catch (e: any) {
       setError(`❌ Error: ${e.message}`);
@@ -183,7 +183,7 @@ export const ProviderEmailsView: React.FC = () => {
         setEditingProvider(null);
         fetchSubscriptions();
       } else {
-        setError(`❌ ${result.error}`);
+        setError(`❌ ${result.error || result.message || 'No se pudo actualizar el proveedor.'}`);
       }
     } catch (e: any) {
       setError(`❌ Error: ${e.message}`);
@@ -197,7 +197,7 @@ export const ProviderEmailsView: React.FC = () => {
     setSuccess('');
     try {
       if (bulkRecipeId !== '') {
-        await fetch(`${getApiUrl()}/api/admin/subscriptions/set-recipe-bulk`, {
+        const resRecipe = await fetch(`${getApiUrl()}/api/admin/subscriptions/set-recipe-bulk`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -205,10 +205,15 @@ export const ProviderEmailsView: React.FC = () => {
             rpa_recipe_id: bulkRecipeId ? parseInt(bulkRecipeId) : null
           })
         });
+        const recipeResult = await resRecipe.json();
+        if (!resRecipe.ok || !recipeResult.success) {
+          setError(`❌ ${recipeResult.error || recipeResult.message || 'No se pudo asignar la receta en lote.'}`);
+          return;
+        }
       }
 
       if (bulkProviderName.trim()) {
-        await fetch(`${getApiUrl()}/api/admin/subscriptions/set-provider-bulk`, {
+        const resProvider = await fetch(`${getApiUrl()}/api/admin/subscriptions/set-provider-bulk`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -216,6 +221,11 @@ export const ProviderEmailsView: React.FC = () => {
             provider_name: bulkProviderName.trim()
           })
         });
+        const providerResult = await resProvider.json();
+        if (!resProvider.ok || !providerResult.success) {
+          setError(`❌ ${providerResult.error || providerResult.message || 'No se pudo asignar el proveedor en lote.'}`);
+          return;
+        }
       }
 
       setSuccess(`✅ Se actualizaron las cuentas en lote (${selectedIds.length} modificadas).`);
