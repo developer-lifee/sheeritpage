@@ -2633,7 +2633,7 @@ export function AccountingView({
                     className="w-full px-3 py-2 border rounded-xl text-xs dark:bg-gray-750 dark:text-white dark:border-gray-700"
                   />
                   <div className="flex flex-wrap gap-1.5 mt-1.5">
-                    {['Nu - New Generation 2', 'NU mastercard', 'Tarjeta Virtual', 'Transferencia Bancaria', 'Nequi'].map(chip => (
+                    {['Nu - New Generation 2', 'NU mastercard', 'Tarjeta Virtual', 'Transferencia Bancaria', 'Nequi', 'PIN / Tarjeta de regalo (Código)', 'PIN Netflix'].map(chip => (
                       <button
                         key={chip}
                         type="button"
