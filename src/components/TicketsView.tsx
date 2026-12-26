@@ -15,6 +15,63 @@ const cleanPhone = (phone: string): string => {
   return phone.replace(/@(lid|c\.us)/g, '').replace(/^\+/, '');
 };
 
+// Caché en memoria de fotos de perfil de WhatsApp
+const waAvatarClientCache = new Map<string, string | null>();
+
+const WhatsAppAvatar: React.FC<{ phone?: string; name?: string; apiUrl: string; size?: 'sm' | 'md' }> = ({
+  phone,
+  name,
+  apiUrl,
+  size = 'md'
+}) => {
+  const key = String(phone || '').trim();
+  const [url, setUrl] = useState<string | null>(() => (key && waAvatarClientCache.has(key) ? (waAvatarClientCache.get(key) || null) : null));
+  const [broken, setBroken] = useState(false);
+
+  useEffect(() => {
+    setBroken(false);
+    if (!key) {
+      setUrl(null);
+      return;
+    }
+    if (waAvatarClientCache.has(key)) {
+      setUrl(waAvatarClientCache.get(key) || null);
+      return;
+    }
+    let cancelled = false;
+    fetch(`${apiUrl}/api/admin/chat-avatar?phone=${encodeURIComponent(key)}`)
+      .then(r => r.json())
+      .then(data => {
+        const fetched = data && data.success && data.url ? String(data.url) : null;
+        waAvatarClientCache.set(key, fetched);
+        if (!cancelled) setUrl(fetched);
+      })
+      .catch(() => {
+        if (!cancelled) setUrl(null);
+      });
+    return () => { cancelled = true; };
+  }, [key, apiUrl]);
+
+  const dims = size === 'sm' ? 'w-8 h-8 text-xs' : 'w-10 h-10 text-sm';
+  const initial = (name || '?').trim().charAt(0).toUpperCase() || '?';
+
+  if (url && !broken) {
+    return (
+      <img
+        src={url}
+        alt={name || 'Avatar'}
+        onError={() => setBroken(true)}
+        className={`${dims} rounded-full object-cover border border-emerald-500/30 shrink-0 bg-gray-200 dark:bg-gray-800`}
+      />
+    );
+  }
+  return (
+    <div className={`${dims} rounded-full bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 flex items-center justify-center font-bold shrink-0`}>
+      {initial}
+    </div>
+  );
+};
+
 // Helper: Identificar si es un LID de privacidad de WhatsApp
 const isLidNumber = (phoneStr: string): boolean => {
   if (!phoneStr) return false;
@@ -2764,6 +2821,12 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ agentEmail, agentName,
                       <ArrowLeft className="w-4 h-4" />
                       <span>Volver</span>
                     </button>
+                    <WhatsAppAvatar
+                      phone={activeChatTicket.userId || activeChatTicket.phone}
+                      name={activeChatTicket.nombre}
+                      apiUrl={getApiUrl()}
+                      size="md"
+                    />
                     <div className="min-w-0">
                       <h3 className="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-1.5 truncate">
                         {activeChatTicket.nombre} 
