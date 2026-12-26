@@ -149,6 +149,21 @@ export function AccountingView({
   const [showRenewalModal, setShowRenewalModal] = useState(false);
   const [submittingRenewal, setSubmittingRenewal] = useState(false);
   const [renewalFilterPlat, setRenewalFilterPlat] = useState('');
+  const [renewalSearch, setRenewalSearch] = useState('');
+  const renewalSearchClean = renewalSearch.trim().toLowerCase();
+  const filteredRenewals = renewals.filter((r) => {
+    if (renewalFilterPlat && r.platform !== renewalFilterPlat) return false;
+    if (!renewalSearchClean) return true;
+    const dateStr = r.renewal_date ? new Date(r.renewal_date).toISOString().slice(0, 10) : '';
+    return (
+      (r.account_email || '').toLowerCase().includes(renewalSearchClean) ||
+      (r.platform || '').toLowerCase().includes(renewalSearchClean) ||
+      (r.provider || '').toLowerCase().includes(renewalSearchClean) ||
+      (r.payment_method || '').toLowerCase().includes(renewalSearchClean) ||
+      (r.registered_by || '').toLowerCase().includes(renewalSearchClean) ||
+      dateStr.includes(renewalSearchClean)
+    );
+  });
   const [revealedCardMap, setRevealedCardMap] = useState<Record<number, string>>({});
   const [loadingCardId, setLoadingCardId] = useState<number | null>(null);
   const [copiedCardId, setCopiedCardId] = useState<number | null>(null);
@@ -2363,7 +2378,27 @@ export function AccountingView({
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:flex-initial">
+              <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={renewalSearch}
+                onChange={(e) => setRenewalSearch(e.target.value)}
+                placeholder="Buscar correo, proveedor o asesor..."
+                className="pl-8 pr-7 py-2 w-full sm:w-64 border rounded-xl dark:bg-gray-750 dark:text-white dark:border-gray-700 text-xs"
+              />
+              {renewalSearch && (
+                <button
+                  type="button"
+                  onClick={() => setRenewalSearch('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer"
+                  title="Limpiar búsqueda"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
             <select
               value={renewalFilterPlat}
               onChange={(e) => setRenewalFilterPlat(e.target.value)}
@@ -2389,13 +2424,13 @@ export function AccountingView({
           <div className="bg-gray-50 dark:bg-gray-850 p-4 rounded-xl border dark:border-gray-700">
             <span className="text-[11px] font-bold text-gray-400 uppercase">Total Renovaciones Registradas</span>
             <div className="text-xl font-black text-gray-800 dark:text-white mt-1">
-              {renewals.length} desembolsos
+              {filteredRenewals.length} desembolsos
             </div>
           </div>
           <div className="bg-gray-50 dark:bg-gray-850 p-4 rounded-xl border dark:border-gray-700">
             <span className="text-[11px] font-bold text-gray-400 uppercase">Total Salidas Pagadas (COP)</span>
             <div className="text-xl font-black text-rose-500 mt-1">
-              ${renewals
+              ${filteredRenewals
                 .reduce((acc, r) => acc + (parseFloat(r.amount_paid as any) || 0), 0)
                 .toLocaleString()}
             </div>
@@ -2403,7 +2438,7 @@ export function AccountingView({
           <div className="bg-gray-50 dark:bg-gray-850 p-4 rounded-xl border dark:border-gray-700">
             <span className="text-[11px] font-bold text-gray-400 uppercase">Proveedores Identificados</span>
             <div className="text-xl font-black text-indigo-500 mt-1">
-              {new Set(renewals.map(r => r.provider).filter(Boolean)).size} proveedores
+              {new Set(filteredRenewals.map(r => r.provider).filter(Boolean)).size} proveedores
             </div>
           </div>
         </div>
@@ -2426,15 +2461,16 @@ export function AccountingView({
               </tr>
             </thead>
             <tbody className="divide-y dark:divide-gray-700">
-              {renewals.filter(r => !renewalFilterPlat || r.platform === renewalFilterPlat).length === 0 ? (
+              {filteredRenewals.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="px-4 py-8 text-center text-gray-400 italic">
-                    No hay renovaciones registradas todavía. Haz clic en "Registrar Pago de Renovación" para asentar el primer pago con tarjeta temporal y proveedor.
+                    {renewals.length === 0
+                      ? 'No hay renovaciones registradas todavía. Haz clic en "Registrar Pago de Renovación" para asentar el primer pago con tarjeta temporal y proveedor.'
+                      : 'No se encontraron renovaciones que coincidan con la búsqueda o filtro aplicado.'}
                   </td>
                 </tr>
               ) : (
-                renewals
-                  .filter(r => !renewalFilterPlat || r.platform === renewalFilterPlat)
+                filteredRenewals
                   .map((ren) => (
                     <tr key={ren.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-750/30 transition-colors">
                       <td className="px-3.5 py-2.5 font-mono text-gray-600 dark:text-gray-300">
