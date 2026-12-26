@@ -100,6 +100,14 @@ export const ValidatedPaymentsTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {/* Aviso: tabla solo de logs, no afecta contabilidad */}
+      <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800/50 rounded-2xl px-4 py-3 text-xs text-blue-800 dark:text-blue-200 flex items-start gap-2.5">
+        <span className="text-base leading-none">ℹ️</span>
+        <div>
+          <span className="font-bold">Solo historial (logs de pagos validados):</span> esta tabla sirve únicamente como auditoría de comprobantes y referencias bancarias — <strong>no son los asientos contables ni afecta el balance real</strong>. Los registros oficiales de contabilidad (y donde se solicitan correcciones o anulaciones) están en <strong>Contabilidad → Flujo de Caja Real (Mes)</strong>.
+        </div>
+      </div>
+
       {/* KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl border dark:border-gray-700 shadow-sm">
