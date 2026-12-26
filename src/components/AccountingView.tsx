@@ -318,10 +318,38 @@ export function AccountingView({
 
   const handleSaveRenewal = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newRenewal.platform || !newRenewal.account_email || !newRenewal.amount_paid || !newRenewal.expiration_date) {
+    const cleanPlatform = String(newRenewal.platform || '').trim().toUpperCase();
+    const rawAmountStr = String(newRenewal.amount_paid || '').trim();
+    const parsedAmount = /^\d+\.\d{1,2}$/.test(rawAmountStr)
+      ? Math.round(Number(rawAmountStr))
+      : (Number(rawAmountStr.replace(/[^\d]/g, '')) || 0);
+
+    if (!cleanPlatform || !newRenewal.account_email.trim() || !rawAmountStr || !newRenewal.expiration_date) {
       alert('Por favor completa todos los campos requeridos (Plataforma, Correo, Monto, Vencimiento).');
       return;
     }
+
+    if (parsedAmount <= 0) {
+      alert('El monto pagado debe ser mayor a $0 COP.');
+      return;
+    }
+
+    if (parsedAmount < 1000) {
+      const okLow = window.confirm(
+        `⚠️ El monto ingresado ($${parsedAmount.toLocaleString('es-CO')} COP) parece muy bajo.\n¿Quizás faltaron ceros (ej. 7000 en lugar de 7)?\n\n¿Deseas guardarlo así de todas formas?`
+      );
+      if (!okLow) return;
+    }
+
+    const matchedCost = costs.find(c => String(c.platform || '').trim().toUpperCase() === cleanPlatform);
+    const refCost = matchedCost ? Math.round(Number(matchedCost.total_cost) || 0) : 0;
+    if (refCost >= 1000 && (parsedAmount > refCost * 2 || parsedAmount < refCost * 0.4)) {
+      const okRange = window.confirm(
+        `⚠️ Revisa el monto antes de guardar:\n\n• Plataforma: ${cleanPlatform}\n• Monto ingresado: $${parsedAmount.toLocaleString('es-CO')} COP\n• Costo normal registrado: $${refCost.toLocaleString('es-CO')} COP\n\n¿Confirmas que no hay un cero de más ni de menos?`
+      );
+      if (!okRange) return;
+    }
+
     setSubmittingRenewal(true);
     const apiUrl = getApiUrl();
     try {
@@ -331,7 +359,8 @@ export function AccountingView({
         body: JSON.stringify({
           renewalData: {
             ...newRenewal,
-            amount_paid: Number(String(newRenewal.amount_paid || '').replace(/[^\d]/g, '')) || 0
+            platform: cleanPlatform,
+            amount_paid: parsedAmount
           }
         })
       });
@@ -2529,11 +2558,13 @@ export function AccountingView({
                     value={newRenewal.platform}
                     onChange={(e) => {
                       const plat = e.target.value.toUpperCase();
-                      const matchedCost = costs.find(c => c.platform === plat);
+                      const platKey = plat.trim();
+                      const matchedCost = costs.find(c => String(c.platform || '').trim().toUpperCase() === platKey);
+                      const cleanCost = matchedCost ? Math.round(Number(matchedCost.total_cost) || 0) : 0;
                       setNewRenewal({
                         ...newRenewal,
                         platform: plat,
-                        amount_paid: matchedCost && !newRenewal.amount_paid ? String(matchedCost.total_cost) : newRenewal.amount_paid,
+                        amount_paid: matchedCost && cleanCost > 0 && !newRenewal.amount_paid ? String(cleanCost) : newRenewal.amount_paid,
                         profile_slots: matchedCost ? matchedCost.profile_slots : newRenewal.profile_slots
                       });
                     }}
