@@ -4738,7 +4738,29 @@ export const ClientsView: React.FC = () => {
                                                         {log.action_type}
                                                     </span>
                                                 </td>
-                                                <td className="py-2.5 dark:text-gray-300 leading-snug">{log.description}</td>
+                                                <td className="py-2.5 dark:text-gray-300 leading-snug">
+                                                    {log.description}
+                                                    {(() => {
+                                                        let meta: any = log.metadata;
+                                                        if (typeof meta === 'string') {
+                                                            try {
+                                                                meta = JSON.parse(meta);
+                                                            } catch {
+                                                                meta = null;
+                                                            }
+                                                        }
+                                                        const metaCorreo = String(meta?.correo || meta?.email || '').trim();
+                                                        const descText = String(log.description || '');
+                                                        if (!metaCorreo || descText.toLowerCase().includes(metaCorreo.toLowerCase())) {
+                                                            return null;
+                                                        }
+                                                        return (
+                                                            <span className="block mt-1 text-[11px] font-mono text-indigo-600 dark:text-indigo-400">
+                                                                Correo: {metaCorreo}
+                                                            </span>
+                                                        );
+                                                    })()}
+                                                </td>
                                             </tr>
                                         ))}
                                     </tbody>
