@@ -504,23 +504,38 @@ export function AccountingView({
   };
 
   const handleDeleteTransaction = async (tx: any) => {
-    if (!window.confirm(`¿Eliminar/anular este movimiento de ${tx.platform || 'OTROS'} por ${Number(tx.amount || 0).toLocaleString()}?\nTambién limpiará su registro en pagos validados si aplica.`)) return;
+    const reason = window.prompt(
+      `Solicitud de anulación para ${tx.platform || 'OTROS'} ($${Number(tx.amount || 0).toLocaleString()} COP):\n\n` +
+      `Escribe la razón del cambio (obligatorio, mín. 8 caracteres).\n` +
+      `• Se guardará siempre un respaldo del asiento original.\n` +
+      `• Si es un duplicado exacto en 24h se auto-aprueba; si no, queda en revisión en Errors bot.`
+    );
+    if (reason === null) return;
+    if (reason.trim().length < 8) {
+      alert('Debes escribir una razón clara (mínimo 8 caracteres).');
+      return;
+    }
     const apiUrl = getApiUrl();
     try {
-      const res = await fetch(`${apiUrl}/api/admin/accounting/transaction/delete`, {
+      const res = await fetch(`${apiUrl}/api/admin/accounting/cash-flow-adjustments/request`, {
         method: 'POST',
         headers: getAuthHeaders(),
-        body: JSON.stringify({ id: tx.id })
+        body: JSON.stringify({
+          entryId: tx.id,
+          action: 'delete',
+          reason: reason.trim(),
+          requestedBy: localStorage.getItem('sheerit_agent_name') || 'admin'
+        })
       });
       const result = await res.json();
       if (result.success) {
-        alert('Movimiento eliminado/anulado con éxito');
+        alert(result.status === 'auto_approved' ? `✅ ${result.message}` : `🕒 ${result.message}`);
         fetchData();
       } else {
-        alert('Error: ' + (result.error || result.message || 'No se pudo eliminar'));
+        alert('Error: ' + (result.error || result.message || 'No se pudo enviar la solicitud'));
       }
     } catch (e) {
-      alert('Error de red al eliminar el movimiento');
+      alert('Error de red al enviar la solicitud de ajuste');
     }
   };
 
