@@ -1056,6 +1056,7 @@ export const ClientsView: React.FC = () => {
         account_email: string;
         provider: string;
         payment_method: string;
+        gift_card_code?: string;
         amount_paid: string | number;
         renewal_date: string;
         expiration_date: string;
@@ -1074,6 +1075,7 @@ export const ClientsView: React.FC = () => {
         account_email: '',
         provider: 'Directo',
         payment_method: '',
+        gift_card_code: '',
         amount_paid: '',
         renewal_date: new Date().toISOString().slice(0, 10),
         expiration_date: '',
@@ -1203,6 +1205,7 @@ export const ClientsView: React.FC = () => {
             account_email: email || '',
             provider: 'Directo',
             payment_method: '',
+            gift_card_code: '',
             amount_paid: '',
             renewal_date: today,
             expiration_date: defaultExp,

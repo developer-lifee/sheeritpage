@@ -368,6 +368,16 @@ export function AccountingView({
     setSubmittingRenewal(true);
     const apiUrl = getApiUrl();
     try {
+      const giftCardCode = String((newRenewal as any).gift_card_code || '').trim().toUpperCase();
+      const basePaymentMethod = String(newRenewal.payment_method || '').trim();
+      const finalPaymentMethod = giftCardCode
+        ? `${basePaymentMethod || 'Tarjeta de regalo Netflix'} (Código: ${giftCardCode})`
+        : basePaymentMethod;
+      const baseNotes = String(newRenewal.notes || '').trim();
+      const finalNotes = giftCardCode && !baseNotes.includes(giftCardCode)
+        ? `${baseNotes ? `${baseNotes} | ` : ''}Código tarjeta regalo: ${giftCardCode}`
+        : baseNotes;
+
       const res = await fetch(`${apiUrl}/api/admin/accounting/renewals/save`, {
         method: 'POST',
         headers: getAuthHeaders(),
@@ -375,6 +385,8 @@ export function AccountingView({
           renewalData: {
             ...newRenewal,
             platform: cleanPlatform,
+            payment_method: finalPaymentMethod,
+            notes: finalNotes,
             amount_paid: parsedAmount
           }
         })
