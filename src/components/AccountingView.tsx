@@ -2658,7 +2658,7 @@ export function AccountingView({
                     className="w-full px-3 py-2 border rounded-xl text-xs dark:bg-gray-750 dark:text-white dark:border-gray-700 font-semibold"
                   />
                   <div className="flex flex-wrap gap-1 mt-1.5">
-                    {['Net', 'Directo', 'Transferencia', 'Miguel Botero', 'Nu'].map(chip => (
+                    {['Net', 'Directo', 'Transferencia', 'Miguel Botero', 'Nu', 'Digicolx'].map(chip => (
                       <button
                         key={chip}
                         type="button"

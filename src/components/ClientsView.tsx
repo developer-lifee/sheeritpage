@@ -4027,7 +4027,7 @@ export const ClientsView: React.FC = () => {
                                         />
                                         {/* Pills rápidas de proveedor */}
                                         <div className="flex flex-wrap gap-1.5 mt-2">
-                                            {['Net', 'Directo', 'Transferencia', 'Miguel Botero', 'Nu', 'Nequi', 'Bancolombia'].map((p) => (
+                                            {['Net', 'Directo', 'Transferencia', 'Miguel Botero', 'Nu', 'Nequi', 'Bancolombia', 'Digicolx'].map((p) => (
                                                 <button
                                                     key={p}
                                                     type="button"
