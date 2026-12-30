@@ -10,6 +10,16 @@ import {
   MessageSquare
 } from 'lucide-react';
 
+interface SaasBugTicketComment {
+  id: number;
+  ticket_id: number;
+  tenant_id: number;
+  author_role: 'tenant' | 'admin';
+  author_name: string;
+  comment: string;
+  created_at: string;
+}
+
 interface SaasBugTicket {
   id: number;
   tenant_id: number;
@@ -23,6 +33,7 @@ interface SaasBugTicket {
   created_at: string;
   updated_at?: string;
   resolved_at?: string | null;
+  comments?: SaasBugTicketComment[];
 }
 
 interface SaasBugTicketsTabProps {
@@ -80,6 +91,53 @@ export const SaasBugTicketsTab: React.FC<SaasBugTicketsTabProps> = ({ apiBase, t
   const [description, setDescription] = useState('');
   const [steps, setSteps] = useState('');
   const [instantGuidance, setInstantGuidance] = useState<{ text: string; autoResolved: boolean; ticketId: number } | null>(null);
+  const [commentDrafts, setCommentDrafts] = useState<Record<number, string>>({});
+  const [commentBusyId, setCommentBusyId] = useState<number | null>(null);
+
+  const handleSendComment = async (ticketId: number) => {
+    const text = String(commentDrafts[ticketId] || '').trim();
+    if (text.length < 2) {
+      onNotify('err', 'Escribe un comentario de al menos 2 caracteres.');
+      return;
+    }
+    setCommentBusyId(ticketId);
+    try {
+      const res = await fetch(`${apiBase}/api/saas-bot/bug-tickets/${ticketId}/comments`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ comment: text })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'No se pudo enviar el comentario.');
+      }
+      setCommentDrafts(prev => ({ ...prev, [ticketId]: '' }));
+      setTickets(prev =>
+        prev.map(tk =>
+          tk.id === ticketId
+            ? {
+                ...tk,
+                status: data.ticketStatus || tk.status,
+                comments: [...(tk.comments || []), data.comment]
+              }
+            : tk
+        )
+      );
+      onNotify(
+        'ok',
+        data.reopened
+          ? `Comentario enviado en Ticket #${ticketId}. Se reabrió en "En revisión" y se notificó al equipo.`
+          : `Comentario enviado en Ticket #${ticketId}.`
+      );
+    } catch (err: any) {
+      onNotify('err', err.message || 'Error enviando comentario.');
+    } finally {
+      setCommentBusyId(null);
+    }
+  };
 
   const fetchTickets = async () => {
     setLoading(true);
@@ -341,6 +399,72 @@ export const SaasBugTicketsTab: React.FC<SaasBugTicketsTabProps> = ({ apiBase, t
                       <p className="whitespace-pre-wrap text-[11px] leading-relaxed">{ticket.admin_notes}</p>
                     </div>
                   )}
+
+                  {/* Hilo de seguimiento (comentarios del cliente y respuestas del equipo) */}
+                  <div className="pt-2 border-t border-slate-800/80 space-y-2">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                      <MessageSquare className="w-3 h-3" /> Hilo de seguimiento ({ticket.comments?.length || 0})
+                    </div>
+                    {Array.isArray(ticket.comments) && ticket.comments.length > 0 && (
+                      <div className="space-y-1.5">
+                        {ticket.comments.map(c => {
+                          const isAdmin = c.author_role === 'admin';
+                          return (
+                            <div
+                              key={c.id}
+                              className={`p-2.5 rounded-lg border text-[11px] space-y-0.5 ${
+                                isAdmin
+                                  ? 'bg-teal-500/10 border-teal-500/30 text-teal-100'
+                                  : 'bg-slate-900 border-slate-700/80 text-slate-200'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2 text-[10px]">
+                                <span className={`font-bold ${isAdmin ? 'text-teal-300' : 'text-indigo-300'}`}>
+                                  {isAdmin ? `🛠️ ${c.author_name}` : `👤 ${c.author_name}`}
+                                </span>
+                                <span className="text-slate-500">
+                                  {new Date(c.created_at).toLocaleString('es-CO', {
+                                    day: '2-digit',
+                                    month: 'short',
+                                    hour: '2-digit',
+                                    minute: '2-digit'
+                                  })}
+                                </span>
+                              </div>
+                              <p className="whitespace-pre-wrap leading-relaxed">{c.comment}</p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <div className="flex gap-2 items-center">
+                      <input
+                        type="text"
+                        value={commentDrafts[ticket.id] || ''}
+                        onChange={e => setCommentDrafts(prev => ({ ...prev, [ticket.id]: e.target.value }))}
+                        onKeyDown={e => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            handleSendComment(ticket.id);
+                          }
+                        }}
+                        placeholder={
+                          ticket.status === 'resolved' || ticket.status === 'closed'
+                            ? '¿Sigues viendo el error? Comenta aquí y se reabre automáticamente...'
+                            : 'Agregar comentario o detalle adicional...'
+                        }
+                        className="flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                      />
+                      <button
+                        type="button"
+                        disabled={commentBusyId === ticket.id}
+                        onClick={() => handleSendComment(ticket.id)}
+                        className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
+                      >
+                        <Send className="w-3 h-3" /> {commentBusyId === ticket.id ? 'Enviando...' : 'Enviar'}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               );
             })}

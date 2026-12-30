@@ -2,6 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { Bot, RefreshCcw, Send, CalendarPlus, CheckCircle2, AlertCircle, Database, Bug, Save } from 'lucide-react';
 import { DemoLeadsPanel } from './DemoLeadsPanel';
 
+interface SaasBugTicketComment {
+  id: number;
+  ticket_id: number;
+  tenant_id: number;
+  author_role: 'tenant' | 'admin';
+  author_name: string;
+  comment: string;
+  created_at: string;
+}
+
 interface SaasBugTicketAdminItem {
   id: number;
   tenant_id: number;
@@ -16,6 +26,7 @@ interface SaasBugTicketAdminItem {
   admin_notes?: string | null;
   whatsapp_notified: number | boolean;
   created_at: string;
+  comments?: SaasBugTicketComment[];
 }
 
 interface SaasTenantAdminItem {
@@ -71,6 +82,7 @@ export const SaasBotsAdminTab: React.FC<SaasBotsAdminTabProps> = ({ adminPasswor
   const [tenants, setTenants] = useState<SaasTenantAdminItem[]>([]);
   const [bugTickets, setBugTickets] = useState<SaasBugTicketAdminItem[]>([]);
   const [ticketDrafts, setTicketDrafts] = useState<Record<number, { status: SaasBugTicketAdminItem['status']; admin_notes: string }>>({});
+  const [adminCommentDrafts, setAdminCommentDrafts] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -129,6 +141,31 @@ export const SaasBotsAdminTab: React.FC<SaasBotsAdminTabProps> = ({ adminPasswor
       if (!res.ok || !data.success) throw new Error(data.message || 'No se pudo actualizar el ticket');
       setBugTickets(prev => prev.map(t => (t.id === ticketId ? data.ticket : t)));
       setBanner({ type: 'ok', text: `Ticket #${ticketId} actualizado a "${draft.status}".` });
+    } catch (err: any) {
+      setBanner({ type: 'err', text: err.message });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleAddAdminComment = async (ticketId: number) => {
+    const text = String(adminCommentDrafts[ticketId] || '').trim();
+    if (text.length < 2) return;
+    setBusyKey(`bug_comment_${ticketId}`);
+    setBanner(null);
+    try {
+      const res = await fetch(`${getApiUrl()}/api/admin/saas-bots/bug-tickets/${ticketId}/comments`, {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ password: adminPassword, comment: text })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.message || 'No se pudo enviar el comentario');
+      setAdminCommentDrafts(prev => ({ ...prev, [ticketId]: '' }));
+      setBugTickets(prev =>
+        prev.map(t => (t.id === ticketId ? { ...t, comments: [...(t.comments || []), data.comment] } : t))
+      );
+      setBanner({ type: 'ok', text: `Respuesta enviada al hilo del ticket #${ticketId}.` });
     } catch (err: any) {
       setBanner({ type: 'err', text: err.message });
     } finally {
@@ -546,6 +583,56 @@ export const SaasBotsAdminTab: React.FC<SaasBotsAdminTabProps> = ({ adminPasswor
                     >
                       <Save className="w-3.5 h-3.5" /> Guardar estado
                     </button>
+                  </div>
+
+                  {/* Hilo de comentarios */}
+                  <div className="pt-2 border-t border-gray-200 dark:border-gray-700 space-y-1.5">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                      Hilo de comentarios ({tk.comments?.length || 0})
+                    </div>
+                    {Array.isArray(tk.comments) && tk.comments.length > 0 && (
+                      <div className="space-y-1.5">
+                        {tk.comments.map(c => (
+                          <div
+                            key={c.id}
+                            className={`p-2 rounded-lg text-[11px] border ${
+                              c.author_role === 'admin'
+                                ? 'bg-teal-50 dark:bg-teal-950/30 border-teal-200 dark:border-teal-800 text-teal-900 dark:text-teal-100'
+                                : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200'
+                            }`}
+                          >
+                            <div className="flex justify-between text-[10px] opacity-75 mb-0.5">
+                              <span className="font-bold">{c.author_role === 'admin' ? `🛠️ ${c.author_name}` : `👤 ${c.author_name}`}</span>
+                              <span>{new Date(c.created_at).toLocaleString('es-CO')}</span>
+                            </div>
+                            <p className="whitespace-pre-wrap">{c.comment}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={adminCommentDrafts[tk.id] || ''}
+                        onChange={e => setAdminCommentDrafts(prev => ({ ...prev, [tk.id]: e.target.value }))}
+                        onKeyDown={e => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            handleAddAdminComment(tk.id);
+                          }
+                        }}
+                        placeholder="Responder al cliente en el hilo..."
+                        className="flex-1 px-3 py-1.5 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs text-gray-800 dark:text-gray-200"
+                      />
+                      <button
+                        type="button"
+                        disabled={busyKey === `bug_comment_${tk.id}`}
+                        onClick={() => handleAddAdminComment(tk.id)}
+                        className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shrink-0"
+                      >
+                        <Send className="w-3.5 h-3.5" /> Responder
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
