@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Clock, User, Plus, Trash2, Save, RefreshCw, AlertTriangle, CheckCircle, Calendar, Users, X, ChevronLeft, ChevronRight, Lock, DollarSign, Gift, Settings, ShieldAlert, FileText, Printer, Award, History, Copy, Zap, Info, Unlock, Activity } from 'lucide-react';
 import { isDemoMode, DEMO_AGENTS, DEMO_SCHEDULES, DEMO_PAYROLL } from '../utils/demoMode';
 import { EmploymentCertificateModal, CertificateEmployeeOption } from './EmploymentCertificateModal';
+import { MyPayslipView } from './MyPayslipView';
 
 interface Agent {
   id: number;
@@ -1775,33 +1776,31 @@ export const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({
   return (
     <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-md border dark:border-gray-700 p-6 animate-fadeIn relative">
       
-      {/* TABS PRINCIPALES (Solo visible para Esteban) */}
-      {isEsteban && (
-        <div className="flex border-b border-gray-100 dark:border-gray-750 mb-6 gap-4">
-          <button
-            onClick={() => setActiveMainTab('calendar')}
-            className={`flex items-center gap-2 py-3 px-5 border-b-2 font-bold text-sm transition-colors ${
-              activeMainTab === 'calendar'
-                ? 'border-brand-primary text-brand-primary'
-                : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'
-            }`}
-          >
-            <Calendar className="w-4 h-4" />
-            Calendario de Turnos
-          </button>
-          <button
-            onClick={() => setActiveMainTab('payroll')}
-            className={`flex items-center gap-2 py-3 px-5 border-b-2 font-bold text-sm transition-colors ${
-              activeMainTab === 'payroll'
-                ? 'border-brand-primary text-brand-primary'
-                : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'
-            }`}
-          >
-            <DollarSign className="w-4 h-4" />
-            Nómina y Pagos
-          </button>
-        </div>
-      )}
+      {/* TABS PRINCIPALES (Esteban: Nómina y Pagos admin | Agentes: Mi Desprendible solo lectura) */}
+      <div className="flex border-b border-gray-100 dark:border-gray-750 mb-6 gap-4">
+        <button
+          onClick={() => setActiveMainTab('calendar')}
+          className={`flex items-center gap-2 py-3 px-5 border-b-2 font-bold text-sm transition-colors ${
+            activeMainTab === 'calendar'
+              ? 'border-brand-primary text-brand-primary'
+              : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'
+          }`}
+        >
+          <Calendar className="w-4 h-4" />
+          Calendario de Turnos
+        </button>
+        <button
+          onClick={() => setActiveMainTab('payroll')}
+          className={`flex items-center gap-2 py-3 px-5 border-b-2 font-bold text-sm transition-colors ${
+            activeMainTab === 'payroll'
+              ? 'border-brand-primary text-brand-primary'
+              : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'
+          }`}
+        >
+          <DollarSign className="w-4 h-4" />
+          {isEsteban ? 'Nómina y Pagos' : 'Mi Desprendible'}
+        </button>
+      </div>
 
       {error && (
         <div className="flex items-center bg-red-50/10 text-red-800 dark:text-red-200 p-4 rounded-xl mb-6 border border-red-250 dark:border-red-900/50">
@@ -2549,6 +2548,8 @@ export const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({
             </>
           )}
         </>
+      ) : !isEsteban ? (
+        <MyPayslipView />
       ) : (
         <>
           {/* PESTAÑA NÓMINA (SOLO ESTEBAN) */}
