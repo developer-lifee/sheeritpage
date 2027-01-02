@@ -31,6 +31,7 @@ import { TenantStorefrontPage } from './components/TenantStorefrontPage';
 import { BotStudioPage } from './components/BotStudioPage';
 import { VideoReelsShowcasePage } from './components/VideoReelsShowcasePage';
 import { ClaudeWorkspacePage } from './components/ClaudeWorkspacePage';
+import { AppsPage } from './components/AppsPage';
 import { useDarkMode } from './hooks/useDarkMode';
 import { Search, ShoppingCart, Lock, AlertCircle, Globe } from 'lucide-react';
 import { ComboCartProvider, useComboCart } from './hooks/useComboCart';
@@ -59,7 +60,7 @@ interface Platform {
   incident?: string;
 }
 
-export type ViewState = 'home' | 'support' | 'admin' | 'verificar' | 'servicios' | 'software' | 'raytracing-support' | 'raytracing-privacy' | 'lumi-privacy' | 'crowdmesh-privacy' | 'pueblapp-support' | 'pueblapp-privacy' | 'portafolio' | 'evaluacion' | 'crear' | 'tienda' | 'mibot' | 'videos' | 'claude';
+export type ViewState = 'home' | 'support' | 'admin' | 'verificar' | 'servicios' | 'software' | 'raytracing-support' | 'raytracing-privacy' | 'lumi-privacy' | 'crowdmesh-privacy' | 'pueblapp-support' | 'pueblapp-privacy' | 'portafolio' | 'evaluacion' | 'crear' | 'tienda' | 'mibot' | 'videos' | 'claude' | 'apps';
 
 const AUTHORIZED_ADVISORS: { [email: string]: string } = {
   'esclepiades@hotmail.com': 'Esclepiades',
@@ -511,6 +512,7 @@ function AppContent() {
     if (path === '/evaluacion' || path === '/test-asesor' || path === '/test-asesores' || path === '/simulador') return 'evaluacion';
     if (path === '/crear' || path === '/builder' || path === '/comenzar' || path === '/crear-tienda' || path === '/tienda/crear') return 'crear';
     if (path === '/mi-bot' || path === '/bot-studio') return 'mibot';
+    if (path === '/apps' || path.startsWith('/apps/')) return 'apps';
     if (path.startsWith('/tienda/')) return 'tienda';
     return 'home';
   });
@@ -622,6 +624,8 @@ function AppContent() {
       setCurrentView('crear');
     } else if (path === '/mi-bot' || path === '/bot-studio') {
       setCurrentView('mibot');
+    } else if (path === '/apps' || path.startsWith('/apps/')) {
+      setCurrentView('apps');
     } else if (path.startsWith('/tienda/')) {
       setTenantSlug(path.replace('/tienda/', '').split('/')[0] || '');
       setCurrentView('tienda');
@@ -668,6 +672,8 @@ function AppContent() {
         setCurrentView('crear');
       } else if (currentPath === '/mi-bot' || currentPath === '/bot-studio') {
         setCurrentView('mibot');
+      } else if (currentPath === '/apps' || currentPath.startsWith('/apps/')) {
+        setCurrentView('apps');
       } else if (currentPath.startsWith('/tienda/')) {
         setTenantSlug(currentPath.replace('/tienda/', '').split('/')[0] || '');
         setCurrentView('tienda');
@@ -700,6 +706,7 @@ function AppContent() {
     else if (view === 'evaluacion') path = '/evaluacion';
     else if (view === 'crear') path = '/crear';
     else if (view === 'mibot') path = '/mi-bot';
+    else if (view === 'apps') path = '/apps';
     window.history.pushState({}, '', path);
     window.scrollTo(0, 0);
   };
@@ -1064,6 +1071,12 @@ function AppContent() {
 
       {currentView === 'pueblapp-privacy' && (
         <PueblappPrivacyPage />
+      )}
+
+      {currentView === 'apps' && (
+        <ErrorBoundary fallbackTitle="Apps de Sheerit">
+          <AppsPage />
+        </ErrorBoundary>
       )}
 
       {currentView === 'portafolio' && (
